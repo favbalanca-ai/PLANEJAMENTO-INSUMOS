@@ -2665,9 +2665,14 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .voz-mic.on{background:var(--red);animation:vozPulse 1.1s ease-in-out infinite}
 @keyframes vozPulse{0%,100%{box-shadow:0 0 0 0 rgba(198,40,40,.45)}50%{box-shadow:0 0 0 14px rgba(198,40,40,0)}}
 .voz-ex{display:flex;flex-direction:column;gap:3px;min-width:0}.voz-ex b{font-size:12.5px;font-weight:600;color:var(--ink2)}
-.voz-txt{margin:6px 12px 4px;width:calc(100% - 24px);resize:vertical;font-size:15px}
+.voz-txt{margin:6px 12px 4px;width:calc(100% - 24px);resize:vertical;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .voz-card{padding:4px 12px 8px}.voz-tipo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 6px}
 .voz-prev{background:#f3f7f8;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:13px;white-space:pre-wrap;margin:6px 0 4px;color:var(--ink)}
+
+/* v422: máquina vinda da etiqueta QR na folha de voz */
+.voz-maqpre{display:flex;align-items:center;gap:8px;margin:0 12px 6px;padding:8px 12px;background:#eef6f6;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.voz-maqpre small{flex:1;min-width:0}
+.voz-maqpre .icon-btn{margin-left:auto}
 
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
@@ -3200,6 +3205,7 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .voz-ex b{font-size:10px}
   .voz-txt{font-size:12px}
   .voz-prev{font-size:10.5px}
+  .voz-maqpre{font-size:11.5px}
 }
 
 </style>
@@ -3311,7 +3317,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-421';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-423';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -8555,7 +8561,10 @@ function maqCustos(m){ const ab=abastLista(m.id).filter(a=>a.tipo!=='entrada'); 
 function maqCustoFixoH(m){ const hm=+m.horasMes>0?+m.horasMes:160, deprec=(+m.vidaH>0&&+m.valorCompra>0)?Math.max(0,(+m.valorCompra-(+m.valorResidual||0))/+m.vidaH):0, seguro=(+m.seguroAno>0)?+m.seguroAno/(hm*12):0, operador=(+m.operadorMes>0)?+m.operadorMes/hm:0;
   return {deprec, seguro, operador, total:deprec+seguro+operador, horasMes:hm}; }
 // ---- QR Code: conteúdo "MAQ:<id>"; leitura pela câmera (BarcodeDetector ou zxing-wasm) ----
-async function maqQrSvg(m){ const q=await loadQR(); const qr=q(0,'M'); qr.addData('MAQ:'+m.id); qr.make(); return qr.createSvgTag({cellSize:4, margin:2, scalable:true}); }
+// v422: a etiqueta "app" leva o LINK do app (#/voz/<id>): a câmera comum abre o app já no 🎤 Lançar por voz daquela máquina; dentro do app o leitor continua aceitando "MAQ:<id>"
+function appUrlBase(){ try{ return location.origin+location.pathname.replace(/index\.html$/,''); }catch(e){ return ''; } }
+function appLinkVoz(m){ return appUrlBase()+'#/voz/'+encodeURIComponent(m.id); }
+async function maqQrSvg(m){ const q=await loadQR(); const qr=q(0,'M'); qr.addData(appLinkVoz(m)); qr.make(); return qr.createSvgTag({cellSize:4, margin:2, scalable:true}); }
 async function maqQrWaSvg(m){ const q=await loadQR(); const qr=q(0,'L'); qr.addData(maqWaLink(m)); qr.make(); return qr.createSvgTag({cellSize:3, margin:2, scalable:true}); }
 // v300: etiquetas só de WhatsApp (modo 'whats') ou só do app (modo 'app'), uma por máquina, 3 por linha
 // v358: por grupo — sem a lista, abre a escolha dos grupos (maqEtqAbrir); o PDF sai com um título por grupo, cada grupo em sua página
@@ -8565,7 +8574,7 @@ async function maqEtiquetas(modo, lista){ modo=modo==='whats'?'whats':'app'; if(
   const ms=lista.slice().sort((a,b)=>maqGrupoLbl(a).localeCompare(maqGrupoLbl(b))||String(a.nome).localeCompare(String(b.nome))); if(!ms.length){ toast('Nenhuma máquina'); return; } toast('Montando etiquetas…');
   try{ const svgs=await Promise.all(ms.map(modo==='whats'?maqQrWaSvg:maqQrSvg)), grupos=[...new Set(ms.map(maqGrupoLbl))];
     const etq=(m,i)=>`<div style="border:1px solid #000;border-radius:6px;padding:8px;text-align:center;break-inside:avoid"><div style="width:140px;height:140px;margin:0 auto">${svgs[i].replace('<svg','<svg style="width:140px;height:140px"')}</div><div style="font-weight:700;font-size:13px;margin-top:6px">${esc(m.nome)}</div><div style="font-size:10px;color:#555">${esc(m.grupo||'')}${m.ident?' · '+esc(m.ident):''} · ${modo==='whats'?'📱 WhatsApp':'App'}</div></div>`;
-    const html=`<h1>Etiquetas QR — ${modo==='whats'?'WhatsApp':'app'}</h1><p style="font-size:11px">Cole na máquina. ${modo==='whats'?'A câmera comum do celular abre o WhatsApp com a mensagem pronta: digite as horas (ou os km) e o volume e envie.':'No app: Máquinas → Abastecimento → 📷 Ler QR.'}</p>`
+    const html=`<h1>Etiquetas QR — ${modo==='whats'?'WhatsApp':'app'}</h1><p style="font-size:11px">Cole na máquina. ${modo==='whats'?'A câmera comum do celular abre o WhatsApp com a mensagem pronta: digite as horas (ou os km) e o volume e envie.':'A câmera comum do celular abre o app já no 🎤 Lançar por voz desta máquina: fale o horímetro e os litros (ou a quebra) e grave. Dentro do app: Máquinas → 🎤 Falar → 📷 ou Abastecimento → 📷 Ler QR.'}</p>`
       +grupos.map((g,gi)=>{ const idx=ms.map((m,i)=>maqGrupoLbl(m)===g?i:-1).filter(i=>i>=0); return `<h2 class="etq-grupo" style="font-size:15px;margin:${gi?'0':'6px'} 0 8px;padding-bottom:3px;border-bottom:2px solid #000${gi?';page-break-before:always':''}">${esc(g)} <span style="font-weight:400;font-size:11px;color:#555">· ${idx.length} etiqueta${idx.length===1?'':'s'}</span></h2><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${idx.map(i=>etq(ms[i],i)).join('')}</div>`; }).join('');
     const slug=s=>_bkNorm(s).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
     const blob=await pdfArquivo(html,''); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`etiquetas_${modo==='whats'?'whatsapp':'app'}_${grupos.length===1?(ms.length===1?slug(ms[0].nome):slug(grupos[0])):'por_grupo'}.pdf`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500); toast(`PDF das etiquetas pronto: ${ms.length} etiqueta(s) em ${grupos.length} grupo(s)`); }
@@ -8587,7 +8596,7 @@ async function maqLerQr(file){ toast('Lendo QR…'); try{ const url=URL.createOb
     let txt=''; try{ if('BarcodeDetector' in window){ const f=await BarcodeDetector.getSupportedFormats(); if(f.includes('qr_code')){ const r=await new BarcodeDetector({formats:['qr_code']}).detect(cv); if(r&&r[0]) txt=r[0].rawValue||''; } } }catch(e){}
     if(!txt){ const Z=await loadZXingWasm(); const im=cv.getContext('2d').getImageData(0,0,cv.width,cv.height); const r=await Z.readBarcodes(im,{formats:['QRCode'], tryHarder:true, tryRotate:true, tryDownscale:true, maxNumberOfSymbols:1}); if(r&&r[0]) txt=r[0].text||''; }
     return maqDoQr(txt); }catch(e){ toast('Não li o QR: '+e.message); return null; } }
-function maqDoQr(txt){ txt=String(txt||'').trim(); if(!txt){ toast('Nenhum QR Code na foto'); return null; } const id=txt.replace(/^MAQ:/i,''); let m=maqDe(id)||maqTodas().find(x=>_bkNorm(x.nome)===_bkNorm(id)); if(!m){ toast(`QR lido (${txt.slice(0,30)}) não é de uma máquina cadastrada`); return null; } return m; }
+function maqDoQr(txt){ txt=String(txt||'').trim(); if(!txt){ toast('Nenhum QR Code na foto'); return null; } let id=txt.replace(/^MAQ:/i,''); const lk=txt.match(/#\/voz\/([^/?&]+)/); if(lk){ try{ id=decodeURIComponent(lk[1]); }catch(e){ id=lk[1]; } }   /* v422: etiqueta nova é um link */ let m=maqDe(id)||maqTodas().find(x=>_bkNorm(x.nome)===_bkNorm(id)); if(!m){ toast(`QR lido (${txt.slice(0,30)}) não é de uma máquina cadastrada`); return null; } return m; }
 // ---- v299: WhatsApp sem app — QR com mensagem pronta e importação da conversa exportada ----
 // O número fica na planilha (CONFIG APP → WHATSAPP MAQUINAS) ou neste aparelho; nunca no código (repositório público).
 function maqWhats(){ const c=DATA&&DATA.config_app&&DATA.config_app.maquinas; return String((c&&c.whats)||(OV&&OV.maqWa)||'').replace(/\D/g,''); }
@@ -8601,54 +8610,106 @@ function waParse(txt){ const out=[]; let cur=null; const rx=/^‎?\[?(\d{1,2})\/
   return out; }
 // entende uma mensagem: ABASTECIMENTO / HORÍMETRO / MANUTENÇÃO (ou texto livre com os campos)
 function waInterpreta(msg){ const T=msg.texto||'', N=_bkNorm(T).replace(/[*_~]/g,'').replace(/^[^A-Z]+/,''); const campo=rx=>{ const m=T.match(rx); return m?m[1].trim():''; };   // v355: ignora negrito/itálico e o emoji do começo
-  const tipo=/^\s*ABASTEC/.test(N)?'abast':/^\s*HORIMETRO/.test(N)?'leitura':/^\s*MANUTEN|^\s*OS\b|^\s*DEFEITO|^\s*QUEBR/.test(N)?'os':(/HORIMETRO|ODOMETRO|LITROS|\bHORAS\s*:|\bKM\s*:|\bVOLUME\b/.test(N)?'abast':null);   // v378: "Horas:" e "Volume" (mensagem curta)
-  if(!tipo) return null;
+  let tipo=/^\s*ABASTEC/.test(N)?'abast':/^\s*HORIMETRO/.test(N)?'leitura':/^\s*MANUTEN|^\s*OS\b|^\s*DEFEITO|^\s*QUEBR/.test(N)?'os':(/HORIMETRO|ODOMETRO|LITROS|\bHORAS\s*:|\bKM\s*:|\bVOLUME\b/.test(N)?'abast':null);   // v378: "Horas:" e "Volume" (mensagem curta)
+  // v422: mensagem fora do modelo da etiqueta ("abasteci o magnum com 180 litros, horímetro 3520") passa pelo interpretador da voz
+  let vl=null; try{ vl=vozLocal(T); }catch(e){ vl=null; }
+  if(!tipo){ if(!(vl&&vl.tipo&&(vl.maq||vl.hor>0||vl.litros>0))) return null; tipo=vl.tipo; }
+  else if(tipo==='abast'&&vl&&vl.tipo==='os'&&!/^\s*ABASTEC/.test(N)) tipo='os';   // "quebrou a mangueira, horímetro 4100": o horímetro não faz dela um abastecimento
   let m=null; const tag=T.match(/\[(m:[A-Z0-9-]+)\]/i); if(tag) m=maqDe(tag[1]);
   if(!m){ const linhas=T.split('\n').map(l=>_bkNorm(l).replace(/[*_~]/g,'').replace(/^[^A-Z0-9]+/,'').trim()); let prim=(linhas[0]||'').replace(/^(ABASTECIMENTO|HORIMETRO|MANUTENCAO|OS|DEFEITO|QUEBROU)\s*[·:\-–]?\s*/,'').replace(/\[.*$/,'').trim(); if(!prim&&linhas[1]) prim=linhas[1].replace(/\[.*$/,'').trim();   // v355: a máquina pode vir na 2ª linha (mensagem nova do QR)
     const ms=maqTodas(); m=ms.find(x=>_bkNorm(x.nome)===prim)||ms.find(x=>prim&&prim.includes(_bkNorm(x.nome)))||ms.find(x=>prim&&prim.length>=4&&_bkNorm(x.nome).includes(prim))||null; }
   // v355: rótulos podem ter explicação entre o nome e os dois-pontos ("Horímetro atual (horas): 1234", "Litros abastecidos: 50") · v356: a linha "Horímetro anterior" da etiqueta é só informação e não conta
-  const hor=numBR(campo(/hor[ií]metro(?![ \t]+anterior)(?:[ \t]+[a-z(][^·:=\n\d]*)?[:=]?\s*([\d.,]+)/i)||campo(/(?:^|\n)[^\w\n]*horas(?:[ \t]*\([^)]*\))?[ \t]*[:=]\s*\[?\s*([\d.,]+)/i)||campo(/(?:^|\n)[^\w\n]*(?:km|quil[oô]metros?|od[oô]metro(?![ \t]+anterior))(?:[ \t]*\([^)]*\))?[ \t]*[:=]\s*\[?\s*([\d.,]+)/i)), litros=numBR(campo(/litros?(?:[ \t]+[a-z(][^·:=\n\d]*)?[:=]?\s*([\d.,]+)/i)||campo(/(?:^|\n)[^\w\n]*volume(?:[ \t]*\([^)]*\))?(?:[ \t]+[a-z][^·:=\n\d]*)?[ \t]*[:=]\s*\[?\s*([\d.,]+)/i)), valor=numBR(campo(/valor(?:[ \t]+[a-z(][^·:=\n\d]*)?[:=]?\s*R?\$?\s*([\d.,]+)/i)), origem=/posto/i.test(campo(/origem(?:[ \t]+[a-z(][^·:=\n]*)?[:=]?\s*(\w+)/i)||'')?'posto':'tanque';   // a explicação entre o rótulo e os dois-pontos começa com letra ou "(" — "HORÍMETRO · máquina" (título) não conta
+  let hor=numBR(campo(/hor[ií]metro(?![ \t]+anterior)(?:[ \t]+[a-z(][^·:=\n\d]*)?[:=]?\s*([\d.,]+)/i)||campo(/(?:^|\n)[^\w\n]*horas(?:[ \t]*\([^)]*\))?[ \t]*[:=]\s*\[?\s*([\d.,]+)/i)||campo(/(?:^|\n)[^\w\n]*(?:km|quil[oô]metros?|od[oô]metro(?![ \t]+anterior))(?:[ \t]*\([^)]*\))?[ \t]*[:=]\s*\[?\s*([\d.,]+)/i)), litros=numBR(campo(/litros?(?:[ \t]+[a-z(][^·:=\n\d]*)?[:=]?\s*([\d.,]+)/i)||campo(/(?:^|\n)[^\w\n]*volume(?:[ \t]*\([^)]*\))?(?:[ \t]+[a-z][^·:=\n\d]*)?[ \t]*[:=]\s*\[?\s*([\d.,]+)/i)), valor=numBR(campo(/valor(?:[ \t]+[a-z(][^·:=\n\d]*)?[:=]?\s*R?\$?\s*([\d.,]+)/i)), origem=/posto/i.test(campo(/origem(?:[ \t]+[a-z(][^·:=\n]*)?[:=]?\s*(\w+)/i)||'')?'posto':'tanque';   // a explicação entre o rótulo e os dois-pontos começa com letra ou "(" — "HORÍMETRO · máquina" (título) não conta
   const oper=campo(/operador\s*[:=]\s*([^\n]+)/i), obs=campo(/obs\.?[^:=\n]*[:=]\s*([^\n]+)/i);
-  const desc=tipo==='os'?(T.split('\n').slice(1).join(' ').trim()||T.replace(/^\s*\S+\s*[·:\-–]?\s*/,'').trim()):'';
+  let desc=tipo==='os'?(T.split('\n').slice(1).join(' ').trim()||T.replace(/^\s*\S+\s*[·:\-–]?\s*/,'').trim()):'';
+  let fonte='modelo';
+  if(vl){ const rotL=/\b(litros?|volume)[^\n:=]{0,30}[:=]/i.test(T), rotH=/\b(hor[ií]metro|horas|km|od[oô]metro)[^\n:=]{0,30}[:=]/i.test(T);   // v423: sem rótulo "Litros:"/"Horímetro:" (frase livre), os números vêm do interpretador da voz — "180 litros horímetro 3520" não pode virar 3520 litros
+    if(!m&&vl.maq){ m=maqDe(vl.maq); fonte='voz'; } if((!(hor>0)||!rotH)&&vl.hor>0){ if(hor!==vl.hor) fonte='voz'; hor=vl.hor; } if(tipo==='abast'&&(!(litros>0)||!rotL)&&vl.litros>0){ if(litros!==vl.litros) fonte='voz'; litros=vl.litros; } if(!(valor>0)&&vl.valor>0) valor=vl.valor; if(vl.origem==='posto') origem='posto'; if(tipo==='os'&&!desc&&vl.desc){ desc=vl.desc; fonte='voz'; } }   // v422: completa o que o modelo não achou
   const id='wa:'+sigHash(`${msg.data} ${msg.hora} ${msg.quem} ${T}`);
   const ok=!!m && (tipo==='abast'?(litros>0&&hor>0):tipo==='leitura'?hor>0:!!desc);
-  const ja=tipo==='os'?!!((OV.osMaq||{})[id]):!!((OV.abast||{})[id]);
-  return {id, tipo, maq:m?m.id:'', hor, litros, valor, origem, desc, oper, obs, ok, ja, msg}; }
+  const x={id, tipo, maq:m?m.id:'', hor, litros, valor, origem, desc, oper, obs, ok, ja:false, jaApp:false, fonte, amb:!!(vl&&vl._amb&&!m), msg};
+  waJaCalc(x); return x; }
+// v422: já existe no app? pelo id da mensagem (importada antes) ou por máquina + dia + horímetro (+ litros) — o que foi gravado pelo 🎤 e compartilhado no grupo não entra de novo
+function waJaCalc(x){ x.ja=x.tipo==='os'?!!((OV.osMaq||{})[x.id]):!!((OV.abast||{})[x.id]); x.jaApp=false; if(x.ja||!x.maq) return x;
+  const d=x.msg.data, nz=v=>Math.round((+v||0)*100);
+  if(x.tipo==='os') x.jaApp=osLista(x.maq).some(o=>o.dataAb===d&&((x.hor>0&&nz(o.hor)===nz(x.hor))||(x.desc&&_bkNorm(o.desc||'')===_bkNorm(x.desc))));
+  else x.jaApp=abastLista(x.maq).some(a=>a.data===d&&nz(a.hor)===nz(x.hor)&&(x.tipo==='leitura'||nz(a.litros)===nz(x.litros)));
+  if(x.jaApp) x.ja=true; return x; }
+// v422: dúvidas (sem máquina ou sem número) vão para a IA da planilha, uma por vez, com a lista de máquinas
+async function waImportIa(){ const W=WA_IMP; if(!W) return; if(!syncUrl()){ toast('Configure a sincronização para usar a IA'); return; } const L=W.itens.filter(x=>!x.ok&&!x.ja&&!x.pend&&!x.erro).slice(0,25); if(!L.length){ toast('Nenhuma dúvida para a IA'); return; }
+  toast(`🤖 IA: ${L.length} mensagem(ns)…`); let n=0; for(const x of L){ const r=await vozIa(x.transcricao||x.msg.texto); const k=r&&r.campos; if(!k) continue; waMergeCampos(x, k); x.fonte=x.audio?'audio':'ia'; waJaCalc(x); n++; }
+  route({keepScroll:true}); toast(`🤖 IA completou ${n} de ${L.length}`); }
 let WA_IMP=null;
+// ===== v423: ÁUDIOS DO WHATSAPP — "Exportar conversa → Incluir mídia" vem um .zip com o .txt e os .opus. O app abre o zip no
+// aparelho (DecompressionStream, sem biblioteca), casa cada áudio com a linha "(arquivo anexado)" e manda um por vez ao Apps Script
+// (__vozAudio): o Gemini transcreve e a IA de texto padroniza. O registro entra na mesma lista da importação, com a transcrição. =====
+async function zipLer(buf){ const dv=new DataView(buf), u8=new Uint8Array(buf); let eocd=-1; for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--){ if(dv.getUint32(i,true)===0x06054b50){ eocd=i; break; } } if(eocd<0) throw new Error('arquivo .zip inválido');
+  const n=dv.getUint16(eocd+10,true), cdOff=dv.getUint32(eocd+16,true), td=new TextDecoder(), ents=[]; let p=cdOff;
+  for(let k=0;k<n;k++){ if(dv.getUint32(p,true)!==0x02014b50) break; const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), el=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), lo=dv.getUint32(p+42,true); const nome=td.decode(u8.subarray(p+46,p+46+nl)); p+=46+nl+el+cl; if(!nome.endsWith('/')) ents.push({nome, method, csize, lo}); }
+  const ler=async e=>{ const h=e.lo, nl=dv.getUint16(h+26,true), el=dv.getUint16(h+28,true), ini=h+30+nl+el, data=u8.slice(ini,ini+e.csize); if(e.method===0) return data; if(e.method!==8) throw new Error('compressão não suportada'); const st=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return new Uint8Array(await new Response(st).arrayBuffer()); };
+  return ents.map(e=>({nome:e.nome.split('/').pop(), bytes:()=>ler(e)})); }
+const WA_AUDIO_EXT=/\.(opus|ogg|oga|m4a|mp4|aac|mp3|wav|amr)$/i;
+function waAudioMime(nome){ const e=(String(nome).match(WA_AUDIO_EXT)||[])[1]||''; return {opus:'audio/ogg', ogg:'audio/ogg', oga:'audio/ogg', m4a:'audio/mp4', mp4:'audio/mp4', aac:'audio/aac', mp3:'audio/mpeg', wav:'audio/wav', amr:'audio/amr'}[e.toLowerCase()]||'audio/ogg'; }
+function waAudioNome(texto){ const m=String(texto||'').match(/([\w][\w.\- ]*?\.(?:opus|ogg|oga|m4a|mp4|aac|mp3|wav|amr))\b/i); return m?m[1].trim():''; }   // "PTT-20261128-WA0003.opus (arquivo anexado)" · "<anexado: 00000012-AUDIO-2026-11-28-07-10-15.opus>"
+function waAudioData(nome){ let m=String(nome).match(/(20\d{2})(\d{2})(\d{2})/); if(m) return {data:`${m[1]}-${m[2]}-${m[3]}`, hora:'00:00'}; m=String(nome).match(/(20\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})/); if(m) return {data:`${m[1]}-${m[2]}-${m[3]}`, hora:`${m[4]}:${m[5]}`}; return {data:_hojeISO(), hora:'00:00'}; }
+async function waArquivos(files){ let txt='', audios=new Map(); const add=(nome,get)=>{ if(WA_AUDIO_EXT.test(nome)&&!audios.has(nome)) audios.set(nome,{nome, mime:waAudioMime(nome), get}); };
+  for(const f of files){ const nome=f.name||''; if(/\.zip$/i.test(nome)){ toast('Abrindo '+nome+'…'); const ents=await zipLer(await f.arrayBuffer()); for(const e of ents){ if(/\.txt$/i.test(e.nome)&&!txt){ txt=new TextDecoder().decode(await e.bytes()); } else add(e.nome, ()=>e.bytes()); } }
+    else if(/\.txt$/i.test(nome)||/^text\//.test(f.type||'')){ txt=(txt?txt+'\n':'')+await f.text(); } else if(WA_AUDIO_EXT.test(nome)||/^audio\//.test(f.type||'')) add(nome, async()=>new Uint8Array(await f.arrayBuffer())); }
+  return {txt, audios}; }
+function waMergeCampos(x,k){ if(!k) return; if(!x.maq&&k.maq&&maqDe(k.maq)) x.maq=k.maq; if(!x.tipo&&k.tipo) x.tipo=k.tipo; if(!(x.hor>0)&&k.hor>0) x.hor=k.hor; if(x.tipo!=='os'&&!(x.litros>0)&&k.litros>0) x.litros=k.litros; if(!(x.valor>0)&&k.valor>0) x.valor=k.valor; if(k.origem==='posto') x.origem='posto'; if(x.tipo==='os'&&!x.desc&&k.desc) x.desc=k.desc; if(x.tipo!=='os'&&k.tipo==='os'&&!(x.litros>0)&&k.desc){ x.tipo='os'; x.desc=k.desc; }
+  x.ok=!!x.maq && (x.tipo==='abast'?(x.litros>0&&x.hor>0):x.tipo==='leitura'?x.hor>0:x.tipo==='os'?!!x.desc:false); }
+function waAudioItem(msg, au){ return {id:'wa:'+sigHash(`${msg.data} ${msg.hora} ${msg.quem} ${au.nome}`), tipo:'', maq:'', hor:0, litros:0, valor:0, origem:'tanque', desc:'', oper:'', obs:'', ok:false, ja:false, jaApp:false, fonte:'audio', audio:au, pend:true, msg}; }
+async function waImportArquivos(files){ try{ const {txt, audios}=await waArquivos(files); const msgs=txt?waParse(txt):[]; const usados=new Set(), itens=[];
+    msgs.forEach(m=>{ const nome=waAudioNome(m.texto); const au=nome&&(audios.get(nome)||[...audios.values()].find(a=>a.nome.endsWith(nome))); if(au){ usados.add(au.nome); itens.push(waAudioItem(m, au)); } else { const x=waInterpreta(m); if(x) itens.push(x); } });
+    audios.forEach(au=>{ if(usados.has(au.nome)) return; const d=waAudioData(au.nome); itens.push(waAudioItem({data:d.data, hora:d.hora, quem:'', texto:au.nome}, au)); });   // áudios escolhidos soltos, sem o .txt
+    const nAud=itens.filter(x=>x.audio).length; WA_IMP={n:msgs.length+(audios.size-usados.size), itens, aud:{n:nAud, feito:0, rodando:false}}; route({keepScroll:true});
+    if(!itens.length){ toast('Nenhuma mensagem de abastecimento, horímetro, manutenção ou áudio'); return; }
+    toast(`${itens.length} registro(s)${nAud?` · ${nAud} áudio(s)`:''} em ${WA_IMP.n} mensagem(ns)`); if(nAud){ if(syncUrl()) waAudiosProcessar(); else toast('Para transcrever os áudios, configure a sincronização (tela Sincronizar)'); } }
+  catch(e){ toast('Não consegui ler o arquivo: '+e.message); } }
+async function waAudiosProcessar(){ const W=WA_IMP; if(!W||!W.aud||W.aud.rodando) return; const L=W.itens.filter(x=>x.pend&&x.audio).slice(0,60); if(!L.length) return; W.aud.rodando=true;
+  const maquinas=maqTodas().map(m=>({id:m.id, nome:m.nome, grupo:maqGrupoLbl(m)})).slice(0,120); let n=0;
+  for(const x of L){ if(WA_IMP!==W) break; try{ const bytes=await x.audio.get(); if(bytes.length>6*1024*1024) throw new Error('áudio grande demais'); let bin=''; for(let i=0;i<bytes.length;i+=0x8000) bin+=String.fromCharCode.apply(null, bytes.subarray(i,i+0x8000)); const b64=btoa(bin);
+      const j=await syncPost(syncUrl(), JSON.stringify({__vozAudio:{nome:x.audio.nome, mime:x.audio.mime, b64, maquinas}}));
+      if(j&&j.texto){ x.msg.texto='🎙️ '+j.texto; x.transcricao=j.texto; const y=waInterpreta({data:x.msg.data, hora:x.msg.hora, quem:x.msg.quem, texto:j.texto}); if(y){ ['tipo','maq','hor','litros','valor','origem','desc','oper','obs','ok'].forEach(k=>{ x[k]=y[k]; }); } waMergeCampos(x, j.campos); if(!x.tipo){ x.tipo='abast'; x.ok=false; } waJaCalc(x); n++; }
+      else x.erro=(j&&j.msgs&&j.msgs[0])||'sem transcrição'; }
+    catch(e){ x.erro=e.message||'falha'; }
+    x.pend=false; W.aud.feito++; if(document.getElementById('wa-imp')) route({keepScroll:true}); }
+  W.aud.rodando=false; if(WA_IMP===W){ route({keepScroll:true}); toast(`🎙️ ${n} de ${L.length} áudio(s) transcritos`); } }
 function waImportLer(txt){ const msgs=waParse(txt); const itens=msgs.map(waInterpreta).filter(Boolean); WA_IMP={n:msgs.length, itens}; route({keepScroll:true}); toast(itens.length?`${itens.length} registro(s) encontrado(s) em ${msgs.length} mensagem(ns)`:'Nenhuma mensagem de abastecimento, horímetro ou manutenção'); }
 function waImportHtml(){ const W=WA_IMP, num=maqWhats();
-  const rows=W?W.itens.map((x,i)=>{ const st=x.ja?'ja':x.ok?'ok':'duvida'; return `<tr class="${st==='duvida'?'mq-tr-aviso':''}"><td data-th="Mensagem">${_dtBRc(x.msg.data)} ${esc(x.msg.hora)}<br><small class="mut">${esc(x.msg.quem)}</small><br><small class="mut">${esc(x.msg.texto.split('\n')[0].slice(0,50))}</small></td>
-      <td data-th="Tipo">${x.tipo==='abast'?'⛽ Abastecimento':x.tipo==='leitura'?'🕒 Horímetro':'🔧 OS'}</td>
+  const rows=W?W.itens.map((x,i)=>{ const st=x.ja?'ja':x.ok?'ok':'duvida'; return `<tr class="${st==='duvida'?'mq-tr-aviso':''}"><td data-th="Mensagem">${_dtBRc(x.msg.data)} ${esc(x.msg.hora)}<br><small class="mut">${esc(x.msg.quem)}</small><br><small class="mut">${esc(x.audio&&x.pend?'🎙️ '+x.audio.nome:x.msg.texto.split('\n')[0].slice(0,80))}</small>${x.erro?`<br><small class="rel-ap-aviso">${esc(x.erro)}</small>`:''}</td>
+      <td data-th="Tipo">${x.pend?'🎙️ áudio':x.tipo==='abast'?'⛽ Abastecimento':x.tipo==='leitura'?'🕒 Horímetro':x.tipo==='os'?'🔧 OS':'—'}</td>
       <td data-th="Máquina"><select class="sel" data-wa="maq" data-i="${i}"><option value="">— qual máquina? —</option>${maqTodas().map(m=>`<option value="${esc(m.id)}"${m.id===x.maq?' selected':''}>${esc(m.nome)}</option>`).join('')}</select></td>
       <td class="num" data-th="Horímetro">${x.tipo==='os'?'—':`<input class="cell" inputmode="decimal" data-wa="hor" data-i="${i}" value="${x.hor||''}">`}</td>
       <td class="num" data-th="Litros">${x.tipo==='abast'?`<input class="cell" inputmode="decimal" data-wa="litros" data-i="${i}" value="${x.litros||''}">`:x.tipo==='os'?esc(x.desc.slice(0,60)):'—'}</td>
-      <td data-th="Situação">${x.ja?'✔️ já importado':x.ok?'🟢 pronto':'🟡 falta dado'}</td></tr>`; }).join(''):'';
-  return `<div class="panel" id="wa-imp"><div class="panel-head"><h2>📥 Importar do WhatsApp</h2><span class="sub">o operador manda pelo QR da etiqueta; aqui você lê a conversa exportada (ou cola as mensagens) e grava tudo de uma vez</span></div>
-    <div style="padding:0 14px 10px">${num?`<p class="mut" style="font-size:12px;margin:0 0 8px">Mensagens chegam no WhatsApp <b>${esc(num.replace(/^55/,'').replace(/^(\d{2})(\d{4,5})(\d{4})$/,'($1) $2-$3'))}</b>. No celular: abrir a conversa → ⋮ → Mais → <b>Exportar conversa</b> (sem mídia) → escolher o arquivo .txt aqui.</p>`:`<p class="rel-ap-aviso" style="margin:0 0 8px">Informe o número de WhatsApp que recebe as mensagens em <a class="link" data-go="#/maqcad">Cadastro</a> para gerar as etiquetas com o QR do WhatsApp.</p>`}
-      <div class="mq-escolha" style="padding:0"><label class="btn btn-primary btn-sm" style="cursor:pointer">📄 Escolher conversa exportada (.txt)<input type="file" id="wa-file" accept=".txt,text/plain" hidden></label><span class="mut">ou cole abaixo</span></div>
+      <td data-th="Situação">${x.pend?(syncUrl()?'⏳ transcrevendo…':'🎙️ configure a sincronização'):x.jaApp?'✔️ já lançado no app':x.ja?'✔️ já importado':x.ok?'🟢 pronto':x.erro?'🔴 não transcrito':'🟡 falta dado'}${x.fonte==='voz'?' <small class="mut" title="mensagem fora do modelo da etiqueta: lida pelo interpretador da voz">· frase livre</small>':x.fonte==='ia'?' <small class="mut">· 🤖 IA</small>':x.fonte==='audio'&&!x.pend?' <small class="mut" title="áudio transcrito pela IA">· 🎙️ áudio</small>':''}</td></tr>`; }).join(''):'';
+  return `<div class="panel" id="wa-imp"><div class="panel-head"><h2>📥 Importar do WhatsApp</h2><span class="sub">o operador manda pelo QR da etiqueta, dita uma frase livre ou grava um áudio; aqui você lê a conversa exportada (com os áudios) ou cola as mensagens e grava tudo de uma vez</span></div>
+    <div style="padding:0 14px 10px">${num?`<p class="mut" style="font-size:12px;margin:0 0 8px">Mensagens chegam no WhatsApp <b>${esc(num.replace(/^55/,'').replace(/^(\d{2})(\d{4,5})(\d{4})$/,'($1) $2-$3'))}</b>. No celular: abrir a conversa → ⋮ → Mais → <b>Exportar conversa</b> → <b>Incluir mídia</b> (vem um .zip com os áudios) → escolher o arquivo aqui. Os áudios são transcritos pela IA da planilha.</p>`:`<p class="rel-ap-aviso" style="margin:0 0 8px">Informe o número de WhatsApp que recebe as mensagens em <a class="link" data-go="#/maqcad">Cadastro</a> para gerar as etiquetas com o QR do WhatsApp.</p>`}
+      <div class="mq-escolha" style="padding:0"><label class="btn btn-primary btn-sm" style="cursor:pointer">📄 Conversa exportada (.zip com áudios ou .txt)<input type="file" id="wa-file" accept=".txt,.zip,.opus,.ogg,.m4a,.mp3,.aac,.wav,text/plain,application/zip,audio/*" multiple hidden></label><span class="mut">ou cole abaixo</span></div>
       <textarea class="txt" id="wa-txt" rows="4" placeholder="Cole aqui as mensagens copiadas do WhatsApp…" style="width:100%;margin-top:8px"></textarea>
-      <div class="bk-bar" style="padding:8px 0 0"><button class="btn btn-outline btn-sm" data-act="waLerTexto">🔎 Ler o texto colado</button>${W?`<button class="btn btn-primary btn-sm" data-act="waGravar">💾 Gravar ${W.itens.filter(x=>x.ok&&!x.ja).length} registro(s)</button><button class="btn btn-outline btn-sm" data-act="waLimpar">✕</button>`:''}</div></div>
+      <div class="bk-bar" style="padding:8px 0 0"><button class="btn btn-outline btn-sm" data-act="waLerTexto">🔎 Ler o texto colado</button>${W?`<button class="btn btn-primary btn-sm" data-act="waGravar">💾 Gravar ${W.itens.filter(x=>x.ok&&!x.ja).length} registro(s)</button>${(W.itens.some(x=>!x.ok&&!x.ja&&!x.pend&&!x.erro)&&syncUrl())?`<button class="btn btn-outline btn-sm" data-act="waIa" title="manda as mensagens com dúvida para a IA da planilha completar máquina, horímetro e litros">🤖 IA nas ${W.itens.filter(x=>!x.ok&&!x.ja&&!x.pend&&!x.erro).length} dúvida(s)</button>`:''}${(W.aud&&W.aud.n&&W.itens.some(x=>x.pend)&&!W.aud.rodando&&syncUrl())?`<button class="btn btn-outline btn-sm" data-act="waAudios">🎙️ Transcrever ${W.itens.filter(x=>x.pend).length} áudio(s)</button>`:''}<button class="btn btn-outline btn-sm" data-act="waLimpar">✕</button>`:''}</div></div>
     ${W?`<div class="table-wrap"><table class="cards-sm fin-t"><thead><tr><th>Mensagem</th><th>Tipo</th><th>Máquina</th><th class="num">Horímetro / km</th><th class="num">Litros / descrição</th><th>Situação</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="mut" style="padding:10px">Nenhum registro reconhecido.</td></tr>'}</tbody></table></div>`:''}</div>`; }
 function waCampo(el){ const W=WA_IMP; if(!W) return; const x=W.itens[+el.dataset.i]; if(!x) return; const f=el.dataset.wa; if(f==='maq') x.maq=el.value; else x[f]=numBR(el.value);
-  x.ok=!!x.maq && (x.tipo==='abast'?(x.litros>0&&x.hor>0):x.tipo==='leitura'?x.hor>0:!!x.desc); route({keepScroll:true}); }
+  x.ok=!!x.maq && (x.tipo==='abast'?(x.litros>0&&x.hor>0):x.tipo==='leitura'?x.hor>0:!!x.desc); if(!((OV.abast||{})[x.id]||(OV.osMaq||{})[x.id])) waJaCalc(x); route({keepScroll:true}); }   // v422
 function waGravar(){ const W=WA_IMP; if(!W) return; const L=W.itens.filter(x=>x.ok&&!x.ja); if(!L.length){ toast('Nada pronto para gravar'); return; } let nA=0, nO=0;
-  L.forEach(x=>{ const quem=x.oper||x.msg.quem, obs='via WhatsApp'+(x.obs?' · '+x.obs:'');   // v355: "Operador:" e "Obs:" da mensagem
+  L.forEach(x=>{ const quem=x.oper||x.msg.quem, obs='via WhatsApp'+(x.fonte==='voz'?' (frase livre)':x.fonte==='ia'?' (IA)':x.fonte==='audio'?' (áudio: "'+String(x.transcricao||'').slice(0,120)+'")':'')+(x.obs?' · '+x.obs:'');   // v355: "Operador:" e "Obs:" da mensagem
     if(x.tipo==='os'){ osGravar({id:x.id, maq:x.maq, tipo:'corretiva', dataAb:x.msg.data, hor:x.hor||0, desc:x.desc, pecas:[], moH:0, moValor:0, resp:quem, status:'aberta', obs}); nO++; }
     else { const a={id:x.id, maq:x.maq, data:x.msg.data, hora:x.msg.hora, hor:x.hor, litros:x.tipo==='leitura'?0:x.litros, comb:'Diesel S10', origem:x.origem, valor:x.origem==='posto'?x.valor:0, precoL:(x.origem==='posto'&&x.litros)?+(x.valor/x.litros).toFixed(3):0, operador:quem, obs}; if(x.tipo==='leitura') a.tipo='leitura'; abastGravar(a); nA++; } x.ja=true; });
   route({keepScroll:true}); toast(`Gravado: ${nA} abastecimento(s)/leitura(s) e ${nO} OS — sobem para a planilha`); }
 // ---- leitura do QR pela câmera ao vivo (v296): BarcodeDetector do aparelho ou zxing-wasm nos quadros do vídeo; sem câmera cai na foto ----
 let QR_SCAN=null;
-async function qrScanAbrir(){ if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ const f=document.getElementById('ab-qr'); if(f) f.click(); else toast('Este aparelho não tem câmera acessível'); return; }
+function qrScanFoto(){ return document.getElementById('ab-qr')||document.getElementById('voz-qr'); }   // v422: entrada de foto da tela atual (abastecimento ou folha de voz)
+async function qrScanAbrir(onMaq){ if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ const f=qrScanFoto(); if(f) f.click(); else toast('Este aparelho não tem câmera acessível'); return; }
   qrScanFechar(); const ov=document.createElement('div'); ov.id='qr-ov'; ov.className='qr-ov'; ov.innerHTML=`<div class="qr-box"><video id="qr-video" autoplay playsinline muted></video><div class="qr-mira"></div><div class="qr-msg" id="qr-msg">Aponte para o QR Code colado na máquina</div><div class="qr-acts"><label class="btn btn-outline btn-sm" style="cursor:pointer">📷 Tirar foto<input type="file" id="qr-foto" accept="image/*" capture="environment" hidden></label><button class="btn btn-outline btn-sm" data-act="qrScanFechar">✕ Fechar</button></div></div>`; document.body.appendChild(ov);
-  try{ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}, audio:false}); const v=ov.querySelector('#qr-video'); v.srcObject=stream; QR_SCAN={ov, stream, timer:null, det:null, zw:null, busy:false};
+  try{ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}, audio:false}); const v=ov.querySelector('#qr-video'); v.srcObject=stream; QR_SCAN={ov, stream, timer:null, det:null, zw:null, busy:false, onMaq:typeof onMaq==='function'?onMaq:null};   // v422: onMaq = quem pediu a leitura (folha de voz) recebe a máquina
     try{ if('BarcodeDetector' in window){ const f=await BarcodeDetector.getSupportedFormats(); if(f.includes('qr_code')) QR_SCAN.det=new BarcodeDetector({formats:['qr_code']}); } }catch(e){}
     if(!QR_SCAN.det){ try{ QR_SCAN.zw=await loadZXingWasm(); }catch(e){ const m=ov.querySelector('#qr-msg'); if(m) m.textContent='Sem leitor ao vivo neste aparelho: toque em "Tirar foto"'; } }
     if(!QR_SCAN) return; const cv=document.createElement('canvas'); QR_SCAN.timer=setInterval(()=>qrScanTick(cv), 350); }
-  catch(e){ qrScanFechar(); ov.remove(); toast('Câmera indisponível ('+(e&&(e.name||e.message)||'')+') — use a foto'); const f=document.getElementById('ab-qr'); if(f) f.click(); } }
+  catch(e){ qrScanFechar(); ov.remove(); toast('Câmera indisponível ('+(e&&(e.name||e.message)||'')+') — use a foto'); const f=qrScanFoto(); if(f) f.click(); } }
 async function qrScanTick(cv){ const Q=QR_SCAN; if(!Q||Q.busy) return; const v=Q.ov.querySelector('#qr-video'); if(!v||v.readyState<2||!v.videoWidth) return; Q.busy=true;
   try{ let txt=''; if(Q.det){ const r=await Q.det.detect(v); if(r&&r[0]) txt=r[0].rawValue||''; }
     else if(Q.zw){ const sc=Math.min(1,800/v.videoWidth); cv.width=Math.round(v.videoWidth*sc); cv.height=Math.round(v.videoHeight*sc); const cx=cv.getContext('2d',{willReadFrequently:true}); cx.drawImage(v,0,0,cv.width,cv.height); const r=await Q.zw.readBarcodes(cx.getImageData(0,0,cv.width,cv.height),{formats:['QRCode'], tryHarder:false, maxNumberOfSymbols:1}); if(r&&r[0]) txt=r[0].text||''; }
-    if(txt){ const m=maqDoQr(txt); if(m){ qrScanFechar(); MQ_UI.maq=m.id; CK_F=null; location.hash=(document.body.dataset.view==='checklist'?'#/checklist/':'#/abastecimento/')+encodeURIComponent(m.id); toast(`🚜 ${m.nome}`); try{ if(navigator.vibrate) navigator.vibrate(80); }catch(e){} } } }   // v340: na tela do checklist fica nela
+    if(txt){ const m=maqDoQr(txt); if(m&&Q.onMaq){ qrScanFechar(); Q.onMaq(m); try{ if(navigator.vibrate) navigator.vibrate(80); }catch(e){} } else if(m){ qrScanFechar(); MQ_UI.maq=m.id; CK_F=null; location.hash=(document.body.dataset.view==='checklist'?'#/checklist/':'#/abastecimento/')+encodeURIComponent(m.id); toast(`🚜 ${m.nome}`); try{ if(navigator.vibrate) navigator.vibrate(80); }catch(e){} } } }   // v340: na tela do checklist fica nela
   catch(e){} finally{ if(QR_SCAN) QR_SCAN.busy=false; } }
 function qrScanFechar(){ const Q=QR_SCAN; QR_SCAN=null; if(!Q) return; clearInterval(Q.timer); try{ Q.stream.getTracks().forEach(t=>t.stop()); }catch(e){} Q.ov.remove(); }
 // ---- relatórios em PDF (v296): uma máquina ou a frota inteira ----
@@ -8769,9 +8830,11 @@ function vozLocal(texto){ const t=vozNumeros(texto), c={tipo:'', maq:'', hor:nul
   return c; }
 function vozPrecisaIa(c){ if(!c.maq) return true; if(c.tipo==='abast') return !(c.litros>0)||!(c.hor>0); if(c.tipo==='os') return !c.desc; return true; }
 function vozPodeOuvir(){ return !!(window.SpeechRecognition||window.webkitSpeechRecognition); }
-function vozAbrir(maqId){ VOZ={texto:'', c:null, tipo:'', ouvindo:false, erro:'', ia:'', maqPre:maqId||''}; vozRender(); }
+function vozAbrir(maqId){ VOZ={texto:'', c:null, tipo:'', ouvindo:false, erro:'', ia:'', maqPre:(maqId&&maqDe(maqId))?maqId:''}; vozRender(); }
+function vozMaqQr(m){ const V=VOZ; if(!V||!m) return; V.maqPre=m.id; if(V.c) V.c.maq=m.id; V.erro=''; vozRender(); toast(`🚜 ${m.nome}`); }   // v422: etiqueta lida (câmera ou foto) escolhe a máquina
+function vozQrAbrir(){ qrScanAbrir(vozMaqQr); }
 function vozRender(){ const V=VOZ; if(!V) return; let ov=document.getElementById('na-ov'); if(!ov){ novaAcaoFechar(); ov=document.createElement('div'); ov.id='na-ov'; ov.className='na-ov'; ov.addEventListener('click', e=>{ if(e.target===ov){ vozParar(); VOZ=null; novaAcaoFechar(); } }); document.body.appendChild(ov); }
-  const c=V.c, ms=maqTodas(), m=c&&c.maq?maqDe(c.maq):null, I=m?maqMedI(m):MAQ_MED.h, oper=(sessUsuario()||{}).nome||'';
+  const c=V.c, ms=maqTodas(), m=c&&c.maq?maqDe(c.maq):null, I=m?maqMedI(m):MAQ_MED.h, oper=(sessUsuario()||{}).nome||'', mp=V.maqPre?maqDe(V.maqPre):null;   // v422: mp = máquina da etiqueta
   const exemplo=vozPodeOuvir()?'Toque no microfone e fale, por exemplo:':'Digite (ou cole) a frase, por exemplo:';
   const cartao=!c?'':`<div class="voz-card">
       <div class="voz-tipo"><button class="chip-f${c.tipo==='abast'?' on':''}" data-act="vozTipo" data-k="abast">⛽ Abastecimento</button><button class="chip-f${c.tipo==='os'?' on':''}" data-act="vozTipo" data-k="os">🔧 Quebra / serviço</button>${c.fonte==='ia'?'<span class="pill" title="a IA da planilha ajudou a entender">🤖 IA</span>':''}</div>
@@ -8788,9 +8851,9 @@ function vozRender(){ const V=VOZ; if(!V) return; let ov=document.getElementById
       <div class="tf-btns"><button class="btn btn-primary btn-sm" data-act="vozGravar">✅ Gravar</button>${maqWhats()?`<button class="btn btn-wa btn-sm" data-act="vozGravar" data-wa="1">📲 Gravar e enviar no WhatsApp</button>`:`<button class="btn btn-outline btn-sm" data-act="vozGravar" data-wa="1">📲 Gravar e compartilhar</button>`}<button class="btn btn-ghost btn-sm" data-act="vozDeNovo">↺ Falar de novo</button></div></div>`;
   ov.innerHTML=`<div class="na-sheet tf-sheet voz-sheet" role="dialog"><div class="na-grab"></div>
     <div class="tf-h"><div><h3>🎤 Lançar por voz</h3><span class="mut">abastecimento ou quebra · máquina, horímetro e litros</span></div><button class="icon-btn" data-act="vozFechar" title="Fechar">✕</button></div>
-    ${c?'':`<div class="voz-top">${vozPodeOuvir()?`<button class="voz-mic${V.ouvindo?' on':''}" data-act="vozOuvir" title="${V.ouvindo?'Parar':'Falar'}">${V.ouvindo?'⏹':'🎤'}</button>`:''}<div class="voz-ex"><small class="mut">${exemplo}</small><b>"trator sete, horímetro três mil quinhentos e vinte, abasteci cento e oitenta litros de diesel"</b><b>"pulverizador quebrou a mangueira da barra"</b></div></div>
+    ${c?'':`${mp?`<div class="voz-maqpre">🚜 <b>${esc(mp.nome)}</b> <small class="mut">· pela etiqueta: é só falar horímetro e litros</small><button class="icon-btn" data-act="vozMaqLimpar" title="Outra máquina">✕</button></div>`:''}<div class="voz-top">${vozPodeOuvir()?`<button class="voz-mic${V.ouvindo?' on':''}" data-act="vozOuvir" title="${V.ouvindo?'Parar':'Falar'}">${V.ouvindo?'⏹':'🎤'}</button>`:''}<div class="voz-ex"><small class="mut">${exemplo}</small>${mp?`<b>"horímetro três mil quinhentos e vinte, abasteci cento e oitenta litros"</b><b>"quebrou a mangueira da barra"</b>`:`<b>"trator sete, horímetro três mil quinhentos e vinte, abasteci cento e oitenta litros de diesel"</b><b>"pulverizador quebrou a mangueira da barra"</b>`}</div></div>
     <textarea class="txt voz-txt" data-voz="texto" rows="2" placeholder="${V.ouvindo?'Ouvindo…':'o que você falou aparece aqui (dá para corrigir)'}">${esc(V.texto||'')}</textarea>
-    <div class="tf-btns"><button class="btn btn-primary btn-sm" data-act="vozEntender"${V.texto.trim()?'':' disabled'}>Entender ›</button>${V.ia?`<span class="mut">${esc(V.ia)}</span>`:''}</div>`}
+    <div class="tf-btns"><button class="btn btn-primary btn-sm" data-act="vozEntender"${V.texto.trim()?'':' disabled'}>Entender ›</button><label class="btn btn-outline btn-sm" style="cursor:pointer" data-act="vozQr" title="Ler a etiqueta QR colada na máquina">📷 Etiqueta<input type="file" id="voz-qr" accept="image/*" capture="environment" hidden></label>${V.ia?`<span class="mut">${esc(V.ia)}</span>`:''}</div>`}
     ${V.erro?`<div class="nfe-aviso warn" style="margin:0 12px 8px">${esc(V.erro)}</div>`:''}
     ${cartao}</div>`; }
 function vozOuvir(){ const V=VOZ; if(!V) return; if(V.ouvindo){ vozParar(); return; } const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR){ V.erro='Este navegador não tem reconhecimento de voz: digite a frase.'; vozRender(); return; }
@@ -8801,7 +8864,7 @@ function vozOuvir(){ const V=VOZ; if(!V) return; if(V.ouvindo){ vozParar(); retu
     r.start(); }catch(e){ V.ouvindo=false; V.erro='Não consegui ligar o microfone: digite a frase.'; vozRender(); } }
 function vozParar(){ try{ if(_vozRec) _vozRec.stop(); }catch(e){} if(VOZ) VOZ.ouvindo=false; _vozRec=null; }
 async function vozEntender(){ const V=VOZ; if(!V) return; const ta=document.querySelector('.voz-txt'); if(ta) V.texto=ta.value; const texto=String(V.texto||'').trim(); if(!texto){ V.erro='Fale ou digite a frase primeiro.'; vozRender(); return; }
-  V.erro=''; let c=vozLocal(texto); if(V.maqPre&&!c.maq) c.maq=V.maqPre; c.oper=null;
+  V.erro=''; let c=vozLocal(texto); if(V.maqPre) c.maq=V.maqPre; c.oper=null;   // v422: a etiqueta lida vale mais que o palpite do texto
   if(vozPrecisaIa(c)&&syncUrl()){ V.ia='🤖 pedindo ajuda à IA…'; vozRender(); const r=await vozIa(texto); V.ia='';
     if(r&&r.campos){ const k=r.campos; if(!c.tipo&&k.tipo) c.tipo=k.tipo; if(!c.maq&&k.maq) c.maq=k.maq; if(!(c.hor>0)&&k.hor>0) c.hor=k.hor; if(!(c.litros>0)&&k.litros>0) c.litros=k.litros; if(!c.comb&&k.comb) c.comb=k.comb; if(k.origem) c.origem=k.origem; if(!(c.valor>0)&&k.valor>0) c.valor=k.valor; if(k.desc&&(!c.desc||c.tipo==='os')) c.desc=k.desc||c.desc; c.fonte='ia'; } }
   if(!c.tipo) c.tipo=(c.litros>0||c.comb)?'abast':(c.desc?'os':'abast'); if(c.tipo==='os'&&!c.desc) c.desc=texto; if(c.tipo==='abast'&&!c.comb) c.comb='Diesel S10';
@@ -8812,7 +8875,7 @@ function vozLer(){ const V=VOZ; if(!V||!V.c) return V&&V.c; const c=V.c, ov=docu
   const maq=g('maq'); if(maq!=null) c.maq=maq; const hor=g('hor'); if(hor!=null) c.hor=n(hor); const li=g('litros'); if(li!=null) c.litros=n(li); const cb=g('comb'); if(cb!=null) c.comb=cb; const og=g('origem'); if(og!=null) c.origem=og; const va=g('valor'); if(va!=null) c.valor=n(va); const de=g('desc'); if(de!=null) c.desc=de; const op=g('oper'); if(op!=null) c.oper=op; return c; }
 function vozTextoPadrao(c){ const m=c.maq?maqDe(c.maq):null, I=m?maqMedI(m):MAQ_MED.h, agora=new Date(), dt=`${fmtDataBR(agora.toISOString().slice(0,10))} ${String(agora.getHours()).padStart(2,'0')}:${String(agora.getMinutes()).padStart(2,'0')}`, oper=c.oper!=null?c.oper:((sessUsuario()||{}).nome||'');
   if(c.tipo==='os') return `🔧 *OS CORRETIVA*${m?`  _[${m.id}]_`:''}\n🚜 *${m?m.nome:'máquina?'}*\n🕐 ${I.nome}: ${c.hor>0?numH(c.hor)+' '+I.un:'—'}\n📝 ${c.desc||'—'}\n📅 ${dt}${oper?' · '+oper:''}`;
-  return `⛽ *ABASTECIMENTO*${m?`  _[${m.id}]_`:''}\n🚜 *${m?m.nome:'máquina?'}*\n🕐 ${I.nome}: ${c.hor>0?numH(c.hor)+' '+I.un:'—'}\n⛽ ${c.litros>0?numH(c.litros)+' L':'— L'} ${c.comb||'Diesel S10'} · ${c.origem==='posto'?'posto'+(c.valor>0?' · '+brl(c.valor):''):'tanque da fazenda'}\n📅 ${dt}${oper?' · '+oper:''}`; }
+  return `⛽ *ABASTECIMENTO*${m?`  _[${m.id}]_`:''}\n🚜 *${m?m.nome:'máquina?'}*\n🕐 ${I.nome}: ${c.hor>0?numH(c.hor)+' '+I.un:'—'}\n⛽ Litros: ${c.litros>0?numH(c.litros):'—'} · ${c.comb||'Diesel S10'} · ${c.origem==='posto'?'posto'+(c.valor>0?' · valor '+brl(c.valor):''):'tanque da fazenda'}\n📅 ${dt}${oper?' · '+oper:''}`; }
 function vozGravar(wa){ const c=vozLer(); if(!c) return; const m=c.maq?maqDe(c.maq):null; if(!m){ VOZ.erro='Escolha a máquina.'; vozRender(); return; } const I=maqMedI(m), hoje=_hojeISO(), agora=new Date(), hora=`${String(agora.getHours()).padStart(2,'0')}:${String(agora.getMinutes()).padStart(2,'0')}`;
   if(c.tipo==='os'){ if(!String(c.desc||'').trim()){ VOZ.erro='Descreva o que aconteceu.'; vozRender(); return; }
     osGravar({maq:m.id, tipo:'corretiva', planoId:'', dataAb:hoje, hor:+c.hor||0, desc:String(c.desc).trim(), pecas:[], moH:0, moValor:0, resp:c.oper||'', status:'aberta', dataFim:'', obs:'lançada por voz'}); }
@@ -15247,6 +15310,7 @@ function _route(opts){
   const toTop = opts && opts.toTop===true;
   const hash=location.hash.replace(/^#\//,'')||'dashboard';
   const [view,arg]=hash.split('/');
+  if(view==='voz'){ let id=''; try{ id=decodeURIComponent(arg||''); }catch(e){ id=arg||''; } const ok=podeTela('frota')&&!EMBED; location.replace(ok?'#/frota':'#/inicio'); if(ok) setTimeout(()=>{ try{ vozAbrir(id); if(id&&!maqDe(id)) toast('Máquina da etiqueta não encontrada: escolha na lista'); }catch(e){} },150); return; }   // v422: link da etiqueta QR abre o 🎤 da máquina
   const fn=V[view];
   // login: com EXIGIR LOGIN ligado, sem sessão só a tela de entrar (e a de configurar a sincronização)
   if(loginExigido() && !sessToken() && !['login','sync'].includes(view)){ location.replace('#/login'); return; }
@@ -15626,9 +15690,10 @@ document.addEventListener('change',e=>{
   if(e.target.id==='ck-maq'){ MQ_UI.maq=e.target.value; CK_F=null; location.hash=e.target.value?'#/checklist/'+encodeURIComponent(e.target.value):'#/checklist'; return; }   // v340
   if(e.target.id==='nfe-desp-cat'){ if(nfeImport&&nfeImport.despesa){ nfeImport.despesa.categoria=e.target.value; } return; }   // v345 (na sugestão, o valor é lido ao tocar no botão)
   if(e.target.id==='os-maq'){ MQ_UI.maq=e.target.value; MQ_UI.osAberta=''; location.hash=e.target.value?'#/manutencao/'+encodeURIComponent(e.target.value):'#/manutencao'; return; }
-  if(e.target.id==='wa-file'){ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(f){ const fr=new FileReader(); fr.onload=()=>waImportLer(String(fr.result||'')); fr.readAsText(f,'utf-8'); } return; }   // v299
+  if(e.target.id==='wa-file'){ const fs=[...(e.target.files||[])]; e.target.value=''; if(fs.length) waImportArquivos(fs); return; }   // v299 · v423: .zip com áudios, .txt ou só os áudios
   if(e.target.dataset && e.target.dataset.wa!=null && WA_IMP){ waCampo(e.target); return; }
-  if(e.target.id==='qr-foto'){ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(f) maqLerQr(f).then(m=>{ if(m){ qrScanFechar(); MQ_UI.maq=m.id; location.hash='#/abastecimento/'+encodeURIComponent(m.id); toast(`🚜 ${m.nome}`); } }); return; }
+  if(e.target.id==='qr-foto'){ const f=e.target.files&&e.target.files[0]; e.target.value=''; const cb=QR_SCAN&&QR_SCAN.onMaq; if(f) maqLerQr(f).then(m=>{ if(!m) return; qrScanFechar(); if(cb){ cb(m); return; } MQ_UI.maq=m.id; location.hash='#/abastecimento/'+encodeURIComponent(m.id); toast(`🚜 ${m.nome}`); }); return; }
+  if(e.target.id==='voz-qr'){ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(f) maqLerQr(f).then(m=>{ if(m) vozMaqQr(m); }); return; }   // v422
   if(e.target.id==='ab-qr'){ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(f) maqLerQr(f).then(m=>{ if(m){ MQ_UI.maq=m.id; location.hash='#/abastecimento/'+encodeURIComponent(m.id); toast(`🚜 ${m.nome}`); } }); return; }
   if(e.target.id==='banco-file'){ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(f) bancoImportarArquivo(f); return; }   // v291
   if(e.target.id==='bk-conta' && BANCO){ const c=FIN().contas.find(x=>x.codigo===e.target.value); BANCO.conta=c?c.codigo:''; BANCO.produtor=c?c.produtor:''; BANCO.linhas.forEach(l=>{ l.manual=false; }); bancoClassificar(); route({keepScroll:true}); return; }
@@ -15953,6 +16018,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='vozEntender'){ vozEntender(); return; } else if(a.act==='vozDeNovo'){ if(VOZ){ VOZ.c=null; VOZ.texto=''; VOZ.erro=''; vozRender(); } return; }
     else if(a.act==='vozTipo'){ if(VOZ&&VOZ.c){ vozLer(); VOZ.c.tipo=a.k; if(a.k==='os'&&!VOZ.c.desc) VOZ.c.desc=VOZ.texto; vozRender(); } return; }
     else if(a.act==='vozGravar'){ vozGravar(!!a.wa); return; }
+    else if(a.act==='vozQr'){ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ e.preventDefault(); vozQrAbrir(); } return; } else if(a.act==='vozMaqLimpar'){ if(VOZ){ VOZ.maqPre=''; vozRender(); } return; }   // v422: sem câmera ao vivo o <label> abre a foto
     else if(a.act==='safraFechar'){ safraFechar(); return; } else if(a.act==='safraManual'){ safraManualOpen(a.id||''); return; } else if(a.act==='safraExcluir'){ safraExcluir(a.id); return; }   // v418
     else if(a.act==='safraManAdd'){ const M=safraManualLer(); if(M){ M.porCult.push({emp:'',area:'',prodHa:'',receita:'',custo:''}); safraManualRender(); } return; }
     else if(a.act==='safraManDel'){ const M=safraManualLer(); if(M){ M.porCult.splice(+a.i,1); safraManualRender(); } return; }
@@ -16138,7 +16204,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='maqEtqUma'){ const m=maqDe(a.maq); if(m) maqEtiquetas(a.modo||'app',[m]); }
     else if(a.act==='maqEtqFechar'){ maqEtqFechar(); } else if(a.act==='maqEtqTodos'){ if(MAQ_ETQ){ MAQ_ETQ.grupos=new Set(a.v==='1'?maqTodas().map(maqGrupoLbl):[]); maqEtqRender(); } }
     else if(a.act==='maqEtqGerar'){ if(MAQ_ETQ){ const E=MAQ_ETQ, L=maqEtqLista(); maqEtqFechar(); maqEtiquetas(E.modo, L); } }
-    else if(a.act==='waLerTexto'){ waImportLer((document.getElementById('wa-txt')||{}).value||''); } else if(a.act==='waGravar'){ waGravar(); } else if(a.act==='waLimpar'){ WA_IMP=null; route({keepScroll:true}); }
+    else if(a.act==='waLerTexto'){ waImportLer((document.getElementById('wa-txt')||{}).value||''); } else if(a.act==='waGravar'){ waGravar(); } else if(a.act==='waLimpar'){ WA_IMP=null; route({keepScroll:true}); } else if(a.act==='waIa'){ waImportIa(); } else if(a.act==='waAudios'){ waAudiosProcessar(); }
     else if(a.act==='maqWhatsSalvar'){ const n=((document.getElementById('mc-whats')||{}).value||'').replace(/\D/g,''); if(n&&!/^\d{10,13}$/.test(n)){ toast('Número inválido: DDD + número, só dígitos'); return; } OV.maqWa=n; saveOverrides(); cadPost('maquinas',{whats:n},'').then(ok=>{ if(!ok&&syncUrl()) toast('Número guardado neste aparelho; não gravou na planilha'); }); route({keepScroll:true}); toast(n?'Número salvo':'Número removido'); } else if(a.act==='qrScan'){ qrScanAbrir(); } else if(a.act==='qrScanFechar'){ qrScanFechar(); } else if(a.act==='maqPdf'){ maqPdf(a.maq||''); }
     else if(a.act==='maqFicha'){ maqFichaOpen(a.maq); return; }
     else if(a.act==='maqFichaCad'){ novaAcaoFechar(); MQ_UI.cadAberto=a.maq; location.hash='#/maqcad'; route({toTop:true}); return; } else if(a.act==='abastSalvar'){ abastSalvar(a.maq); } else if(a.act==='tanqueEntrada'){ tanqueEntrada(); } else if(a.act==='abastTodos'){ MQ_UI.mostrarTodos=true; route({keepScroll:true}); }
@@ -16815,7 +16881,7 @@ const SYNC_TIPO={__entradas:'Compras',__entrada:'Compra',__saida:'Baixa de estoq
   __result:'Resultados',__limites:'Limites (mapa)',__experimentos:'Experimentos',__maqCad:'Máquinas',__transferencia:'Transferências de estoque entre fazendas',__safraFecho:'Fechamentos de safra',__movAvulso:'Movimentos avulsos de estoque',__recom:'Recomendações',__contagem:'Contagem física (inventário)',__conjunto:'Conjuntos',__abastecimento:'Abastecimentos',__osMaq:'Ordens de serviço',__checklist:'Checklist pré-uso',__afericao:'Aferições',__stand:'Contagem de stand',__ocorrencia:'Ocorrências',__monit:'Monitoramento',__campoFoto:'Foto do campo',__produtividade:'Estimativa de produtividade',__opplan:'Ordem das operações',__nfeDepara:'De-para NF-e',__nfeClassifica:'NF-e: classificar',
   __nfeUpload:'NF-e: enviar XML',__recebimento:'NF-e: recebimento',__pendencia:'NF-e: pendência',__nfeFoto:'NF-e: foto',__nfeReabrir:'NF-e: reabrir',
   __nfeProdutor:'NF-e: cadastrar produtor',__precos:'Preços',__flatPrecos:'Publicar preços',__retorno:'Retorno do operador',
-  __bula:'Bulas',__bulaArquivo:'Bula: PDF',__bulaBaixar:'Bula: baixar pelo link',__bulaIa:'Bula: ler com a IA',__misturaIa:'Mistura: parecer da IA',__vozIa:'Lançamento por voz: entender com a IA',__mistura:'Misturas',__lote:'Lote (vários tipos)',__recomLink:'Link curto da recomendação'};
+  __bula:'Bulas',__bulaArquivo:'Bula: PDF',__bulaBaixar:'Bula: baixar pelo link',__bulaIa:'Bula: ler com a IA',__misturaIa:'Mistura: parecer da IA',__vozIa:'Lançamento por voz: entender com a IA',__vozAudio:'Áudio do WhatsApp: transcrever com a IA',__mistura:'Misturas',__lote:'Lote (vários tipos)',__recomLink:'Link curto da recomendação'};
 const NFE_ACAO={nfe_lista:'NF-e: lista',nfe:'NF-e: baixar XML',capturar:'NF-e: buscar notas',contratos:'NF-e: contratos',nfe_chave:'NF-e: consultar chave',pendencias:'NF-e: pendências'};
 function syncLogTipo(body){
   try{ const o=JSON.parse(body); if(Array.isArray(o)) return 'Edições de campo ('+o.length+')';
