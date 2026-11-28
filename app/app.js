@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-425';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-426';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3855,6 +3855,7 @@ function astResumo(){ const R={geradoEm:_hojeISO(), safra:String((DATA&&DATA.saf
   try{ if(astPode('resultados')){ const RC=resultadosCalc(), rows=RC.rows||[]; const por={}; rows.forEach(r=>{ const k=culturaKey(r.emp)||r.emp||'?', x=por[k]||(por[k]={cultura:r.emp, unidade:r.unit, areaHa:0, custoOrcado:0, custoRealizado:0, receitaOrcada:0, receitaRealizada:0, lucroOrcado:0, lucroRealizado:0, talhoes:0}); x.areaHa+=r.area; x.custoOrcado+=r.custoOrc; x.custoRealizado+=r.custoReal; x.receitaOrcada+=r.receitaOrc; x.receitaRealizada+=r.receitaReal; x.lucroOrcado+=r.margOrc; x.lucroRealizado+=r.margReal; x.talhoes++; });
       const L=Object.values(por).map(x=>{ Object.keys(x).forEach(k=>{ if(typeof x[k]==='number'&&k!=='talhoes') x[k]=r0(x[k]); }); x.areaHa=r2(x.areaHa); return x; });
       let cat={}; try{ cat.realizado=custosCategoriaCalc(RC,'real').L.slice(0,10).map(x=>({categoria:x.k, valor:r0(x.v)})); cat.orcado=custosCategoriaCalc(RC,'orc').L.slice(0,10).map(x=>({categoria:x.k, valor:r0(x.v)})); }catch(e){}
+      try{ const PT=patrimonioCalc(RC); R.patrimonio={ativoCirculante:r0(PT.AC), ativoNaoCirculante:r0(PT.ANC), passivoCirculante:r0(PT.PC), passivoNaoCirculante:r0(PT.PNC), patrimonioLiquido:r0(PT.PL), partes:{caixa:r0(PT.caixa), aReceber:r0(PT.receber), estoqueInsumos:r0(PT.estoque), graos:r0(PT.graos), maquinas:r0(PT.maquinas), terra:r0(PT.terra), benfeitorias:r0(PT.benf)}, liquidezCorrente:PT.liquidez==null?null:r2(PT.liquidez), endividamentoPct:r2(PT.endivid), solvenciaPct:PT.solvencia==null?null:r2(PT.solvencia), ebitdaSafra:r0(PT.ebitda), ebitdaModo:PT.ebitdaModo, capacidadePagamento:PT.capPag==null?null:r2(PT.capPag)}; }catch(e){}
       R.resultados={observacao:'custo realizado = baixas de insumos a custo médio + combustível e manutenção das máquinas + títulos pagos; orçado = plano dos talhões', areaTotalHa:r2(rows.reduce((s,r)=>s+r.area,0)), custoOrcadoTotal:soma(rows,r=>r.custoOrc), custoRealizadoTotal:soma(rows,r=>r.custoReal), receitaOrcadaTotal:soma(rows,r=>r.receitaOrc), receitaRealizadaTotal:soma(rows,r=>r.receitaReal), lucroOrcadoTotal:soma(rows,r=>r.margOrc), lucroRealizadoTotal:soma(rows,r=>r.margReal), porCultura:L, custosPorCategoria:cat}; } }catch(e){ R.resultadosErro=String(e.message||e); }
   try{ if(astPode('estoque')){ const sai=estoqueSaidas(''), ent=estoqueEntradas(''), nomes=new Set(); (DATA.produtos||[]).forEach(p=>{ if(p.produto) nomes.add(String(p.produto).trim()); }); Object.keys(sai).forEach(n=>nomes.add(n)); Object.keys(ent).forEach(n=>nomes.add(n));
       const rows=[...nomes].map(n=>{ const p=PROD[n]||{}, saldo=(estoqueDe(n)||0)+(ent[n]||0)-(sai[n]||0), pr=precoDe(n)||0; return {produto:n, classe:(p.classe||'').trim(), un:p.un||'', saldo:r2(saldo), valor:r0(Math.max(0,saldo)*pr), pedidoPendente:r2(pedidoDe(n)), usadoNaSafra:r2(sai[n]||0)}; });
@@ -5258,6 +5259,11 @@ let lastSafraSig='';
 function safraSig(){ return sigHash(JSON.stringify((OV&&OV.safraFecho)||{})); }
 function safraServerOk(){ return !!(DATA && DATA.safras_app && typeof DATA.safras_app==='object'); }
 function safraApplyPulled(m){ return _mapApplyPulled('safraFecho', m, safraSig, ()=>lastSafraSig, v=>{ lastSafraSig=v; }, '__safraFecho'); }
+// v426: bens do patrimônio (aba BENS APP, KEY|JSON) — {id, nome, tipo, valor, data, obs, del, _u}
+let lastBensSig='';
+function bensSig(){ return sigHash(JSON.stringify((OV&&OV.bens)||{})); }
+function bensServerOk(){ return !!(DATA && DATA.bens_app && typeof DATA.bens_app==='object'); }
+function bensApplyPulled(m){ return _mapApplyPulled('bens', m, bensSig, ()=>lastBensSig, v=>{ lastBensSig=v; }, '__bens'); }
 function transfServerOk(){ return !!(DATA && DATA.transferencias_app && typeof DATA.transferencias_app==='object'); }
 function transfApplyPulled(m){ return _mapApplyPulled('transf', m, transfSig, ()=>lastTransfSig, v=>{ lastTransfSig=v; }, '__transferencia'); }
 // v362: contagens físicas (aba CONTAGENS APP)
@@ -6180,7 +6186,69 @@ function painelSafraBody(RC){ const rows=simRows(RC), S=RES_UI.sim; if(!rows.len
     <div class="ps-leg"><span><i style="background:#2f6f7e"></i>Receita</span><span><i style="background:#e0a23a"></i>Custos e despesas</span><span><i style="background:#2e7d32"></i>Lucro</span></div>
     ${bars}
     ${safraComparativoHtml(RC, rows)}
+    ${patrimonioHtml(RC)}
     <p class="mut ps-nota">Receita = colhido × preço (informados na tabela abaixo; sem informação, o orçado). Custos = insumos + máquinas + arrendamento + estrutura + impostos e financeiro (premissas da DRE). R$/sc e ponto de equilíbrio só para culturas em sacas de 60 kg.</p>`; }
+// ===== v426: PATRIMÔNIO — balanço (ativo/passivo circulante e não circulante, patrimônio líquido), indicadores e velocímetro de
+// endividamento no Painel da safra. Caixa, a receber e a pagar vêm do Financeiro; estoque de insumos do Estoque (saldo × preço);
+// máquinas do inventário (valor atual); terra, benfeitorias, grãos armazenados, veículos e dívidas fora do Financeiro do cadastro de Bens. =====
+const BENS_TIPOS=[['terra','Terra'],['benfeitoria','Benfeitoria'],['graos','Grãos armazenados'],['veiculo','Veículo'],['outro','Outro bem'],['divida','Dívida de longo prazo (fora do Financeiro)']];
+function bensTipoLbl(t){ const x=BENS_TIPOS.find(b=>b[0]===t); return x?x[1]:(t||'—'); }
+function bensLista(){ return Object.values((OV&&OV.bens)||{}).filter(x=>x&&!x.del).sort((a,b)=>String(a.tipo).localeCompare(String(b.tipo))||String(a.nome||'').localeCompare(String(b.nome||''),'pt')); }
+let BENS_UI=null;
+function bensOpen(id){ const x=id&&OV.bens&&OV.bens[id]; BENS_UI={ed:x?JSON.parse(JSON.stringify(x)):null}; bensRender(); }
+function bensNovo(){ if(!BENS_UI) BENS_UI={}; BENS_UI.ed={id:'', nome:'', tipo:'terra', valor:'', data:_hojeISO(), obs:''}; bensRender(); }
+function bensLer(){ const E=BENS_UI&&BENS_UI.ed, ov=document.getElementById('na-ov'); if(!E||!ov) return E; const g=k=>{ const el=ov.querySelector(`[data-bem="${k}"]`); return el?el.value:null; }; ['nome','tipo','valor','data','obs'].forEach(k=>{ const v=g(k); if(v!=null) E[k]=v; }); return E; }
+function bensRender(){ const U=BENS_UI; if(!U) return; novaAcaoFechar(); const ov=document.createElement('div'); ov.id='na-ov'; ov.className='na-ov'; const L=bensLista(), E=U.ed, num_=v=>v===''||v==null?'':String(v).replace('.',',');
+  const tot=L.filter(b=>b.tipo!=='divida').reduce((s,b)=>s+(+b.valor||0),0), div=L.filter(b=>b.tipo==='divida').reduce((s,b)=>s+(+b.valor||0),0);
+  const lista=L.length?`<table class="cards-sm pt-t"><thead><tr><th>Bem</th><th>Tipo</th><th class="num">Valor</th><th></th></tr></thead><tbody>${L.map(b=>`<tr class="${b.tipo==='divida'?'pt-div':''}"><td class="c-full" data-th="Bem"><b>${esc(b.nome)}</b>${b.obs?`<br><small class="mut">${esc(b.obs)}</small>`:''}</td><td data-th="Tipo">${esc(bensTipoLbl(b.tipo))}<br><small class="mut">${b.data?_dtBRc(b.data):''}</small></td><td class="num" data-th="Valor">${brl0(+b.valor||0)}</td><td class="num"><button class="icon-btn" data-act="bensEditar" data-id="${esc(b.id)}" title="Editar">✎</button><button class="icon-btn del" data-act="bensExcluir" data-id="${esc(b.id)}" title="Apagar">✕</button></td></tr>`).join('')}</tbody></table>`:'<p class="mut" style="padding:0 12px 8px">Nenhum bem cadastrado. Comece pela terra e pelas benfeitorias: entram no ativo não circulante do balanço.</p>';
+  const form=E?`<div class="pt-form"><div class="app-grid" style="padding:6px 12px 4px">
+      <label style="grid-column:1/-1">Nome<input class="txt" data-bem="nome" value="${esc(E.nome||'')}" placeholder="ex.: Fazenda Água Viva — 1.200 ha · Galpão de máquinas · Soja no armazém"></label>
+      <label>Tipo<select class="sel" data-bem="tipo">${BENS_TIPOS.map(t=>`<option value="${t[0]}"${E.tipo===t[0]?' selected':''}>${t[1]}</option>`).join('')}</select></label>
+      <label>Valor (R$)<input class="cell" inputmode="decimal" data-bem="valor" value="${num_(E.valor)}" style="width:100%"></label>
+      <label>Data da avaliação<input class="txt" type="date" data-bem="data" value="${esc(E.data||'')}"></label>
+      <label style="grid-column:1/-1">Observação<input class="txt" data-bem="obs" value="${esc(E.obs||'')}" placeholder="de onde veio o valor (laudo, escritura, cotação do grão…)"></label></div>
+    <div class="tf-btns"><button class="btn btn-primary btn-sm" data-act="bensSalvar">${E.id?'Salvar':'Adicionar'}</button><button class="btn btn-ghost btn-sm" data-act="bensCancelar">Cancelar</button></div></div>`:`<div class="tf-btns"><button class="btn btn-primary btn-sm" data-act="bensNovo">➕ Novo bem</button></div>`;
+  ov.innerHTML=`<div class="na-sheet tf-sheet" role="dialog"><div class="na-grab"></div>
+    <div class="tf-h"><div><h3>🏛️ Bens do patrimônio</h3><span class="mut">bens ${brl0(tot)}${div?` · dívidas fora do Financeiro ${brl0(div)}`:''} · entram no balanço do Painel da safra</span></div><button class="icon-btn" data-act="naFechar" title="Fechar">✕</button></div>
+    ${form}${lista}
+    <p class="mut" style="font-size:11px;padding:6px 12px 10px;margin:0">Máquinas não entram aqui: vêm do inventário do Cadastro de máquinas (valor atual). Dívidas lançadas como títulos no Financeiro também não: já contam sozinhas.</p></div>`;
+  ov.addEventListener('click', e=>{ if(e.target===ov){ BENS_UI=null; novaAcaoFechar(); } }); document.body.appendChild(ov); }
+function bensSalvar(){ const E=bensLer(); if(!E) return; const nome=String(E.nome||'').trim(), valor=_mmC(E.valor)||0; if(!nome){ toast('Dê um nome ao bem'); return; } if(!(valor>0)){ toast('Informe o valor'); return; }
+  const id=E.id||('bm'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)); OV.bens=OV.bens||{}; const ant=OV.bens[id]||{};
+  OV.bens[id]=Object.assign({}, ant, {id, nome, tipo:E.tipo||'outro', valor, data:String(E.data||'').slice(0,10), obs:String(E.obs||'').trim(), quem:(sessUsuario()||{}).nome||ant.quem||'', _u:tsAgora()}); delete OV.bens[id].del;
+  saveOverrides(); loteAgendar('__bens'); BENS_UI.ed=null; bensRender(); route({keepScroll:true}); toast(`${nome}: ${brl0(valor)}`); }
+function bensExcluir(id){ const x=OV.bens&&OV.bens[id]; if(!x||x.del) return; if(!ask(`Apagar "${x.nome}" dos bens?`)) return; x.del=true; x._u=tsAgora(); saveOverrides(); loteAgendar('__bens'); bensRender(); route({keepScroll:true}); }
+function estoqueValorTotal(){ try{ const sai=estoqueSaidas(''), ent=estoqueEntradas(''), nomes=new Set(); (DATA.produtos||[]).forEach(p=>{ if(p.produto) nomes.add(String(p.produto).trim()); }); Object.keys(sai).forEach(n=>nomes.add(n)); Object.keys(ent).forEach(n=>nomes.add(n)); let v=0; nomes.forEach(n=>{ const saldo=(estoqueDe(n)||0)+(ent[n]||0)-(sai[n]||0); if(saldo>0) v+=saldo*(precoDe(n)||0); }); return v; }catch(e){ return 0; } }
+function patrimonioCalc(RC){ const hoje=_hojeISO(), lim=_diaAdd(hoje,365), temFin=!!(DATA&&DATA.financeiro&&podeTela('financeiro')), B=bensLista(), porTipo={}; B.forEach(b=>{ porTipo[b.tipo]=(porTipo[b.tipo]||0)+(+b.valor||0); });
+  let caixa=0, receber=0, pc=0, pnc=0, nPc=0, nPnc=0, vencidos=0;
+  if(temFin){ try{ caixa=finContasSaldo().reduce((s,x)=>s+x.saldo,0); }catch(e){} FIN().titulos.forEach(t=>{ const sit=finSit(t); if(sit==='cancelado'||!_finAberto(sit)) return; const v=finSaldo(t); if(!(v>0)) return; if(String(t.tipo||'').toUpperCase()==='RECEBER'){ receber+=v; return; } const venc=String(t.vencimento||'').slice(0,10); if(venc&&venc>lim){ pnc+=v; nPnc++; } else { pc+=v; nPc++; if(sit==='vencido') vencidos+=v; } }); }
+  const estoque=podeTela('estoque')?estoqueValorTotal():0, graos=porTipo.graos||0, maquinas=maqTodas().reduce((s,m)=>s+((m.inv&&!m.inv.baixada)?(+m.inv.valorAtual||0):0),0), terra=porTipo.terra||0, benf=porTipo.benfeitoria||0, veic=porTipo.veiculo||0, outros=porTipo.outro||0, divLonga=porTipo.divida||0;
+  const AC=caixa+receber+estoque+graos, ANC=maquinas+terra+benf+veic+outros, PC=pc, PNC=pnc+divLonga, ativo=AC+ANC, passivo=PC+PNC, PL=ativo-passivo;
+  const rows=(RC&&RC.rows)||[], temReal=rows.some(r=>r.temReal), pct=((+RC.impostoPct||0)+(+RC.financeiroPct||0))/100, eb=modo=>rows.reduce((s,r)=>s+(modo==='real'?r.margReal+r.receitaReal*pct:r.margOrc+r.receitaOrc*pct),0), ebitdaOrc=eb('orc'), ebitdaReal=eb('real'), ebitda=temReal?ebitdaReal:ebitdaOrc;
+  return {temFin, caixa, receber, estoque, graos, maquinas, terra, benf, veic, outros, divLonga, nPc, nPnc, vencidos, AC, ANC, PC, PNC, ativo, passivo, PL, liquidez:PC>0?AC/PC:null, endivid:ativo>0?passivo/ativo*100:0, solvencia:ativo>0?PL/ativo*100:null, ebitda, ebitdaOrc, ebitdaReal, ebitdaModo:temReal?'realizado':'orçado', capPag:passivo>0?ebitda/passivo:null, nBens:B.length}; }
+function svgGauge(pct, S){ S=S||180; pct=Math.max(0,Math.min(100,+pct||0)); const c=S/2, cy=S*0.52, r=S*0.40, w=S*0.11, a=p=>Math.PI*(1-p/100), P=(p,rr)=>[c+rr*Math.cos(a(p)), cy-rr*Math.sin(a(p))], arc=(p0,p1,cor)=>{ const [x0,y0]=P(p0,r), [x1,y1]=P(p1,r); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${p1-p0>50?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="${cor}" stroke-width="${w}" stroke-linecap="butt"/>`; };
+  const [nx,ny]=P(pct, r-w*0.2), cor=pct<30?'#2e7d32':pct<60?'#e0a23a':'#c62828';
+  return `<svg class="pt-gauge" viewBox="0 0 ${S} ${S*0.62}" role="img" aria-label="Endividamento ${nf1.format(pct)}%">${arc(0,30,'#8fd19e')}${arc(30,60,'#f3cf7a')}${arc(60,100,'#ef8a8a')}<line x1="${c}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#16323a" stroke-width="3" stroke-linecap="round"/><circle cx="${c}" cy="${cy}" r="5" fill="#16323a"/><text x="${c}" y="${(cy-r*0.28).toFixed(1)}" text-anchor="middle" font-size="${S*0.12}" font-weight="700" fill="${cor}">${nf1.format(pct)}%</text><text x="${S*0.1}" y="${(cy+S*0.08).toFixed(1)}" font-size="9" fill="#5c6f75">0%</text><text x="${S*0.9}" y="${(cy+S*0.08).toFixed(1)}" text-anchor="end" font-size="9" fill="#5c6f75">100%</text></svg>`; }
+function patrimonioHtml(RC){ const X=patrimonioCalc(RC), f=v=>brl0(v), parte=(l,v)=>v?`<span>${l} ${f(v)}</span>`:'';
+  const box=(cls,l,v,partes)=>`<div class="pt-box ${cls}"><small>${l}</small><b>${v<0?'− ':''}${f(Math.abs(v))}</b><div class="pt-partes">${partes}</div></div>`;
+  const ind=(l,v,sub,bom)=>`<div class="pt-ind${bom===true?' ok':bom===false?' ruim':''}"><small>${l}</small><b>${v}</b><span class="mut">${sub}</span></div>`;
+  const faltas=[]; if(!X.temFin) faltas.push('caixa, a receber e a pagar (Financeiro)'); if(!X.terra&&!X.benf) faltas.push('terra e benfeitorias (cadastre em Bens)'); if(!X.maquinas) faltas.push('valor das máquinas (inventário no Cadastro de máquinas)');
+  return `<h3 class="rel-uso-h">Patrimônio e indicadores <span>· posição de hoje</span><button class="btn btn-outline btn-sm pt-btn" data-act="bensOpen">🏛️ Bens${X.nBens?` (${X.nBens})`:''}</button></h3>
+    <div class="pt-wrap"><div class="pt-grid">
+      ${box('ac','Ativo circulante',X.AC,parte('caixa',X.caixa)+parte('a receber',X.receber)+parte('estoque de insumos',X.estoque)+parte('grãos',X.graos))}
+      ${box('pc','Passivo circulante',X.PC,`<span>a pagar em até 12 meses · ${X.nPc} título(s)</span>`+(X.vencidos?`<span class="neg">vencidos ${f(X.vencidos)}</span>`:''))}
+      ${box('anc','Ativo não circulante',X.ANC,parte('máquinas',X.maquinas)+parte('terra',X.terra)+parte('benfeitorias',X.benf)+parte('veículos',X.veic)+parte('outros',X.outros))}
+      ${box('pnc','Passivo não circulante',X.PNC,`<span>a pagar após 12 meses · ${X.nPnc} título(s)</span>`+parte('dívidas fora do Financeiro',X.divLonga))}
+      ${box('pl'+(X.PL<0?' neg':''),'Patrimônio líquido',X.PL,`<span>ativo ${f(X.ativo)} − passivo ${f(X.passivo)}</span>`)}
+    </div>
+    <div class="pt-side"><div class="pt-gauge-wrap"><small>Grau de endividamento</small>${svgGauge(X.endivid)}<span class="mut">passivo ÷ ativo · até 30% confortável · acima de 60% atenção</span></div>
+    <div class="pt-inds">
+      ${ind('Liquidez corrente',X.liquidez==null?'—':nf1.format(X.liquidez).replace('.',','),'ativo circulante ÷ passivo circulante · acima de 1 paga as contas do ano',X.liquidez==null?null:X.liquidez>=1)}
+      ${ind('Capacidade de pagamento',X.capPag==null?'—':nf1.format(X.capPag).replace('.',','),`EBITDA ${X.ebitdaModo} da safra ÷ dívida total · quantas vezes a geração de caixa cobre a dívida`,X.capPag==null?null:X.capPag>=1)}
+      ${ind('Solvência',X.solvencia==null?'—':nf1.format(X.solvencia)+'%','patrimônio líquido ÷ ativo total · quanto do que a fazenda tem é dela mesma',X.solvencia==null?null:X.solvencia>=50)}
+      ${ind('EBITDA da safra',f(X.ebitda),`${X.ebitdaModo} · lucro antes de juros, impostos e depreciação${X.ebitdaReal!==X.ebitdaOrc?` · orçado ${f(X.ebitdaOrc)}`:''}`,X.ebitda>0)}
+    </div></div></div>
+    ${faltas.length?`<p class="mut ps-nota">Para o balanço ficar completo falta: ${faltas.join('; ')}.</p>`:''}`; }
 // v414: conta de Resultados em função própria (tabela e Painel da safra usam a mesma)
 function resultadosCalc(){
   const cfg=OV.dreCfg||{};
@@ -12821,6 +12889,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='safraManAdd'){ const M=safraManualLer(); if(M){ M.porCult.push({emp:'',area:'',prodHa:'',receita:'',custo:''}); safraManualRender(); } return; }
     else if(a.act==='safraManDel'){ const M=safraManualLer(); if(M){ M.porCult.splice(+a.i,1); safraManualRender(); } return; }
     else if(a.act==='safraManSalvar'){ safraManualSalvar(); return; }
+    else if(a.act==='bensOpen'){ bensOpen(''); return; } else if(a.act==='bensNovo'){ bensNovo(); return; } else if(a.act==='bensEditar'){ bensOpen(a.id); return; } else if(a.act==='bensSalvar'){ bensSalvar(); return; } else if(a.act==='bensExcluir'){ bensExcluir(a.id); return; } else if(a.act==='bensCancelar'){ if(BENS_UI){ BENS_UI.ed=null; bensRender(); } return; }   // v426
     else if(a.act==='resSimToggle'){ const S=RES_UI.sim; S.on=!S.on; if(S.on){ S.preco=null; S.prod=null; S.custo=0; } route({keepScroll:true}); return; }   // v417
     else if(a.act==='resSimReset'){ const S=RES_UI.sim; S.preco=null; S.prod=null; S.custo=0; route({keepScroll:true}); return; }
     else if(a.act==='resCatModo'){ RES_UI.cat=a.k||'orc'; route({keepScroll:true}); return; }   // v415
@@ -13612,6 +13681,7 @@ const LOTE_TIPOS={
   __maqCad:      { lbl:'Máquinas',      ok:()=>maqServerOk(),     dados:()=>(OV.maqApp||{}),     sig:()=>maqSig(),       last:()=>lastMaqSig,       set:v=>{ lastMaqSig=v; } },   // v295
   __transferencia:{ lbl:'Transferências de estoque', ok:()=>transfServerOk(), dados:()=>(OV.transf||{}), sig:()=>transfSig(), last:()=>lastTransfSig, set:v=>{ lastTransfSig=v; } },   // v361
   __safraFecho:{ lbl:'Fechamentos de safra', ok:()=>safraServerOk(), dados:()=>(OV.safraFecho||{}), sig:()=>safraSig(), last:()=>lastSafraSig, set:v=>{ lastSafraSig=v; } },   // v418
+  __bens:{ lbl:'Bens (patrimônio)', ok:()=>bensServerOk(), dados:()=>(OV.bens||{}), sig:()=>bensSig(), last:()=>lastBensSig, set:v=>{ lastBensSig=v; } },   // v426
   __movAvulso:   { lbl:'Movimentos avulsos de estoque', ok:()=>movAvServerOk(), dados:()=>(OV.movAv||{}), sig:()=>movAvSig(), last:()=>lastMovAvSig, set:v=>{ lastMovAvSig=v; } },   // v384
   __recom:       { lbl:'Recomendações', ok:()=>recomServerOk(),   dados:()=>recomMap(),          sig:()=>recomSig(),     last:()=>lastRecomSig,     set:v=>{ lastRecomSig=v; } },   // v401
   __contagem:    { lbl:'Contagens físicas', ok:()=>contServerOk(), dados:()=>(OV.contagem||{}), sig:()=>contSig(), last:()=>lastContSig, set:v=>{ lastContSig=v; } },   // v362
@@ -13679,7 +13749,7 @@ function syncLog(msg){ const el=$('#sync-log'); if(el){ const d=document.createE
    Guarda as últimas 300 no aparelho. Tela Sincronizar → "Log detalhado" (filtro "só problemas" e botão Copiar). ---- */
 const SYNC_LOG_KEY='planejamento_sync_log';
 const SYNC_TIPO={__entradas:'Compras',__entrada:'Compra',__saida:'Baixa de estoque',__tarefas:'Tarefas',__realizado:'Execução das operações',
-  __result:'Resultados',__limites:'Limites (mapa)',__experimentos:'Experimentos',__maqCad:'Máquinas',__transferencia:'Transferências de estoque entre fazendas',__safraFecho:'Fechamentos de safra',__movAvulso:'Movimentos avulsos de estoque',__recom:'Recomendações',__contagem:'Contagem física (inventário)',__conjunto:'Conjuntos',__abastecimento:'Abastecimentos',__osMaq:'Ordens de serviço',__checklist:'Checklist pré-uso',__afericao:'Aferições',__stand:'Contagem de stand',__ocorrencia:'Ocorrências',__monit:'Monitoramento',__campoFoto:'Foto do campo',__produtividade:'Estimativa de produtividade',__opplan:'Ordem das operações',__nfeDepara:'De-para NF-e',__nfeClassifica:'NF-e: classificar',
+  __result:'Resultados',__limites:'Limites (mapa)',__experimentos:'Experimentos',__maqCad:'Máquinas',__transferencia:'Transferências de estoque entre fazendas',__safraFecho:'Fechamentos de safra',__bens:'Bens (patrimônio)',__movAvulso:'Movimentos avulsos de estoque',__recom:'Recomendações',__contagem:'Contagem física (inventário)',__conjunto:'Conjuntos',__abastecimento:'Abastecimentos',__osMaq:'Ordens de serviço',__checklist:'Checklist pré-uso',__afericao:'Aferições',__stand:'Contagem de stand',__ocorrencia:'Ocorrências',__monit:'Monitoramento',__campoFoto:'Foto do campo',__produtividade:'Estimativa de produtividade',__opplan:'Ordem das operações',__nfeDepara:'De-para NF-e',__nfeClassifica:'NF-e: classificar',
   __nfeUpload:'NF-e: enviar XML',__recebimento:'NF-e: recebimento',__pendencia:'NF-e: pendência',__nfeFoto:'NF-e: foto',__nfeReabrir:'NF-e: reabrir',
   __nfeProdutor:'NF-e: cadastrar produtor',__precos:'Preços',__flatPrecos:'Publicar preços',__retorno:'Retorno do operador',
   __bula:'Bulas',__bulaArquivo:'Bula: PDF',__bulaBaixar:'Bula: baixar pelo link',__bulaIa:'Bula: ler com a IA',__misturaIa:'Mistura: parecer da IA',__vozIa:'Lançamento por voz: entender com a IA',__vozAudio:'Áudio do WhatsApp: transcrever com a IA',__assistenteIa:'Assistente: pergunta com os números do app',__mistura:'Misturas',__lote:'Lote (vários tipos)',__recomLink:'Link curto da recomendação'};
@@ -13890,6 +13960,7 @@ function applyPulledData(d, raw){
   try{ maqApplyPulled(d.maquinas_app); abastApplyPulled(d.abast_app); osApplyPulled(d.os_app); }catch(e){}   // v295: módulo Máquinas
   try{ transfApplyPulled(d.transferencias_app); }catch(e){}   // v361: transferências entre fazendas
   try{ safraApplyPulled(d.safras_app); }catch(e){}   // v418: fechamentos de safra
+  try{ bensApplyPulled(d.bens_app); }catch(e){}   // v426: bens do patrimônio
   try{ movAvApplyPulled(d.movimentos_app); }catch(e){}   // v384: movimentos avulsos
   try{ contApplyPulled(d.contagens_app); }catch(e){}   // v362: contagens físicas
   try{ checkApplyPulled(d.checklist_app); }catch(e){}       // v340: checklist pré-uso
