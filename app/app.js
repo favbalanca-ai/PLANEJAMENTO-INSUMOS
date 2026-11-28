@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-423';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-424';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3707,7 +3707,7 @@ V.financeiro=function(){
     return `<div class="empty">💵 Financeiro ainda não disponível: a planilha está com o <b>Code.gs antigo</b> (implante a versão nova e puxe de novo) ou este usuário não tem o módulo Administrativo.</div>`; }
   const F=FIN(), prods=finProdutores(), R=finResumo(FIN_UI.prod);
   if(FIN_UI.prod&&!prods.some(p=>p.cpf===FIN_UI.prod)) FIN_UI.prod='';
-  const seg=`<div class="classe-filter fin-seg"><button class="chip-f${!['extrato','livro','vendas','banco','fechamento','fluxo','cal'].includes(FIN_UI.view)?' on':''}" data-finview="titulos">📋 Títulos</button><button class="chip-f${FIN_UI.view==='fluxo'?' on':''}" data-finview="fluxo">📈 Fluxo de caixa</button><button class="chip-f${FIN_UI.view==='cal'?' on':''}" data-finview="cal">📅 Calendário</button><button class="chip-f${FIN_UI.view==='extrato'?' on':''}" data-finview="extrato">🏦 Extrato por conta</button><button class="chip-f${FIN_UI.view==='livro'?' on':''}" data-finview="livro">📒 Livro Caixa</button><button class="chip-f${FIN_UI.view==='vendas'?' on':''}" data-finview="vendas">🌾 Vendas</button><button class="chip-f${FIN_UI.view==='banco'?' on':''}" data-finview="banco">🔁 Banco</button><button class="chip-f${FIN_UI.view==='fechamento'?' on':''}" data-finview="fechamento">📅 Fechamento</button></div>`;
+  const seg=`<div class="classe-filter fin-seg"><button class="chip-f${!['extrato','livro','vendas','banco','fechamento','fluxo','cal','painel'].includes(FIN_UI.view)?' on':''}" data-finview="titulos">📋 Títulos</button><button class="chip-f${FIN_UI.view==='painel'?' on':''}" data-finview="painel">📊 Painel</button><button class="chip-f${FIN_UI.view==='fluxo'?' on':''}" data-finview="fluxo">📈 Fluxo de caixa</button><button class="chip-f${FIN_UI.view==='cal'?' on':''}" data-finview="cal">📅 Calendário</button><button class="chip-f${FIN_UI.view==='extrato'?' on':''}" data-finview="extrato">🏦 Extrato por conta</button><button class="chip-f${FIN_UI.view==='livro'?' on':''}" data-finview="livro">📒 Livro Caixa</button><button class="chip-f${FIN_UI.view==='vendas'?' on':''}" data-finview="vendas">🌾 Vendas</button><button class="chip-f${FIN_UI.view==='banco'?' on':''}" data-finview="banco">🔁 Banco</button><button class="chip-f${FIN_UI.view==='fechamento'?' on':''}" data-finview="fechamento">📅 Fechamento</button></div>`;
   finRascunhoRestaurar();
   const kpis=finPorProdutorHtml(prods)+`<div class="kpi-grid">
     <div class="kpi accent"><div class="k-label">A pagar em aberto</div><div class="k-value">${brl0(R.aberto)}</div><div class="k-sub">${R.nA} título(s)${R.receber?` · a receber ${brl0(R.receber)}`:''}</div></div>
@@ -3715,6 +3715,7 @@ V.financeiro=function(){
     <div class="kpi"><div class="k-label">Vencem em 7 dias</div><div class="k-value" style="color:var(--amber)">${brl0(R.d7)}</div><div class="k-sub">${R.n7} título(s), com os vencidos</div></div>
     <div class="kpi"><div class="k-label">Vencem em 30 dias</div><div class="k-value">${brl0(R.d30)}</div><div class="k-sub">${R.n30} título(s), com os vencidos</div></div>
   </div>`;
+  if(FIN_UI.view==='painel') return finPorProdutorHtml(prods)+seg+finPainelHtml();   // v424: painel (compras, vendas, endividamento, receitas × custos, câmbio)
   if(FIN_UI.view==='fluxo') return finPorProdutorHtml(prods)+seg+finFluxoHtml();   // v416: fluxo de caixa (cartões próprios)
   if(FIN_UI.view==='cal') return finPorProdutorHtml(prods)+seg+finCalHtml();   // v419: calendário de pagamentos e recebimentos
   if(FIN_UI.view==='extrato') return kpis+seg+finExtratoHtml();
@@ -3836,6 +3837,66 @@ async function finBxDel(id){ const b=FIN().baixas.find(x=>x.id===id); if(!b||!as
 function finMovimentos(){ const F=FIN(), tit={}; F.titulos.forEach(t=>tit[t.id]=t);
   return F.baixas.filter(b=>b.compensacao!=='S').map(b=>{ /* compensação de adiantamento não é dinheiro (v277) */ const t=tit[b.titulo]||{}, receber=String(t.tipo||'PAGAR').toUpperCase()==='RECEBER'; return {b, t, receber, data:String(b.data||'').slice(0,10), valor:+b.valorPago||0, ent:receber?(+b.valorPago||0):0, sai:receber?0:(+b.valorPago||0)}; })
     .sort((a,b)=>a.data.localeCompare(b.data)||String(a.b.atualizado||'').localeCompare(String(b.b.atualizado||''))); }
+// ===== v424: PAINEL DO FINANCEIRO — compras por fornecedor, vendas por cliente, endividamento (fornecedores × bancos),
+// receitas × custos por mês e câmbio (dólar e euro, PTAX do Banco Central). Período: 12 meses, ano ou tudo. =====
+const CAMBIO_KEY='planejamento_cambio', nf3=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});
+function finPainelPeriodo(){ const per=FIN_UI.pnPer||'12m', hoje=_hojeISO(); if(per==='ano') return {ini:hoje.slice(0,4)+'-01-01', fim:hoje, lbl:'em '+hoje.slice(0,4)}; if(per==='tudo') return {ini:'0000-00-00', fim:'9999-12-31', lbl:'todo o período'}; const d=new Date(hoje+'T12:00:00'); d.setMonth(d.getMonth()-11); d.setDate(1); return {ini:d.toISOString().slice(0,10), fim:hoje, lbl:'últimos 12 meses'}; }
+function finPainelCalc(){ const F=FIN(), prod=FIN_UI.prod||'', per=finPainelPeriodo(), hoje=_hojeISO(), dentro=d=>{ d=String(d||'').slice(0,10); return d>=per.ini&&d<=per.fim; };
+  const tits=F.titulos.filter(t=>(!prod||t.produtor===prod)&&finSit(t)!=='cancelado'), pagar=tits.filter(t=>String(t.tipo||'PAGAR').toUpperCase()!=='RECEBER'), receber=tits.filter(t=>String(t.tipo||'').toUpperCase()==='RECEBER');
+  const agrupa=(L,key,val)=>{ const M={}; L.forEach(x=>{ const k=key(x)||'(sem nome)', v=+val(x)||0; if(!(v>0)) return; M[k]=(M[k]||0)+v; }); return Object.keys(M).map(k=>({k, v:M[k]})).sort((a,b)=>b.v-a.v); };
+  // compras: títulos a pagar emitidos no período, fora financiamento/adiantamento/impostos (valor cheio, pago ou não)
+  const compT=pagar.filter(t=>dentro(t.emissao||t.vencimento)&&!/financiamento|adiantamento|imposto/i.test(t.categoria||'')), compras=agrupa(compT, t=>t.participanteNome||t.participante, t=>t.valor), comprasCat=agrupa(compT, t=>t.categoria||'Sem categoria', t=>t.valor);
+  // vendas: notas de venda (balança/NF-e) por comprador; sem notas, títulos a receber por cliente
+  const VN=((DATA&&DATA.vendas)||[]).filter(v=>(!prod||!v.produtor||v.produtor===prod)&&dentro(v.data)); let vendas=agrupa(VN, v=>v.comprador, v=>v.valor), vendasFonte='notas';
+  if(!vendas.length){ vendas=agrupa(receber.filter(t=>dentro(t.emissao||t.vencimento)&&!/adiantamento/i.test(t.categoria||'')), t=>t.participanteNome||t.participante, t=>t.valor); vendasFonte='titulos'; }
+  const vendasSc=VN.reduce((s,v)=>s+(+v.kg||0),0)/60;
+  // endividamento: a pagar em aberto hoje (saldo), bancos = categoria Financiamento
+  const abertos=pagar.filter(t=>_finAberto(finSit(t))&&finSaldo(t)>0); let divBanco=0, divForn=0, divImp=0, divVenc=0, divN=0; abertos.forEach(t=>{ const v=finSaldo(t); divN++; if(/financiamento/i.test(t.categoria||'')) divBanco+=v; else if(/imposto/i.test(t.categoria||'')) divImp+=v; else divForn+=v; if(finSit(t)==='vencido') divVenc+=v; });
+  const divida=[{k:'Fornecedores e serviços', v:divForn}, {k:'Instituições financeiras', v:divBanco}, {k:'Impostos', v:divImp}].filter(x=>x.v>0), divTot=divForn+divBanco+divImp;
+  const recAberto=receber.filter(t=>_finAberto(finSit(t))&&finSaldo(t)>0).reduce((s,t)=>s+finSaldo(t),0);
+  // receitas × custos por mês: realizado pelas baixas (12 meses até o atual)
+  const mesHoje=hoje.slice(0,7), meses=[]; for(let i=11;i>=0;i--) meses.push(_mesAdd(mesHoje,-i)); const M={}; meses.forEach(m=>M[m]={m, rec:0, cus:0});
+  finMovimentos().forEach(x=>{ if(prod&&x.t.produtor!==prod) return; const k=x.data.slice(0,7); if(!M[k]) return; if(/financiamento/i.test(x.t.categoria||'')&&!x.receber){ M[k].cus+=x.sai; return; } M[k].rec+=x.ent; M[k].cus+=x.sai; });
+  const mesesL=meses.map(m=>M[m]), recTot=mesesL.reduce((s,x)=>s+x.rec,0), cusTot=mesesL.reduce((s,x)=>s+x.cus,0);
+  return {per, compras, comprasCat, comprasTot:compras.reduce((s,x)=>s+x.v,0), nComp:compT.length, vendas, vendasFonte, vendasTot:vendas.reduce((s,x)=>s+x.v,0), vendasSc, nVend:vendasFonte==='notas'?new Set(VN.map(v=>v.chave)).size:vendas.length, divida, divTot, divVenc, divN, recAberto, meses:mesesL, recTot, cusTot}; }
+function finPainelRosca(titulo, sub, L, vazio){ if(!L.length) return `<div class="panel fp-panel"><div class="panel-head"><h2>${titulo}</h2><span class="sub">${sub}</span></div><p class="mut" style="padding:0 14px 12px">${vazio}</p></div>`;
+  const top=L.slice(0,6), resto=L.slice(6), segs=top.map((x,i)=>Object.assign({cor:CAT_CORES[i%CAT_CORES.length]},x)); if(resto.length) segs.push({k:`Outros (${resto.length})`, v:resto.reduce((s,x)=>s+x.v,0), cor:'#c9d6da'}); const tot=segs.reduce((s,x)=>s+x.v,0)||1;
+  const leg=segs.map(x=>`<div class="ps-cat-row"><i style="background:${x.cor}"></i><span title="${esc(x.k)}">${esc(x.k)}</span><b>${brl0(x.v)}</b><small>${nf1.format(x.v/tot*100)}%</small></div>`).join('');
+  return `<div class="panel fp-panel"><div class="panel-head"><h2>${titulo}</h2><span class="sub">${sub}</span></div><div class="ps-cat">${svgDonutMulti(segs,140)}<div class="ps-cat-leg">${leg}</div></div></div>`; }
+function finPainelHtml(){ const X=finPainelCalc(), P=X.per, chip=(k,l)=>`<button class="chip-f${(FIN_UI.pnPer||'12m')===k?' on':''}" data-act="finPnPer" data-k="${k}">${l}</button>`;
+  const card=(l,v,sub,cls)=>`<div class="kpi ${cls||''}"><div class="k-label">${l}</div><div class="k-value"${cls==='accent'?' style="color:#fff"':''}>${v}</div>${sub?`<div class="k-sub">${sub}</div>`:''}</div>`;
+  const kpis=`<div class="kpi-grid">${card('Compras',brl0(X.comprasTot),`${X.nComp} título(s) · ${P.lbl}`,'accent')}${card('Vendas',brl0(X.vendasTot),X.vendasFonte==='notas'?`${X.nVend} nota(s) · ${nf0.format(X.vendasSc)} sc`:`${X.nVend} cliente(s) · títulos a receber`)}${card('Dívida em aberto',brl0(X.divTot),`${X.divN} título(s)${X.divVenc?` · <span style="color:var(--red)">vencidos ${brl0(X.divVenc)}</span>`:''}`)}${card('A receber em aberto',brl0(X.recAberto),'títulos a receber com saldo')}</div>`;
+  const rot=X.meses.map(x=>_mesLbl(x.m).slice(0,3)), bars=svgBarrasTal(rot,[{lbl:'Receitas',cor:'#2f6f7e',vals:X.meses.map(x=>x.rec)},{lbl:'Custos e despesas',cor:'#e0a23a',vals:X.meses.map(x=>x.cus)}]), res=X.recTot-X.cusTot;
+  return kpis+`<div class="ps-cat-top fp-top"><div class="classe-filter">${chip('12m','12 meses')}${chip('ano','Este ano')}${chip('tudo','Tudo')}</div><span class="mut">compras e vendas pela data de emissão · dívida e a receber = saldo em aberto hoje</span></div>
+    <div class="fp-grid">
+      ${finPainelRosca('Compras por fornecedor', P.lbl+' · títulos a pagar, fora financiamento', X.compras, 'Nenhum título a pagar no período.')}
+      ${finPainelRosca('Vendas por cliente', X.vendasFonte==='notas'?P.lbl+' · notas de venda (balança / NF-e)':P.lbl+' · títulos a receber (sem notas de venda no período)', X.vendas, 'Nenhuma venda no período.')}
+      ${finPainelRosca('Endividamento', 'a pagar em aberto hoje, por tipo de credor', X.divida, 'Nada em aberto. 🎉')}
+      ${finCambioHtml()}
+    </div>
+    <div class="panel"><div class="panel-head"><h2>Receitas × custos e despesas</h2><span class="sub">realizado pelas baixas, ${_mesLbl(X.meses[0].m)} a ${_mesLbl(X.meses[11].m)} · receitas ${brl0(X.recTot)} · custos ${brl0(X.cusTot)} · resultado <b style="color:${res>=0?'var(--green)':'var(--red)'}">${res<0?'− ':''}${brl0(Math.abs(res))}</b></span></div>
+      <div class="ps-leg"><span><i style="background:#2f6f7e"></i>Receitas (recebido)</span><span><i style="background:#e0a23a"></i>Custos e despesas (pago)</span></div>
+      ${bars}
+      ${X.recTot||X.cusTot?'':'<p class="mut" style="padding:0 14px 12px">Nenhuma baixa registrada nos últimos 12 meses.</p>'}</div>
+    ${finPainelRosca('Compras por categoria', P.lbl+' · títulos a pagar', X.comprasCat, 'Nenhum título a pagar no período.')}`; }
+// câmbio: PTAX do Banco Central (compra/venda do último dia útil); sem resposta, cotação comercial (awesomeapi). Guarda no aparelho por dia.
+function cambioLer(){ try{ return JSON.parse(localStorage.getItem(CAMBIO_KEY)||'null'); }catch(e){ return null; } }
+function finCambioHtml(){ const C=cambioLer(), hoje=_hojeISO(); if(!C||C.dia!==hoje) setTimeout(cambioAtualizar, 50);
+  const m=(x)=>x?`<div class="fp-moeda"><b>${x.nome}</b><div class="fp-cot"><span>Compra <b>R$ ${nf3.format(x.c)}</b></span><span>Venda <b>R$ ${nf3.format(x.v)}</b></span></div></div>`:'';
+  return `<div class="panel fp-panel" id="fin-cambio"><div class="panel-head"><h2>Câmbio</h2><span class="sub">${C?`${C.fonte} · ${_dtBRc(C.ref||C.dia)}`:'buscando a cotação…'}</span></div>${C?`<div class="fp-moedas">${m(C.usd)}${m(C.eur)}</div>`:`<p class="mut" style="padding:0 14px 12px">${navigator.onLine?'Consultando o Banco Central…':'Sem internet: a cotação aparece quando o celular conectar.'}</p>`}${C&&C.erro?`<p class="mut" style="padding:0 14px 10px;font-size:11px">${esc(C.erro)}</p>`:''}</div>`; }
+let _cambioBusy=false;
+async function cambioAtualizar(force){ if(_cambioBusy) return; const hoje=_hojeISO(); { const C0=cambioLer(); if(!force&&C0&&C0.dia===hoje&&!C0.erro) return; } _cambioBusy=true; let out=null;
+  const fetchJ=async(url)=>{ const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),9000); try{ const r=await fetch(url,{signal:ctl.signal, cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json(); } finally{ clearTimeout(t); } };
+  try{ const d0=new Date(hoje+'T12:00:00'); d0.setDate(d0.getDate()-8); const f=d=>`${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}-${d.getFullYear()}`, ini=f(d0), fim=f(new Date(hoje+'T12:00:00')), base='https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/';
+    const ju=await fetchJ(`${base}CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@dataInicial='${ini}'&@dataFinalCotacao='${fim}'&$top=1&$orderby=dataHoraCotacao%20desc&$format=json`);
+    const u=(ju.value||[])[0]; if(!u) throw new Error('PTAX sem valor');
+    let e=null; try{ const je=await fetchJ(`${base}CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='EUR'&@dataInicial='${ini}'&@dataFinalCotacao='${fim}'&$top=1&$orderby=dataHoraCotacao%20desc&$format=json`); e=(je.value||[])[0]; }catch(err){}
+    out={dia:hoje, fonte:'PTAX · Banco Central', ref:String(u.dataHoraCotacao||'').slice(0,10), usd:{nome:'Dólar (USD)', c:+u.cotacaoCompra, v:+u.cotacaoVenda}, eur:e?{nome:'Euro (EUR)', c:+e.cotacaoCompra, v:+e.cotacaoVenda}:null}; }
+  catch(e1){ try{ const j=await fetchJ('https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL'); const u=j.USDBRL, e=j.EURBRL; if(!u) throw new Error('sem cotação');
+      out={dia:hoje, fonte:'cotação comercial (AwesomeAPI)', ref:String(u.create_date||'').slice(0,10), usd:{nome:'Dólar (USD)', c:+u.bid, v:+u.ask}, eur:e?{nome:'Euro (EUR)', c:+e.bid, v:+e.ask}:null}; }
+    catch(e2){ const C=cambioLer(); out=C?Object.assign({},C,{erro:'Sem resposta hoje; mostrando a última cotação guardada.'}):{dia:hoje, erro:'Não consegui buscar a cotação (Banco Central e AwesomeAPI sem resposta).', usd:null, eur:null, fonte:'sem cotação'}; } }
+  _cambioBusy=false; try{ localStorage.setItem(CAMBIO_KEY, JSON.stringify(out)); }catch(e){}
+  const el=document.getElementById('fin-cambio'); if(el){ const tmp=document.createElement('div'); tmp.innerHTML=finCambioHtml(); el.replaceWith(tmp.firstElementChild); } }
 // ===== v419: CALENDÁRIO FINANCEIRO — mês em grade (a pagar em vermelho, a receber em verde), semana, dia com os títulos,
 // saldo das contas e resumo do mês. Em aberto entra pelo vencimento; pago/recebido entra pela data da baixa. =====
 function _diaAdd(iso, n){ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
@@ -12890,6 +12951,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='maqEtqFechar'){ maqEtqFechar(); } else if(a.act==='maqEtqTodos'){ if(MAQ_ETQ){ MAQ_ETQ.grupos=new Set(a.v==='1'?maqTodas().map(maqGrupoLbl):[]); maqEtqRender(); } }
     else if(a.act==='maqEtqGerar'){ if(MAQ_ETQ){ const E=MAQ_ETQ, L=maqEtqLista(); maqEtqFechar(); maqEtiquetas(E.modo, L); } }
     else if(a.act==='waLerTexto'){ waImportLer((document.getElementById('wa-txt')||{}).value||''); } else if(a.act==='waGravar'){ waGravar(); } else if(a.act==='waLimpar'){ WA_IMP=null; route({keepScroll:true}); } else if(a.act==='waIa'){ waImportIa(); } else if(a.act==='waAudios'){ waAudiosProcessar(); }
+    else if(a.act==='finPnPer'){ FIN_UI.pnPer=a.k||'12m'; route({keepScroll:true}); }   // v424
     else if(a.act==='maqWhatsSalvar'){ const n=((document.getElementById('mc-whats')||{}).value||'').replace(/\D/g,''); if(n&&!/^\d{10,13}$/.test(n)){ toast('Número inválido: DDD + número, só dígitos'); return; } OV.maqWa=n; saveOverrides(); cadPost('maquinas',{whats:n},'').then(ok=>{ if(!ok&&syncUrl()) toast('Número guardado neste aparelho; não gravou na planilha'); }); route({keepScroll:true}); toast(n?'Número salvo':'Número removido'); } else if(a.act==='qrScan'){ qrScanAbrir(); } else if(a.act==='qrScanFechar'){ qrScanFechar(); } else if(a.act==='maqPdf'){ maqPdf(a.maq||''); }
     else if(a.act==='maqFicha'){ maqFichaOpen(a.maq); return; }
     else if(a.act==='maqFichaCad'){ novaAcaoFechar(); MQ_UI.cadAberto=a.maq; location.hash='#/maqcad'; route({toTop:true}); return; } else if(a.act==='abastSalvar'){ abastSalvar(a.maq); } else if(a.act==='tanqueEntrada'){ tanqueEntrada(); } else if(a.act==='abastTodos'){ MQ_UI.mostrarTodos=true; route({keepScroll:true}); }

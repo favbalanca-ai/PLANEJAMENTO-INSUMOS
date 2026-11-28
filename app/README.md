@@ -210,6 +210,15 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Painel do Financeiro (v424)** — aba **📊 Painel** no Financeiro (`FIN_UI.view='painel'`, `finPainelHtml`).
+  `finPainelCalc()` com período `FIN_UI.pnPer` (12 meses · este ano · tudo, pela data de emissão): cartões Compras /
+  Vendas / Dívida em aberto / A receber; roscas (`finPainelRosca`, `svgDonutMulti`) de **compras por fornecedor**
+  (títulos a pagar, fora financiamento/adiantamento/impostos), **vendas por cliente** (notas de venda `DATA.vendas`
+  por comprador; sem notas, títulos a receber), **endividamento** (a pagar em aberto hoje: fornecedores × instituições
+  financeiras [categoria Financiamento] × impostos) e **compras por categoria**; barras de **receitas × custos e
+  despesas** dos últimos 12 meses pelas baixas (`finMovimentos`); cartão **Câmbio** (`finCambioHtml`/`cambioAtualizar`:
+  PTAX do Banco Central para dólar e euro, com AwesomeAPI de reserva; guardado por dia em `planejamento_cambio`;
+  sem resposta, aviso amigável). Respeita o filtro de produtor (`FIN_UI.prod`).
 - **Áudios do WhatsApp transcritos (v423)** — em Importar do WhatsApp, o arquivo pode ser o **.zip** de "Exportar
   conversa → Incluir mídia" (ou o .txt, ou só os .opus). `zipLer` abre o zip no aparelho com `DecompressionStream`
   (sem biblioteca); `waArquivos` separa texto e áudios; `waImportArquivos` casa cada "(arquivo anexado)" /
