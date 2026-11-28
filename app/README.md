@@ -210,6 +210,16 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **QR, WhatsApp e voz juntos (v422)** — a etiqueta "app" (`maqQrSvg`) passa a ser o **link do app**
+  (`appLinkVoz`: `…/#/voz/<id>`): a câmera comum do celular abre o app já na folha 🎤 com a máquina da etiqueta
+  (rota `#/voz/<id>` em `_route` → `#/frota` + `vozAbrir(id)`); o leitor interno (`maqDoQr`) entende o link e a
+  etiqueta antiga `MAQ:<id>`. Na folha de voz: faixa `.voz-maqpre` com a máquina da etiqueta (vale mais que o
+  palpite do texto) e botão **📷 Etiqueta** (`vozQrAbrir` → `qrScanAbrir(onMaq)`, com foto `#voz-qr` sem câmera).
+  **Importar do WhatsApp**: mensagem fora do modelo passa pelo interpretador da voz (`vozLocal` dentro de
+  `waInterpreta`, rótulo "frase livre"; "horímetro" numa frase de quebra não vira abastecimento); botão
+  **🤖 IA nas dúvidas** (`waImportIa`, reusa `__vozIa`) completa máquina/horímetro/litros das linhas incompletas;
+  `waJaCalc` marca **"já lançado no app"** o que bate com máquina + dia + horímetro (+ litros), para a mensagem
+  compartilhada pelo 🎤 não entrar duas vezes. O texto padronizado da voz traz `Litros:` (a importação lê de volta).
 - **Lançar por voz (v421)** — botão **🎤 Falar** na barra da Frota (`vozAbrir`). O operador fala (Web Speech API,
   `vozOuvir`, pt-BR) ou digita a frase ("abasteci o Magnum 340 com 180 litros, horímetro 3520"). `vozEntender`
   interpreta no aparelho (`vozLocal`: tipo abastecimento/quebra, máquina por `vozMaqMatch`, horímetro, litros,
