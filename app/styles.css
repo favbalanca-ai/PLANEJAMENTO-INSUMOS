@@ -2657,6 +2657,20 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .voz-maqpre small{flex:1;min-width:0}
 .voz-maqpre .icon-btn{margin-left:auto}
 
+/* v424: Painel do Financeiro */
+.fp-top{padding-top:0}
+.fp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-bottom:14px}
+.fp-grid .panel{margin:0}
+.fp-panel .ps-cat{gap:8px 16px;padding:2px 14px 12px}
+.fp-panel .ps-cat-leg{flex:1 1 200px;max-width:none}
+.fp-panel .ps-donut-m{width:130px;height:130px}
+.fp-moedas{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px 14px}
+.fp-moeda{background:#f3f7f8;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.fp-moeda>b{display:block;font-size:13px;margin-bottom:6px;color:var(--ink)}
+.fp-cot{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.fp-cot b{color:var(--ink);font-size:14px;margin-left:4px}
+@media (max-width:640px){ .fp-grid{grid-template-columns:1fr} .fp-moedas{grid-template-columns:1fr 1fr} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3189,4 +3203,7 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .voz-txt{font-size:12px}
   .voz-prev{font-size:10.5px}
   .voz-maqpre{font-size:11.5px}
+  .fp-moeda>b{font-size:10.5px}
+  .fp-cot{font-size:9.5px}
+  .fp-cot b{font-size:11.5px}
 }
