@@ -210,6 +210,16 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Painel da ficha da máquina (v428)** — a ficha (`maqFichaOpen`) abre com `maqFichaPainelHtml`: cartão de
+  **patrimônio** (`maqPatrimonio`: data e valor de aquisição, residual, vida útil em anos e/ou horas, depreciação por
+  ano e acumulada — linear por anos desde a aquisição quando há `vidaAnos`; senão pelas horas usadas sobre `vidaH` —,
+  **valor imobilizado** = compra − acumulada, nunca abaixo do residual; sem valor de compra usa a avaliação do
+  inventário), **custos e despesas na safra** com o **indicador** custos ÷ imobilizado, **consumo médio** e **custo por
+  hora**, **horímetro** e **próxima manutenção** em destaque (marcador e faltam/vencida, fundo vermelho/amarelo), rosca de
+  custos por tipo (combustível, peças, OS, depreciação, seguro, operador) e **calendário de OS** por mês
+  (`maqOsCalendarioHtml`: abertas "há N d", concluídas, valor). Cadastro ganha **Data de aquisição** e **Vida útil
+  (anos)** (`dataCompra`, `vidaAnos`, campos JSON da aba MÁQUINAS APP, sem mudança no Code.gs). O Assistente recebe o
+  valor imobilizado por máquina.
 - **Posição dos grãos (v427)** — tabela por cultura em sacas de 60 kg (`graosPosicao`/`graosPosicaoHtml`), antes de
   "Vendas da safra" em Resultados e, compacta, no Painel do Financeiro: **em estoque** (balança: colhido − saídas; sem
   balança, colhido informado em Resultados − entregue/faturado), **reservado** (saldo dos contratos da balança),

@@ -2720,6 +2720,21 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .gp-t tfoot td{font-weight:700;border-top:2px solid var(--line)}
 .gp-panel .panel-head .link{font-size:12px}
 
+/* v428: painel da ficha da máquina */
+.mf-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 12px 8px}
+.mf-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0;background:#fff}
+.mf-patr{grid-row:span 2;background:#f3f7f8}
+.mf-kv{display:flex;flex-direction:column;gap:0}.mf-kv small{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}.mf-kv span{font-size:13.5px;font-weight:600}
+.mf-big{display:flex;flex-direction:column;gap:1px}.mf-big>small{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}.mf-big>b{font-size:19px;line-height:1.15}.mf-big>small.mut{text-transform:none;letter-spacing:0;font-size:11px}
+.mf-big.mut>b{color:var(--muted)}
+.mf-prox{border-radius:10px;padding:8px 10px;background:#f3f7f8;display:flex;flex-direction:column;gap:1px;font-size:12px}.mf-prox small{font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}.mf-prox b{font-size:15px}
+.mf-prox.ruim{background:#fde0e0}.mf-prox.perto{background:#fff3d6}
+.mf-rosca{grid-column:1/-1}.mf-rosca>small{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}.mf-rosca .ps-cat-leg{max-width:none;flex:1 1 200px}.mf-rosca .ps-donut-m{width:130px;height:130px}
+.mf-mes{display:flex;align-items:baseline;gap:8px;padding:8px 0 2px;border-bottom:1px solid var(--line);font-size:13px}.mf-mes.atual b{color:var(--teal)}
+.mf-os{align-items:center;gap:8px}.mf-dia{font-size:12px;color:var(--muted);width:38px;flex:none}.mf-ico{flex:none}.mf-txt{flex:1;min-width:0;display:flex;flex-direction:column}.mf-txt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mf-txt small{font-size:11px}
+.pill.mf-ab{background:#fde0e0;color:#8a2a2a}
+@media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3266,4 +3281,11 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .pt-ind b{font-size:14px}
   .pt-box b{font-size:13px}
   .gp-panel .panel-head .link{font-size:9.5px}
+  .mf-kv span{font-size:11px}
+  .mf-big>b{font-size:15.5px}
+  .mf-prox{font-size:9.5px}
+  .mf-prox b{font-size:12px}
+  .mf-mes{font-size:10.5px}
+  .mf-dia{font-size:9.5px}
+  .mf-txt b{font-size:10.5px}
 }
