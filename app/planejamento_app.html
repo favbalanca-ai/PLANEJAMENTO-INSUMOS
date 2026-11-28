@@ -2732,6 +2732,11 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pt-form{background:#f3f7f8;border-bottom:1px solid var(--line);margin-bottom:6px}
 @media (max-width:640px){ .pt-grid{grid-template-columns:1fr 1fr} .pt-box b{font-size:16px} .pt-inds{grid-template-columns:1fr} }
 
+/* v427: posição dos grãos */
+.gp-neg{color:var(--red);font-weight:700}
+.gp-t tfoot td{font-weight:700;border-top:2px solid var(--line)}
+.gp-panel .panel-head .link{font-size:12px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3277,6 +3282,7 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .ast-send{font-size:13px}
   .pt-ind b{font-size:14px}
   .pt-box b{font-size:13px}
+  .gp-panel .panel-head .link{font-size:9.5px}
 }
 
 </style>
@@ -3389,7 +3395,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-426';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-427';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -7242,6 +7248,7 @@ function astResumo(){ const R={geradoEm:_hojeISO(), safra:String((DATA&&DATA.saf
   try{ if(astPode('resultados')){ const RC=resultadosCalc(), rows=RC.rows||[]; const por={}; rows.forEach(r=>{ const k=culturaKey(r.emp)||r.emp||'?', x=por[k]||(por[k]={cultura:r.emp, unidade:r.unit, areaHa:0, custoOrcado:0, custoRealizado:0, receitaOrcada:0, receitaRealizada:0, lucroOrcado:0, lucroRealizado:0, talhoes:0}); x.areaHa+=r.area; x.custoOrcado+=r.custoOrc; x.custoRealizado+=r.custoReal; x.receitaOrcada+=r.receitaOrc; x.receitaRealizada+=r.receitaReal; x.lucroOrcado+=r.margOrc; x.lucroRealizado+=r.margReal; x.talhoes++; });
       const L=Object.values(por).map(x=>{ Object.keys(x).forEach(k=>{ if(typeof x[k]==='number'&&k!=='talhoes') x[k]=r0(x[k]); }); x.areaHa=r2(x.areaHa); return x; });
       let cat={}; try{ cat.realizado=custosCategoriaCalc(RC,'real').L.slice(0,10).map(x=>({categoria:x.k, valor:r0(x.v)})); cat.orcado=custosCategoriaCalc(RC,'orc').L.slice(0,10).map(x=>({categoria:x.k, valor:r0(x.v)})); }catch(e){}
+      try{ R.graos={unidade:'sacas de 60 kg', porCultura:graosPosicao().map(x=>({cultura:cultNome(x.emp), emEstoque:r0(x.emEstoque), reservadoContratos:r0(x.reservado), disponivel:r0(x.disponivel), emProducao:r0(x.emProducao), aFixar:r0(x.aFixar), vendido:r0(x.vendido), faturadoSc:r0(x.faturadoSc), ultimoPrecoSc:r2(x.preco), fontePreco:x.fontePreco, valorEstoque:r0(x.valorEstoque)}))}; }catch(e){}
       try{ const PT=patrimonioCalc(RC); R.patrimonio={ativoCirculante:r0(PT.AC), ativoNaoCirculante:r0(PT.ANC), passivoCirculante:r0(PT.PC), passivoNaoCirculante:r0(PT.PNC), patrimonioLiquido:r0(PT.PL), partes:{caixa:r0(PT.caixa), aReceber:r0(PT.receber), estoqueInsumos:r0(PT.estoque), graos:r0(PT.graos), maquinas:r0(PT.maquinas), terra:r0(PT.terra), benfeitorias:r0(PT.benf)}, liquidezCorrente:PT.liquidez==null?null:r2(PT.liquidez), endividamentoPct:r2(PT.endivid), solvenciaPct:PT.solvencia==null?null:r2(PT.solvencia), ebitdaSafra:r0(PT.ebitda), ebitdaModo:PT.ebitdaModo, capacidadePagamento:PT.capPag==null?null:r2(PT.capPag)}; }catch(e){}
       R.resultados={observacao:'custo realizado = baixas de insumos a custo médio + combustível e manutenção das máquinas + títulos pagos; orçado = plano dos talhões', areaTotalHa:r2(rows.reduce((s,r)=>s+r.area,0)), custoOrcadoTotal:soma(rows,r=>r.custoOrc), custoRealizadoTotal:soma(rows,r=>r.custoReal), receitaOrcadaTotal:soma(rows,r=>r.receitaOrc), receitaRealizadaTotal:soma(rows,r=>r.receitaReal), lucroOrcadoTotal:soma(rows,r=>r.margOrc), lucroRealizadoTotal:soma(rows,r=>r.margReal), porCultura:L, custosPorCategoria:cat}; } }catch(e){ R.resultadosErro=String(e.message||e); }
   try{ if(astPode('estoque')){ const sai=estoqueSaidas(''), ent=estoqueEntradas(''), nomes=new Set(); (DATA.produtos||[]).forEach(p=>{ if(p.produto) nomes.add(String(p.produto).trim()); }); Object.keys(sai).forEach(n=>nomes.add(n)); Object.keys(ent).forEach(n=>nomes.add(n));
@@ -7306,7 +7313,7 @@ function finPainelHtml(){ const X=finPainelCalc(), P=X.per, chip=(k,l)=>`<button
   const card=(l,v,sub,cls)=>`<div class="kpi ${cls||''}"><div class="k-label">${l}</div><div class="k-value"${cls==='accent'?' style="color:#fff"':''}>${v}</div>${sub?`<div class="k-sub">${sub}</div>`:''}</div>`;
   const kpis=`<div class="kpi-grid">${card('Compras',brl0(X.comprasTot),`${X.nComp} título(s) · ${P.lbl}`,'accent')}${card('Vendas',brl0(X.vendasTot),X.vendasFonte==='notas'?`${X.nVend} nota(s) · ${nf0.format(X.vendasSc)} sc`:`${X.nVend} cliente(s) · títulos a receber`)}${card('Dívida em aberto',brl0(X.divTot),`${X.divN} título(s)${X.divVenc?` · <span style="color:var(--red)">vencidos ${brl0(X.divVenc)}</span>`:''}`)}${card('A receber em aberto',brl0(X.recAberto),'títulos a receber com saldo')}</div>`;
   const rot=X.meses.map(x=>_mesLbl(x.m).slice(0,3)), bars=svgBarrasTal(rot,[{lbl:'Receitas',cor:'#2f6f7e',vals:X.meses.map(x=>x.rec)},{lbl:'Custos e despesas',cor:'#e0a23a',vals:X.meses.map(x=>x.cus)}]), res=X.recTot-X.cusTot;
-  return kpis+`<div class="ps-cat-top fp-top"><div class="classe-filter">${chip('12m','12 meses')}${chip('ano','Este ano')}${chip('tudo','Tudo')}</div><span class="mut">compras e vendas pela data de emissão · dívida e a receber = saldo em aberto hoje</span></div>
+  return kpis+graosPosicaoHtml(true)+`<div class="ps-cat-top fp-top"><div class="classe-filter">${chip('12m','12 meses')}${chip('ano','Este ano')}${chip('tudo','Tudo')}</div><span class="mut">compras e vendas pela data de emissão · dívida e a receber = saldo em aberto hoje</span></div>
     <div class="fp-grid">
       ${finPainelRosca('Compras por fornecedor', P.lbl+' · títulos a pagar, fora financiamento', X.compras, 'Nenhum título a pagar no período.')}
       ${finPainelRosca('Vendas por cliente', X.vendasFonte==='notas'?P.lbl+' · notas de venda (balança / NF-e)':P.lbl+' · títulos a receber (sem notas de venda no período)', X.vendas, 'Nenhuma venda no período.')}
@@ -9408,11 +9415,36 @@ V.maquinas = function(){
 };
 
 // v277: vendas da safra por cultura (aba VENDAS) — kg padrão, sacas de 60 kg e toneladas para leitura
-function vendasPainelHtml(){ const L=(DATA&&DATA.vendas)||[], RC=pesOk()?pesResumo():[], EG=pesEstoqueHtml(); if(!L.length&&!RC.length&&!EG) return '';
+// ===== v427: POSIÇÃO DOS GRÃOS por cultura (sacas 60 kg) — em estoque, reservado (saldo dos contratos), disponível, em produção
+// (estimativa de produtividade do talhão ou orçado, nos talhões ainda sem colhido), a fixar (contratos sem preço), vendido
+// (contratado · faturado) e último preço (última nota de venda; senão contrato; senão orçado). Fontes: Resultados, balança e notas. =====
+function graosPosicao(){ let RC; try{ RC=resultadosCalc(); }catch(e){ RC={rows:[]}; } const rows=RC.rows||[], g={}, G=k=>g[k]||(g[k]={emp:k, areaHa:0, areaColhida:0, colhidoRes:0, emProducao:0, nEstim:0, nProd:0, colhidoBal:0, vendidoBal:0, contratado:0, entregue:0, saldoContr:0, aFixar:0, nContr:0, kgContr:0, vContr:0, faturadoSc:0, faturadoRS:0, ultPreco:0, ultData:''});
+  const estim={}; try{ prLista().forEach(r=>{ if(r&&r.talhao&&!estim[r.talhao]&&+r.scHa>0) estim[r.talhao]=+r.scHa; }); }catch(e){}
+  rows.forEach(r=>{ if(r.unit!=='sc') return; const x=G(culturaKey(r.emp)||r.emp||'—'); x.areaHa+=r.area; if(r.temReal){ x.areaColhida+=r.area; x.colhidoRes+=r.prodHaReal*r.area; } else { let e=r.t&&estim[r.t.id]; try{ if(e&&r.cv&&r.cv.seq&&talSafraAtual(r.t)!==r.cv.seq) e=0; }catch(err){}   /* a estimativa é da safra que o talhão está cultivando agora */ x.emProducao+=(e||r.prodHaOrc||0)*r.area; x.nProd++; if(e) x.nEstim++; } });
+  if(pesOk()){ try{ pesEstoque().forEach(e=>{ const x=G(e.emp); x.colhidoBal+=e.colhido; x.vendidoBal+=e.vendido; }); }catch(e){}
+    PES().contratos.forEach(c=>{ const x=G(pesCulturaDe(c.produto)||'—'), ps=pesPrecoSc(c), sc=(+c.total||0)/60; x.nContr++; x.contratado+=sc; x.entregue+=(+c.entregue||0)/60; x.saldoContr+=Math.max(0,+c.saldo||0)/60; if(ps>0){ x.kgContr+=+c.total||0; x.vContr+=sc*ps; } else x.aFixar+=Math.max(0,+c.saldo||0)/60||sc; }); }
+  ((DATA&&DATA.vendas)||[]).slice().sort((a,b)=>String(a.data||'').localeCompare(String(b.data||''))).forEach(v=>{ const x=G(culturaKey(v.cultura)||'—'); x.faturadoSc+=(+v.kg||0)/60; x.faturadoRS+=+v.valor||0; if(+v.kg>0&&+v.valor>0){ x.ultPreco=(+v.valor)/(+v.kg)*60; x.ultData=String(v.data||'').slice(0,10); } });
+  return Object.values(g).map(x=>{ const bal=x.colhidoBal>0; x.colhido=bal?x.colhidoBal:x.colhidoRes; x.fonteColhido=bal?'balança':'resultados'; const saiu=bal?x.vendidoBal:Math.max(x.entregue,x.faturadoSc); x.emEstoque=Math.max(0,x.colhido-saiu); x.reservado=x.saldoContr; x.disponivel=x.emEstoque-x.reservado;
+    x.precoContr=x.kgContr>0?x.vContr/(x.kgContr/60):0; let po=0; try{ po=precoCulturaKey(x.emp)||0; }catch(e){} x.preco=x.ultPreco||x.precoContr||po; x.fontePreco=x.ultPreco?'última nota':x.precoContr?'contrato':po?'orçado':''; x.vendido=Math.max(x.contratado,x.faturadoSc); x.valorEstoque=x.emEstoque*x.preco; x.valorDisp=Math.max(0,x.disponivel)*x.preco; return x; })
+    .filter(x=>x.areaHa>0||x.colhido>0||x.contratado>0||x.faturadoSc>0).sort((a,b)=>(b.emEstoque+b.emProducao)-(a.emEstoque+a.emProducao)); }
+function graosPosicaoHtml(compacto){ const L=graosPosicao(); if(!L.length) return ''; const n0=v=>nf0.format(Math.round(v)), T=f=>L.reduce((s,x)=>s+f(x),0), nEst=T(x=>x.nEstim), nProd=T(x=>x.nProd), temBal=L.some(x=>x.fonteColhido==='balança'&&x.colhido>0);
+  const rows=L.map(x=>`<tr><td class="c-full" data-th="Cultura"><b>${esc(cultNome(x.emp))}</b><br><small class="mut">${n0(x.areaHa)} ha${x.areaColhida?` · colhidos ${n0(x.areaColhida)} ha`:''}</small></td>
+      <td class="num" data-th="Em estoque"><b>${n0(x.emEstoque)}</b>${x.valorEstoque?`<br><small class="mut">${brl0(x.valorEstoque)}</small>`:''}</td>
+      <td class="num" data-th="Reservado">${x.reservado?n0(x.reservado):'·'}</td>
+      <td class="num" data-th="Disponível">${x.disponivel<-0.5?`<span class="gp-neg" title="contratos prometem mais do que há em estoque">faltam ${n0(-x.disponivel)}</span>`:`<b>${n0(x.disponivel)}</b>`}${x.valorDisp?`<br><small class="mut">${brl0(x.valorDisp)}</small>`:''}</td>
+      <td class="num" data-th="Em produção">${x.emProducao?n0(x.emProducao):'·'}${x.nProd?`<br><small class="mut">${x.nEstim?`${x.nEstim}/${x.nProd} com estimativa`:'orçado'}</small>`:''}</td>
+      <td class="num c-more" data-th="A fixar">${x.aFixar?n0(x.aFixar):'·'}</td>
+      <td class="num" data-th="Vendido">${x.vendido?n0(x.vendido):'·'}${x.nContr||x.faturadoSc?`<br><small class="mut">${x.nContr?`${x.nContr} contrato(s)`:''}${x.faturadoSc?`${x.nContr?' · ':''}faturado ${n0(x.faturadoSc)}`:''}</small>`:''}</td>
+      <td class="num" data-th="Último preço">${x.preco?brl(x.preco):'—'}${x.fontePreco?`<br><small class="mut">${esc(x.fontePreco)}${x.ultData?' '+_dtBRc(x.ultData):''}</small>`:''}</td></tr>`).join('');
+  const tot=`<tr><td>Total</td><td class="num"><b>${n0(T(x=>x.emEstoque))}</b></td><td class="num">${n0(T(x=>x.reservado))}</td><td class="num"><b>${n0(T(x=>x.disponivel))}</b></td><td class="num">${n0(T(x=>x.emProducao))}</td><td class="num c-more">${n0(T(x=>x.aFixar))}</td><td class="num">${n0(T(x=>x.vendido))}</td><td></td></tr>`;
+  return `<div class="panel gp-panel"><div class="panel-head"><h2>🌾 Posição dos grãos</h2><span class="sub">sacas de 60 kg · ${temBal?'estoque pela balança':'estoque = colhido informado em Resultados − entregue/faturado'} · reservado = saldo dos contratos · em produção = ${nEst?`estimativa de produtividade em ${nEst}/${nProd} talhões, orçado nos demais`:'produtividade orçada dos talhões sem colhido'}</span>${compacto?'<div class="spacer"></div><a class="link" data-go="#/resultados">Resultados ›</a>':''}</div>
+    <div class="table-wrap"><table class="cards-sm rel-uso-t gp-t"><thead><tr><th>Cultura</th><th class="num">Em estoque</th><th class="num">Reservado</th><th class="num">Disponível</th><th class="num">Em produção</th><th class="num c-more">A fixar</th><th class="num">Vendido</th><th class="num">Último preço</th></tr></thead><tbody>${rows}</tbody><tfoot>${tot}</tfoot></table></div>
+    ${compacto?'':'<p class="mut ps-nota">Disponível = em estoque − reservado (negativo quando os contratos prometem mais do que há colhido). A fixar = saldo dos contratos sem preço. Vendido = sacas contratadas (ou faturadas, se maior). Último preço: última nota de venda; sem nota, o preço médio contratado; sem contrato, o orçado da cultura.</p>'}</div>`; }
+function vendasPainelHtml(){ const L=(DATA&&DATA.vendas)||[], RC=pesOk()?pesResumo():[], EG=pesEstoqueHtml(), GP=graosPosicaoHtml(false); if(!L.length&&!RC.length&&!EG&&!GP) return GP;
   const g={}; L.forEach(v=>{ const ck=culturaKey(v.cultura)||'—', k=ck+'|'+(v.safra||''); const x=g[k]||(g[k]={emp:ck, seq:v.safra||'', kg:0, valor:0, n:0, notas:new Set()}); x.kg+=+v.kg||0; x.valor+=+v.valor||0; x.n++; x.notas.add(v.chave); });
   const rows=Object.values(g).sort((a,b)=>b.valor-a.valor).map(x=>{ const sc=x.kg/60, E=empsDaCultura(x.emp); return `<tr><td class="c-full"><b>${esc(CULT_NOME[x.emp]||'— sem cultura —')}</b>${x.seq==='safrinha'?' <span class="mut">· 2ª</span>':x.seq===''?' <span class="mut">· as duas</span>':''}${E.length?`<br><small class="mut">vale para ${esc(E.join(', '))}</small>`:''}</td><td class="num" data-th="Notas">${x.notas.size}</td><td class="num" data-th="kg">${nf0.format(x.kg)}</td><td class="num" data-th="Sacas 60 kg">${nf2.format(sc)}</td><td class="num c-more" data-th="Toneladas">${nf2.format(x.kg/1000)}</td><td class="num" data-th="R$/sc">${sc>0?brl(x.valor/sc):'—'}</td><td class="num" data-th="Valor"><b>${brl0(x.valor)}</b></td></tr>`; }).join('');
   const kg=L.reduce((s,v)=>s+(+v.kg||0),0), valor=L.reduce((s,v)=>s+(+v.valor||0),0);
-  return `<div class="panel" id="vendas"><div class="panel-head"><h2>🌾 Vendas da safra</h2><span class="sub">notas de venda confirmadas em Compras → Conferir venda · ${nf0.format(kg)} kg = ${nf2.format(kg/60)} sc · ${brl0(valor)} · o preço médio vira o preço real da cultura (pode sobrescrever por talhão)</span></div>
+  return GP+`<div class="panel" id="vendas"><div class="panel-head"><h2>🌾 Vendas da safra</h2><span class="sub">notas de venda confirmadas em Compras → Conferir venda · ${nf0.format(kg)} kg = ${nf2.format(kg/60)} sc · ${brl0(valor)} · o preço médio vira o preço real da cultura (pode sobrescrever por talhão)</span></div>
     ${L.length?`<div class="table-wrap"><table class="cards-sm rel-uso-t"><thead><tr><th>Cultura</th><th class="num">Notas</th><th class="num">kg</th><th class="num">Sacas 60 kg</th><th class="num c-more">Toneladas</th><th class="num">R$/sc</th><th class="num">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut" style="padding:0 14px 8px">Nenhuma nota de venda conferida ainda.</p>'}
     ${RC.length?`<div class="panel-head" style="padding-top:6px"><h2 style="font-size:15px">⚖️ Contratos de venda (balança)</h2><span class="sub">preço contratado é só referência; o preço real continua vindo das notas conferidas</span></div>
     <div class="table-wrap"><table class="cards-sm rel-uso-t"><thead><tr><th>Cultura</th><th class="num">Contratos</th><th class="num">Contratado sc</th><th class="num">Entregue sc</th><th class="num">Saldo sc</th><th class="num">R$/sc contratado</th><th class="num">Valor</th></tr></thead><tbody>${RC.sort((a,b)=>b.valor-a.valor).map(x=>`<tr><td class="c-full"><b>${esc(cultNome(x.emp))}</b></td><td class="num" data-th="Contratos">${x.n}</td><td class="num" data-th="Contratado sc">${nf0.format(x.kg/60)}</td><td class="num" data-th="Entregue sc">${nf0.format(x.entregue/60)}</td><td class="num" data-th="Saldo sc">${nf0.format(x.saldo/60)}</td><td class="num" data-th="R$/sc contratado">${x.precoSc?brl(x.precoSc):'—'}</td><td class="num" data-th="Valor"><b>${brl0(x.valor)}</b></td></tr>`).join('')}</tbody></table></div>`:''}${EG}</div>`; }

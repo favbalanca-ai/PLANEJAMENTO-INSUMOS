@@ -210,6 +210,14 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Posição dos grãos (v427)** — tabela por cultura em sacas de 60 kg (`graosPosicao`/`graosPosicaoHtml`), antes de
+  "Vendas da safra" em Resultados e, compacta, no Painel do Financeiro: **em estoque** (balança: colhido − saídas; sem
+  balança, colhido informado em Resultados − entregue/faturado), **reservado** (saldo dos contratos da balança),
+  **disponível** (estoque − reservado; negativo vira "faltam N"), **em produção** (talhões sem colhido: última
+  estimativa de produtividade `prLista().scHa` do talhão, senão `prodHaOrc`), **a fixar** (saldo dos contratos sem
+  preço), **vendido** (sacas contratadas ou faturadas, com o nº de contratos e o faturado) e **último preço** (última
+  nota de venda por data; senão preço médio contratado `pesPrecoSc`; senão orçado da cultura). Valores do estoque e do
+  disponível pelo mesmo preço. O Assistente recebe a tabela no resumo (`R.graos`).
 - **Patrimônio e indicadores (v426)** — bloco novo no fim do Painel da safra (`patrimonioHtml`/`patrimonioCalc`):
   balanço em cinco caixas — **ativo circulante** (caixa = saldo das contas, a receber, estoque de insumos
   `estoqueValorTotal` = saldo × preço, grãos armazenados), **passivo circulante** (a pagar em aberto com vencimento
