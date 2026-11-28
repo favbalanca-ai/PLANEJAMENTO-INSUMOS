@@ -979,6 +979,17 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Assistente (v425)
+
+O app manda a pergunta da usuária com um resumo em JSON dos números que ela pode ver, e a IA responde curto, só com
+esses números, terminando com "Fonte: <tela>". Usa a mesma `ANTHROPIC_KEY`.
+
+- `doPost`: payload `__assistenteIa: {pergunta, historico:[{q,a}], resumo}` → `assistenteIa_(p)` → `out.resposta`.
+  O resumo vai no corpo da mensagem (até 80 KB); o histórico leva as 4 últimas trocas. Nada é gravado na planilha.
+- `GRAVA_MOD.__assistenteIa` = todos os módulos; `APP_INVALIDA_.__assistenteIa = []`.
+- Privacidade: o resumo contém valores, nomes de fornecedores/clientes e saldos; vai para a API da Anthropic como as
+  outras funções de IA (misturas, voz). Não vai CPF/CNPJ nem dados bancários além do saldo das contas.
+
 ## Áudios do WhatsApp transcritos (v423)
 
 O app manda os áudios exportados do WhatsApp (.opus/.ogg/.m4a) para o Apps Script transcrever e padronizar.

@@ -2671,6 +2671,25 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .fp-cot b{color:var(--ink);font-size:14px;margin-left:4px}
 @media (max-width:640px){ .fp-grid{grid-template-columns:1fr} .fp-moedas{grid-template-columns:1fr 1fr} }
 
+/* v425: Assistente */
+.ast-btn{margin-right:2px}
+.ast-sheet{display:flex;flex-direction:column;max-height:92vh}
+.ast-ola{display:flex;flex-direction:column;gap:2px;padding:6px 12px 8px;font-size:18px}.ast-ola .mut{font-size:13px}
+.ast-sug{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 10px}
+.ast-chip{text-align:left;background:#f3f7f8;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;line-height:1.3}
+.ast-chip:hover{background:#e8f1f2}
+.ast-conv{display:flex;flex-direction:column;gap:8px;padding:0 12px;overflow:auto;flex:1 1 auto;min-height:0}
+.ast-q{align-self:flex-end;max-width:85%;background:var(--accent,#2f6f7e);color:#fff;border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px}
+.ast-a{align-self:flex-start;max-width:92%;background:#f3f7f8;border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:14px;line-height:1.4}
+.ast-a p{margin:0 0 4px}.ast-a ul{margin:2px 0 4px;padding-left:18px}.ast-a li{margin:1px 0}
+.ast-a .ast-fonte{display:block;color:var(--muted);font-size:11.5px;margin-top:4px}
+.ast-pend{color:var(--muted);font-style:italic}.ast-erro{background:#fff4e5;border-color:#f0c48a}
+.ast-box{display:flex;gap:8px;align-items:flex-end;padding:10px 12px 4px}
+.ast-txt{flex:1;resize:none;font:inherit;font-size:15px;padding:9px 12px;border:1px solid var(--line);border-radius:14px;max-height:120px}
+.ast-send{border-radius:999px;width:42px;height:42px;padding:0;font-size:16px;flex:none}
+.ast-nota{font-size:11px;padding:0 12px 10px;margin:0}
+@media (max-width:480px){ .ast-sug{grid-template-columns:1fr} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3206,4 +3225,12 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .fp-moeda>b{font-size:10.5px}
   .fp-cot{font-size:9.5px}
   .fp-cot b{font-size:11.5px}
+  .ast-ola{font-size:14.5px}
+  .ast-ola .mut{font-size:10.5px}
+  .ast-chip{font-size:10.5px}
+  .ast-q{font-size:11.5px}
+  .ast-a{font-size:11.5px}
+  .ast-a .ast-fonte{font-size:9.5px}
+  .ast-txt{font-size:12px}
+  .ast-send{font-size:13px}
 }

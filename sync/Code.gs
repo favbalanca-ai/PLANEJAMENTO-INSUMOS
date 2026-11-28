@@ -571,6 +571,29 @@ function vozAudio_(p){ p = p || {};
   var out = { texto:texto, modelo:GEMINI_MODELO };
   try { var vz = vozIa_({ texto:texto, maquinas:p.maquinas }); if (vz && vz.campos) out.campos = vz.campos; } catch (e) {}
   return out; }
+// ===== v425: ASSISTENTE — payload __assistenteIa: { pergunta, historico:[{q,a}], resumo:{...números do app...} } → { resposta } =====
+// O app monta o resumo (financeiro, resultados, estoque, campo, máquinas, chuva, câmbio) só com o que o usuário pode ver.
+// A IA responde em português, curta, usando SOMENTE os números do resumo, e termina com "Fonte: <tela>". Nada é gravado.
+function assistenteIa_(p){ p = p || {};
+  var key = iaChave_(); if (!key) return { erro:'IA desligada: falta ANTHROPIC_KEY nas Propriedades do Script' };
+  var perg = S(p.pergunta).slice(0, 500); if (!perg) return { erro:'sem pergunta' };
+  var rs = ''; try { rs = JSON.stringify(p.resumo || {}); } catch (e) { rs = '{}'; } if (rs.length > 80000) rs = rs.slice(0, 80000);
+  var hist = (Array.isArray(p.historico) ? p.historico : []).slice(-4);
+  var system = 'Você é o Assistente do app de gestão de uma fazenda de grãos no Brasil. Fala com a dona da fazenda, que não é da área de informática. ' +
+    'Responda em português do Brasil, curto e direto (até ~120 palavras). Use SOMENTE os números do RESUMO em JSON enviado junto: são os dados do app neste momento. ' +
+    'Formate valores como R$ 12.345 (sem centavos quando grande) e datas como dd/mm. Quando listar, no máximo 6 linhas começando com "- ". Pode usar **negrito** para o número principal; nada de tabelas ou outro markdown. ' +
+    'Termine SEMPRE com uma linha "Fonte: <tela do app>" dizendo de que parte do resumo tirou (ex.: Financeiro → Títulos; Resultados → Painel da safra; Estoque; Campo → Avisos; Máquinas → Frota; Chuva). ' +
+    'Se a informação não estiver no resumo, diga que o app não tem esse dado aqui e sugira em qual tela olhar. Nunca invente números nem faça contas que o resumo não sustente; se somar, mostre as parcelas.';
+  var messages = []; hist.forEach(function(h){ if (h && h.q && h.a){ messages.push({ role:'user', content:S(h.q).slice(0, 500) }); messages.push({ role:'assistant', content:S(h.a).slice(0, 1500) }); } });
+  messages.push({ role:'user', content:'RESUMO (JSON):\n' + rs + '\n\nPERGUNTA: ' + perg });
+  var payload = { model:IA_MODELO, max_tokens:700, system:system, messages:messages };
+  var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
+  catch (e) { return { erro:'IA sem resposta: ' + e }; }
+  var code = resp.getResponseCode(), body = resp.getContentText();
+  if (code !== 200) return { erro:'IA recusou (HTTP ' + code + '): ' + body.slice(0, 160) };
+  var texto = ''; try { var j = JSON.parse(body); texto = (j.content || []).map(function(c){ return c.text || ''; }).join('').trim(); } catch (e) { return { erro:'IA respondeu fora do formato' }; }
+  if (!texto) return { erro:'IA respondeu vazio' };
+  return { resposta:texto.slice(0, 3000), modelo:IA_MODELO }; }
 // payload __misturaIa: { id, cultura, alvo, calda, adjuvante, produtos:[{produto, ativo, classe, formulacao, tipo, ph, conc, grupo, obs, dose, un}], regras:[...], historico }.
 // Devolve { parecer:{ risco, resumo, pares:[{a,b,risco,motivo,fazer}], ordem:[produtos], ph, avisos:[], modelo } }. Nada é gravado na planilha:
 // o app guarda o parecer na recomendação (e o risco vai para a aba MISTURAS APP quando a aplicação é aprovada).
@@ -3103,7 +3126,7 @@ var MOD_DADOS = {
 // quem pode GRAVAR cada tipo (payload __x) — módulos
 var GRAVA_MOD = { __precos:['precos'], __flatPrecos:['precos'], __entradas:['admin'], __entrada:['admin'], __saida:['campo','planejamento'], __titulo:['admin'], __cadFin:['admin'], __baixa:['admin'], __finArquivo:['admin'], __concilia:['admin'], __bancoIa:['admin'], __fechamento:['admin'], __maqCad:['maquinas','planejamento'], __conjunto:['planejamento','maquinas','campo'], __abastecimento:['maquinas','campo'], __osMaq:['maquinas'], __checklist:['maquinas','campo'],
   __tarefas:['tarefas','campo','planejamento'], __realizado:['campo','planejamento','tarefas'], __result:['planejamento'], __opplan:['planejamento','campo'],
-  __limites:['campo','planejamento'], __experimentos:['campo','planejamento'], __afericao:['campo','planejamento'], __stand:['campo','planejamento'], __ocorrencia:['campo','planejamento'], __monit:['campo','planejamento'], __campoFoto:['campo','planejamento','maquinas'], __bula:['precos','planejamento','campo'], __bulaArquivo:['precos','planejamento','campo'], __bulaBaixar:['precos','planejamento','campo'], __bulaIa:['precos','planejamento','campo'], __vozIa:['maquinas','campo','planejamento'], __vozAudio:['maquinas','campo','planejamento'], __misturaIa:['campo','planejamento','precos'], __safraFecho:['planejamento','admin'], __transferencia:['planejamento','campo','admin'], __movAvulso:['planejamento','campo','admin'], __contagem:['planejamento','admin'], __renomearProduto:['admin'], __mistura:['campo','planejamento'], __produtividade:['campo','planejamento'], __nfeClassifica:['admin'], __nfeUpload:['admin'], __nfeDepara:['admin'], __nfeReabrir:['admin'], __nfeProdutor:['admin'],
+  __limites:['campo','planejamento'], __experimentos:['campo','planejamento'], __afericao:['campo','planejamento'], __stand:['campo','planejamento'], __ocorrencia:['campo','planejamento'], __monit:['campo','planejamento'], __campoFoto:['campo','planejamento','maquinas'], __bula:['precos','planejamento','campo'], __bulaArquivo:['precos','planejamento','campo'], __bulaBaixar:['precos','planejamento','campo'], __bulaIa:['precos','planejamento','campo'], __vozIa:['maquinas','campo','planejamento'], __vozAudio:['maquinas','campo','planejamento'], __assistenteIa:['planejamento','campo','precos','admin','tarefas','maquinas'], __misturaIa:['campo','planejamento','precos'], __safraFecho:['planejamento','admin'], __transferencia:['planejamento','campo','admin'], __movAvulso:['planejamento','campo','admin'], __contagem:['planejamento','admin'], __renomearProduto:['admin'], __mistura:['campo','planejamento'], __produtividade:['campo','planejamento'], __nfeClassifica:['admin'], __nfeUpload:['admin'], __nfeDepara:['admin'], __nfeReabrir:['admin'], __nfeProdutor:['admin'],
   __recebimento:['admin'], __pendencia:['admin'], __nfeFoto:['admin'], __nfeVenda:['admin'], __recomLink:['campo','planejamento'], __recom:['campo','planejamento','admin'] };   // v401   // Receber nota é só do Administrativo
 // edições de campo (lista) — por tipo; o que não está aqui é só do Planejamento
 var EDIT_MOD = { estoque:['admin','planejamento'], pedido:['admin','planejamento'], custoIni:['admin','planejamento'], preco:['precos','planejamento'], addprod:['precos','planejamento'],
@@ -3261,7 +3284,7 @@ function cacheNovaGen_(keys){ try { var o = {}, g = String(Date.now()) + Math.ra
 // que chaves do pacote APP cada gravação (payload __x) muda. Fora da lista = todas (seguro). [] = nenhuma (login, fotos, link curto…)
 var NFE_KEYS_ = ['nfe_resumo','nfe_estados','movimentacao','compras_app','depara_nfe','financeiro','manutencao','vendas'];   // financeiro: classificar/cancelar nota mexe nos títulos
 var SEM_TRAVA_ = { __campoFoto:1, __bulaArquivo:1, __bulaBaixar:1, __nfeFoto:1, __finArquivo:1, __bancoIa:1, __bulaIa:1, __misturaIa:1 };   // só Drive/UrlFetch: não precisam da trava de gravação · v351: leitura da bula (rede) · v357: parecer da mistura
-var APP_INVALIDA_ = { __login:[], __trocarPin:[], __usuarios:[], __recomLink:[], __campoFoto:[], __bulaArquivo:[], __bulaBaixar:[], __nfeFoto:[], __bulaIa:['catalogo_extra'], __vozIa:[], __vozAudio:[], __misturaIa:[],
+var APP_INVALIDA_ = { __login:[], __trocarPin:[], __usuarios:[], __recomLink:[], __campoFoto:[], __bulaArquivo:[], __bulaBaixar:[], __nfeFoto:[], __bulaIa:['catalogo_extra'], __vozIa:[], __vozAudio:[], __assistenteIa:[], __misturaIa:[],
   __retorno:['retornos'], __entradas:['movimentacao','compras_app'], __entrada:['movimentacao','compras_app'], __saida:['movimentacao'],
   __tarefas:['tarefas_app'], __realizado:['realizado_app'], __result:['result_app'], __nfeDepara:['depara_nfe'],
   __nfeClassifica:NFE_KEYS_, __nfeUpload:NFE_KEYS_, __recebimento:NFE_KEYS_, __pendencia:NFE_KEYS_, __nfeReabrir:NFE_KEYS_, __nfeProdutor:NFE_KEYS_, __nfeVenda:NFE_KEYS_,
@@ -3590,6 +3613,9 @@ function gravaUm_(payload, acc, cfg, out){
     } else if (payload && payload.__vozIa){           // v421: lançamento por voz — a IA extrai máquina/horímetro/litros do texto falado (nada gravado)
       var vz = vozIa_(payload.__vozIa);
       if (vz && !vz.erro){ out.ok = 1; out.campos = vz.campos; } else { out.fail = 1; out.msgs.push('voz: ' + ((vz && vz.erro) || 'sem resposta')); }
+    } else if (payload && payload.__assistenteIa){    // v425: assistente — pergunta + resumo dos números do app (nada gravado)
+      var asx = assistenteIa_(payload.__assistenteIa);
+      if (asx && !asx.erro){ out.ok = 1; out.resposta = asx.resposta; } else { out.fail = 1; out.msgs.push('assistente: ' + ((asx && asx.erro) || 'sem resposta')); }
     } else if (payload && payload.__vozAudio){        // v423: áudio do WhatsApp → transcrição (Gemini) + padronização (nada gravado)
       var va = vozAudio_(payload.__vozAudio);
       if (va && !va.erro){ out.ok = 1; out.texto = va.texto; out.campos = va.campos || null; } else { out.fail = 1; out.msgs.push('áudio: ' + ((va && va.erro) || 'sem resposta')); }
