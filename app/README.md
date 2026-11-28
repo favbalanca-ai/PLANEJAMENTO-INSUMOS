@@ -210,6 +210,14 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Assistente 💬 (v425)** — botão na barra de cima (`#ast-btn`, `astAbrir`) abre a folha `.ast-sheet`: saudação,
+  até 6 perguntas prontas (`AST_PERGUNTAS`, filtradas por `podeTela`), conversa em bolhas e caixa de texto (Enter
+  envia). `astResumo()` monta um JSON só com o que o usuário pode ver: financeiro (a pagar em aberto, vencidos, até o
+  fim do mês, próximos 30 dias, a receber, saldo das contas, painel 12 meses), câmbio guardado, resultados (totais e
+  por cultura, custos por categoria), estoque (maiores em valor, zerados com uso, negativos), campo (avisos: atrasadas,
+  7 dias, conferir), máquinas (tanque, por máquina, preventivas vencidas, OS abertas) e chuva do mês. `astPerguntar`
+  manda `__assistenteIa {pergunta, historico (4 últimas), resumo}`; a resposta (`astFmt`: **negrito**, "- " vira lista,
+  "Fonte:" em cinza) fica só na memória do aparelho. Sem Web App, aviso e envio desligado.
 - **Painel do Financeiro (v424)** — aba **📊 Painel** no Financeiro (`FIN_UI.view='painel'`, `finPainelHtml`).
   `finPainelCalc()` com período `FIN_UI.pnPer` (12 meses · este ano · tudo, pela data de emissão): cartões Compras /
   Vendas / Dívida em aberto / A receber; roscas (`finPainelRosca`, `svgDonutMulti`) de **compras por fornecedor**
