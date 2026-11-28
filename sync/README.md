@@ -979,6 +979,18 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Correções da revisão, fase 1 (v429)
+
+- `applyEditsBatch`: a edição `{type:'estoque', talhao}` (coluna ESTOQUE da ÁREA PLANTIO, v360) caía na regra do
+  PORTIFÓLIO e falhava com "produto não encontrado"; agora só `estoque` **sem** talhão vai para o PORTIFÓLIO.
+- `N()`: "1.500" (só pontos de milhar, sem vírgula) vale 1500, não 1,5.
+- `_bulaIaSaneia_`: dose "0.5" lida pela IA valia 5 (tirava o ponto); agora usa `_numIa_`.
+- `bulaIa_` grava o CATÁLOGO EXTRA com a trava (`tryLock` só no trecho que grava); `nfeIaClassificar_` reacha a
+  linha da nota antes de gravar a sugestão da IA (outra rotina pode ter movido linhas enquanto a IA respondia).
+- Roteador do `doPost`: payload objeto com `__tipo` desconhecido responde "tipo desconhecido" em vez de cair em
+  `applyEditsBatch` e invalidar todos os caches; só array vira edição de campo.
+- `cacheClear` limpa também `lg_nusu`; `NFE_KEYS_` inclui `abast_app` (nota de diesel mexe no tanque).
+
 ## Bens do patrimônio (v426)
 
 Aba nova **BENS APP** (KEY|JSON, como os fechamentos de safra): cada registro é um bem

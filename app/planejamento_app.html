@@ -3417,7 +3417,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-428';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-429';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3477,7 +3477,7 @@ function precoModuloDe(prod){ try{ const s=safraAtual(); if(!s||!s.itens) return
 function precoDifere(prod, preco){ const m=precoModuloDe(prod); return (m>0&&Math.abs(m-(+preco||0))>0.005)?m:0; }
 function applyPrecoEdit(el){
   const k=el.dataset.pr, i=+el.dataset.i, s=safraAtual();
-  const numv=v=>{ const n=parseFloat(String(v||'').replace(',','.')); return isFinite(n)?n:0; };
+  const numv=v=>numBR(v);   // v429: "1.250,00" virava 1,25
   if(k==='refClasse'){ s.refs[i].classe=el.value.trim().toUpperCase(); }
   else if(k==='refProd'){ s.refs[i].produto=el.value.trim(); }
   else if(k==='refVista'){ s.refs[i].vista=numv(el.value); }
@@ -6311,6 +6311,7 @@ document.addEventListener('input',e=>{ const t=e.target; if(!t||!t.dataset) retu
   if(t.id==='ct-q'){ CONT_UI.q=t.value; const q=_agNorm(t.value).trim(); document.querySelectorAll('#ct-tbl tbody tr[data-prod]').forEach(tr=>{ tr.style.display=(!q||_agNorm(tr.textContent).includes(q))?'':'none'; }); } });
 // ---- contratos (fase 3) ----
 let NFE_CONTRATOS=null;   // {ts, lista:[…], erro}
+let _ctrCarregando=false;   // v429
 function nfeContratosCarregar(force){
   if(!nfeServerOk()) return Promise.resolve(null);
   if(!force && NFE_CONTRATOS && Date.now()-NFE_CONTRATOS.ts<30000) return Promise.resolve(NFE_CONTRATOS);
@@ -7682,7 +7683,7 @@ function fechChecklist(cpf, mes){ const F=FIN(), P=fechPeriodo(mes), L=[], add=(
   const semConta=meus.filter(t=>finSemConta(t)&&String(t.dataPgto||'').slice(0,7)===mes);
   add(!semConta.length,'erro',semConta.length?`${semConta.length} título(s) marcado(s) como pago(s) sem conta no mês — use "Completar baixa"`:'Todo pagamento do mês tem conta','#/financeiro');
   const contas=F.contas.filter(c=>_finAtivo(c.ativa)&&(c.produtor===cpf||!c.produtor)&&!/caixa/i.test(c.tipo||''));
-  contas.forEach(c=>{ const linhas=(F.extratoBanco||[]).filter(x=>x.conta===c.codigo); let ult=linhas.filter(x=>x.status!=='PENDENTE').map(x=>String(x.data).slice(0,10)).sort().pop()||''; const ate=String((F.extratoAte||{})[String(c.codigo||'').toUpperCase()]||(F.extratoAte||{})[c.codigo]||'').slice(0,10); if(_isISO(ate)&&ate>ult) ult=ate;   // v313: data final do extrato importado (DTEND), não só o último lançamento const pend=linhas.filter(x=>x.status==='PENDENTE'&&String(x.data).slice(0,7)===mes).length;
+  contas.forEach(c=>{ const linhas=(F.extratoBanco||[]).filter(x=>x.conta===c.codigo), pend=linhas.filter(x=>x.status==='PENDENTE'&&String(x.data||'').slice(0,10)<=P.fim).length; let ult=linhas.filter(x=>x.status!=='PENDENTE').map(x=>String(x.data).slice(0,10)).sort().pop()||''; const ate=String((F.extratoAte||{})[String(c.codigo||'').toUpperCase()]||(F.extratoAte||{})[c.codigo]||'').slice(0,10); if(_isISO(ate)&&ate>ult) ult=ate;   // v313: data final do extrato importado (DTEND), não só o último lançamento const pend=linhas.filter(x=>x.status==='PENDENTE'&&String(x.data).slice(0,7)===mes).length;
     add(ult>=P.fim&&!pend,'aviso',ult>=P.fim?(pend?`${finContaNome(c.codigo)}: ${pend} lançamento(s) do extrato ainda pendente(s)`:`${finContaNome(c.codigo)}: extrato conciliado até ${_dtBRc(ult)}`):`${finContaNome(c.codigo)}: extrato ${ult?'conciliado só até '+_dtBRc(ult):'ainda não importado'} — importe até ${_dtBRc(P.fim)}`,'#/financeiro'); });
   const d=lcdprDados(cpf, P.ano, P.fim); const erros=[...new Set(d.pend.filter(x=>x.nivel==='erro').map(x=>x.msg))];
   if(erros.length) erros.slice(0,6).forEach(m=>add(false,'erro','LCDPR: '+m,'#/cadastros')); else add(true,'erro',`LCDPR de ${P.ano} até ${_dtBRc(P.fim)} sem pendências (${d.lanc.length} lançamento(s))`,'#/financeiro');
@@ -8007,10 +8008,10 @@ function scheduleRealizadoPush(){ loteAgendar('__realizado'); }
 function realizadoApplyPulled(map){
   if(!map || typeof map!=='object' || !OV) return false;
   OV.realizado=OV.realizado||{}; let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/realizadoSig()!==lastRealizadoSig && !!lastRealizadoSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=OV.realizado[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
     if(!loc || iu>lu){ OV.realizado[k]=inc; changed=true; } }
-  const pend=realizadoSig()!==lastRealizadoSig && !!lastRealizadoSig;   // havia coisa local ainda não enviada?
+  /* pend calculado antes da mesclagem (v429) */   // havia coisa local ainda não enviada?
   if(changed){ saveOverrides(); if(!pend) lastRealizadoSig=realizadoSig(); }
   if(pend) scheduleRealizadoPush();
   return changed;
@@ -8022,10 +8023,10 @@ function scheduleResultPush(){ loteAgendar('__result'); }
 function resultApplyPulled(map){
   if(!map || typeof map!=='object' || !OV) return false;
   OV.result=OV.result||{}; let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/resultSig()!==lastResultSig && !!lastResultSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=OV.result[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
     if(!loc || iu>lu){ OV.result[k]=inc; changed=true; } }
-  const pend=resultSig()!==lastResultSig && !!lastResultSig;
+  /* pend calculado antes da mesclagem (v429) */
   if(changed){ saveOverrides(); if(!pend) lastResultSig=resultSig(); }
   if(pend) scheduleResultPush();
   return changed;
@@ -8036,7 +8037,7 @@ function allFuncs(){ return sstFuncs().concat(EQUIPE.funcionarios||[]); }
 function funcById(id){ return allFuncs().find(f=>f.id===id)||null; }
 function funcNome(id){ const f=funcById(id); return f?f.nome:'Sem responsável'; }
 function funcCor(id){ const fs=allFuncs(); const i=fs.findIndex(f=>f.id===id); return i>=0?EQ_CORES[i%EQ_CORES.length]:'#9aa0a6'; }
-function tarefaNovoDraft(){ return {titulo:'', talhaoId:'', funcionarioId:'', inicio:new Date().toISOString().slice(0,10), dias:1, status:'afazer', obs:''}; }
+function tarefaNovoDraft(){ return {titulo:'', talhaoId:'', funcionarioId:'', inicio:_hojeISO(), dias:1, status:'afazer', obs:''}; }
 function _pYMD(s){ const p=String(s||'').slice(0,10).split('-'); return p.length===3?new Date(+p[0],+p[1]-1,+p[2]):null; }
 function _addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
 function _diffDays(a,b){ return Math.round((b-a)/86400000); }
@@ -8056,7 +8057,7 @@ function importarOperacoes(){
         const opKey=t.id+'|'+tagoi;
         if(existing.has(opKey)) return;                                        // já importada
         const dap=opDaeDe(t.id,tagoi,op.dap);
-        const inicio=opDataPlan(t.id,tagoi,op.dap)||new Date().toISOString().slice(0,10);   // plantio (real > previsto) + DAE
+        const inicio=opDataPlan(t.id,tagoi,op.dap)||_hojeISO();   // plantio (real > previsto) + DAE
         const cult=(seq==='safrinha'?empSafDe(t):empDe(t))||'';
         TAREFAS.tarefas.push({ id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
           titulo:op.nome||('Operação '+(oi+1)), talhaoId:t.id, funcionarioId:'', inicio, dias:1, status:'afazer',
@@ -8660,8 +8661,9 @@ const _nfH=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}), numH=v=>_nf
 function maqSig(){ return sigHash(JSON.stringify((OV&&OV.maqApp)||{})); } function abastSig(){ return sigHash(JSON.stringify((OV&&OV.abast)||{})); } function osSig(){ return sigHash(JSON.stringify((OV&&OV.osMaq)||{})); }
 function maqServerOk(){ return !!(DATA && DATA.maquinas_app && typeof DATA.maquinas_app==='object'); }
 function _mapApplyPulled(campo, map, sigFn, getLast, setLast, tipo){ if(!map||typeof map!=='object'||!OV) return false; OV[campo]=OV[campo]||{}; let changed=false;
+  const pend=!!getLast() && sigFn()!==getLast();   // v429: havia coisa local não enviada? (antes da mesclagem — depois dela a assinatura sempre muda)
   for(const k in map){ const inc=map[k]; if(!inc||typeof inc!=='object') continue; const loc=OV[campo][k], iu=+inc._u||0, lu=+(loc&&loc._u)||0; if(!loc||iu>lu){ OV[campo][k]=inc; changed=true; } }
-  const pend=sigFn()!==getLast() && !!getLast(); if(changed){ saveOverrides(); if(!pend) setLast(sigFn()); } if(pend) loteAgendar(tipo); return changed; }
+  if(changed){ saveOverrides(); if(!pend) setLast(sigFn()); } if(pend) loteAgendar(tipo); return changed; }
 function maqApplyPulled(m){ return _mapApplyPulled('maqApp', m, maqSig, ()=>lastMaqSig, v=>{ lastMaqSig=v; }, '__maqCad'); }
 // v361: transferências entre fazendas (aba TRANSFERÊNCIAS APP) — mesmo padrão
 let lastMovAvSig='';   // v384
@@ -9118,7 +9120,7 @@ async function vozEntender(){ const V=VOZ; if(!V) return; const ta=document.quer
   V.c=c; vozRender(); }
 async function vozIa(texto){ try{ const maquinas=maqTodas().map(m=>({id:m.id, nome:m.nome, grupo:maqGrupoLbl(m)})).slice(0,120); const j=await syncPost(syncUrl(), JSON.stringify({__vozIa:{texto:texto.slice(0,400), maquinas}})); return (j&&j.campos)?{campos:j.campos}:null; }catch(e){ return null; } }
 function vozLer(){ const V=VOZ; if(!V||!V.c) return V&&V.c; const c=V.c, ov=document.getElementById('na-ov'); if(!ov) return c; const g=k=>{ const el=ov.querySelector(`[data-voz="${k}"]`); return el?el.value:null; };
-  const n=v=>{ if(v==null||String(v).trim()==='') return null; const x=parseFloat(String(v).replace(/\./g,'').replace(',','.')); return isFinite(x)?x:null; };
+  const n=v=>{ if(v==null||String(v).trim()==='') return null; const x=numBR(v); return isFinite(x)?x:null; };   // v429: "1234.5" virava 12345
   const maq=g('maq'); if(maq!=null) c.maq=maq; const hor=g('hor'); if(hor!=null) c.hor=n(hor); const li=g('litros'); if(li!=null) c.litros=n(li); const cb=g('comb'); if(cb!=null) c.comb=cb; const og=g('origem'); if(og!=null) c.origem=og; const va=g('valor'); if(va!=null) c.valor=n(va); const de=g('desc'); if(de!=null) c.desc=de; const op=g('oper'); if(op!=null) c.oper=op; return c; }
 function vozTextoPadrao(c){ const m=c.maq?maqDe(c.maq):null, I=m?maqMedI(m):MAQ_MED.h, agora=new Date(), dt=`${fmtDataBR(agora.toISOString().slice(0,10))} ${String(agora.getHours()).padStart(2,'0')}:${String(agora.getMinutes()).padStart(2,'0')}`, oper=c.oper!=null?c.oper:((sessUsuario()||{}).nome||'');
   if(c.tipo==='os') return `🔧 *OS CORRETIVA*${m?`  _[${m.id}]_`:''}\n🚜 *${m?m.nome:'máquina?'}*\n🕐 ${I.nome}: ${c.hor>0?numH(c.hor)+' '+I.un:'—'}\n📝 ${c.desc||'—'}\n📅 ${dt}${oper?' · '+oper:''}`;
@@ -9301,7 +9303,7 @@ let INV_UI=null;
 const INV_GRUPOS={'TRATORES':'Trator','COLHEDORAS':'Colheitadeira','PULVERIZADORES':'Pulverizador','SEMEADORAS':'Plantadeira','CAMINHOES':'Caminhão','AVIAO AGRICOLA':'Avião agrícola','VEICULOS':'Caminhonete','PIVO AGRICOLA':'Pivô','PLATAFORMAS':'Plataforma','IMPLEMENTOS':'Implemento','CARRETA AGRICOLA':'Carreta','DISTRIBUIDOR FERTILIZANTES':'Distribuidor','EQUIPAMENTOS':'Equipamento','MAQUINAS PESADAS':'Máquina pesada','MOTOCICLETAS':'Quadriciclo / moto','MAQUINAS GERAIS - OFICINA':'Oficina'};
 const MAQ_GRUPOS_LISTA=['Trator','Colheitadeira','Pulverizador','Plantadeira','Caminhão','Caminhonete','Implemento','Plataforma','Carreta','Distribuidor','Pivô','Equipamento','Máquina pesada','Quadriciclo / moto','Avião agrícola','Oficina','Gerador / irrigação'];
 function invGrupoApp(g){ const k=_bkNorm(g).replace(/\s+/g,' ').trim(); if(INV_GRUPOS[k]) return INV_GRUPOS[k]; for(const q in INV_GRUPOS){ if(k.indexOf(q.split(' ')[0])===0) return INV_GRUPOS[q]; } return String(g||'').trim()||'Máquina'; }
-function invNum(s){ s=String(s==null?'':s).trim(); if(!s) return 0; const n=parseFloat(s.replace(/\./g,'').replace(',','.')); return isFinite(n)?n:0; }
+function invNum(s){ s=String(s==null?'':s).trim(); if(!s) return 0; const n=numBR(s); return isFinite(n)?n:0; }   // v429
 const INV_COLS=[['id',/^ID$/i],['nome',/^M[áa]quina$/i],['chassi',/^Chassi$/i],['penh',/^Penhorada$/i],['ano',/^Ano$/i],['tipo',/^Tipo Avalia/i],['valorNovo',/^Valor Novo$/i],['dataAval',/^Data Aval/i],['avaliacao',/^Avalia[çc][ãa]o$/i],['deprec',/^Deprecia/i],['valorAtual',/^Valor Atual$/i]];
 // páginas = [{items:[{x,y,w,s}], reds:[{y,h}]}] (como o pdf.js devolve) → lista de bens
 function invParsePaginas(pages){ const out=[]; let grupo='', cols=null, last=null;
@@ -10715,10 +10717,10 @@ function scheduleMonitPush(){ loteAgendar('__monit'); }
 function monitApplyPulled(map){
   if(!map || typeof map!=='object' || !MONIT) return false;
   let changed=false; const idx={}; MONIT.registros.forEach((r,i)=>{ if(r&&r.id) idx[r.id]=i; });
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/monitSig()!==lastMonitSig && !!lastMonitSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const i=idx[k], loc=i!=null?MONIT.registros[i]:null, iu=+inc._u||0, lu=+(loc&&(loc._u||loc.ts))||0;
     if(!loc){ MONIT.registros.push(inc); changed=true; } else if(iu>lu){ MONIT.registros[i]=inc; changed=true; } }
-  const pend=monitSig()!==lastMonitSig && !!lastMonitSig;
+  /* pend calculado antes da mesclagem (v429) */
   if(changed){ lsSet(MONIT_KEY, JSON.stringify(MONIT)); if(!pend) lastMonitSig=monitSig(); }
   if(pend) scheduleMonitPush();
   return changed;
@@ -10745,7 +10747,7 @@ function monitSave(talhao){
   const t=findTalhao(talhao), u=sessUsuario();
   MONIT.registros.push({
     id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
-    talhao, talhaoNome:t?tNome(t):talhao, data:g('monit-data')||new Date().toISOString().slice(0,10),
+    talhao, talhaoNome:t?tNome(t):talhao, data:g('monit-data')||_hojeISO(),
     categoria:g('monit-cat')||'praga', alvo,
     nivel:g('monit-nivel'), unidade:g('monit-unid'), limiar:g('monit-limiar'),
     acao:g('monit-acao'), eficacia:g('monit-efic'), obs:g('monit-obs'),
@@ -10762,7 +10764,7 @@ V.monitoramento=function(arg){
   const regs=monitLista().filter(r=>r.talhao===selId).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const tOpt=all.map(x=>{ const n=monitLista().filter(r=>r.talhao===x.id).length;
     return `<option value="${esc(x.id)}"${x.id===selId?' selected':''}>${esc(tNome(x))}${n?` — ${n} reg.`:''}</option>`; }).join('');
-  const hoje=new Date().toISOString().slice(0,10);
+  const hoje=_hojeISO();
   const cards=regs.map(r=>{
     const cat=MONIT_CAT[r.categoria]||MONIT_CAT.outro;
     const nv=_numc(r.nivel), lm=_numc(r.limiar), acima=(nv!=null&&lm!=null&&nv>=lm);
@@ -10837,7 +10839,7 @@ function chuvaSave(){
   const g=id=>{ const el=document.getElementById(id); return el?el.value.trim():''; };
   if(_numc(g('chuva-mm'))==null){ toast('Informe a chuva em mm'); return; }
   CHUVA.registros.push({ id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
-    data:g('chuva-data')||new Date().toISOString().slice(0,10), local:g('chuva-local'), mm:g('chuva-mm'), obs:g('chuva-obs'), ts:Date.now() });
+    data:g('chuva-data')||_hojeISO(), local:g('chuva-local'), mm:g('chuva-mm'), obs:g('chuva-obs'), ts:Date.now() });
   saveChuva(); route(); toast('Chuva registrada');
 }
 // ---- v262: chuva da ESTAÇÃO (planilha do app Monitor de Irrigação, via planilha: DATA.chuva_est) ----
@@ -10876,7 +10878,7 @@ function chuvaEstHtml(){ const c=chuvaEst(), hoje=_hojeISO();
     <p class="mut" style="font-size:11px;padding:0 16px 12px;margin:0">Chuva por dia da estação Ecowitt da fazenda (dia fechado às 18 h, como no Monitor de Irrigação). Dias em que a estação falhou usam a estação do INMET mais próxima; fazenda sem estação mostra a chuva estimada pelo modelo.</p></div>`; }
 V.chuva=function(){
   const regs=CHUVA.registros.slice().sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.ts||0)-(a.ts||0));
-  const hoje=new Date().toISOString().slice(0,10), mesAtual=hoje.slice(0,7);
+  const hoje=_hojeISO(), mesAtual=hoje.slice(0,7);
   const somaMM=list=>list.reduce((s,r)=>s+(_numc(r.mm)||0),0);
   const totalMes=somaMM(regs.filter(r=>String(r.data||'').slice(0,7)===mesAtual)), totalGeral=somaMM(regs);
   const locais=[...new Set(talhoesAll().map(t=>tNome(t)).concat(regs.map(r=>r.local).filter(Boolean)))];
@@ -10933,10 +10935,10 @@ function scheduleStandPush(){ loteAgendar('__stand'); }
 function standApplyPulled(map){
   if(!map || typeof map!=='object' || !STAND) return false;
   let changed=false; const idx={}; STAND.registros.forEach((r,i)=>{ if(r&&r.id) idx[r.id]=i; });
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/standSig()!==lastStandSig && !!lastStandSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const i=idx[k], loc=i!=null?STAND.registros[i]:null, iu=+inc._u||0, lu=+(loc&&(loc._u||loc.ts))||0;
     if(!loc){ STAND.registros.push(inc); changed=true; } else if(iu>lu){ STAND.registros[i]=inc; changed=true; } }
-  const pend=standSig()!==lastStandSig && !!lastStandSig;
+  /* pend calculado antes da mesclagem (v429) */
   if(changed){ lsSet(STAND_KEY, JSON.stringify(STAND)); if(!pend) lastStandSig=standSig(); }
   if(pend) scheduleStandPush();
   return changed;
@@ -11096,10 +11098,10 @@ function scheduleAferPush(){ loteAgendar('__afericao'); }
 function aferApplyPulled(map){
   if(!map || typeof map!=='object' || !AFER) return false;
   let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/aferSig()!==lastAferSig && !!lastAferSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=AFER.reg[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
     if(!loc || iu>lu){ AFER.reg[k]=inc; changed=true; } }
-  const pend=aferSig()!==lastAferSig && !!lastAferSig;
+  /* pend calculado antes da mesclagem (v429) */
   if(changed){ lsSet(AFER_KEY, JSON.stringify(AFER)); if(!pend) lastAferSig=aferSig(); }
   if(pend) scheduleAferPush();
   return changed;
@@ -11312,10 +11314,10 @@ async function ocorFotosEnviar(opts){ opts=opts||{}; const url=syncUrl(); if(!ur
 function ocorApplyPulled(map){
   if(!map || typeof map!=='object' || !OCOR) return false;
   let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/ocorSig()!==lastOcorSig && !!lastOcorSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=OCOR.reg[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
     if(!loc || iu>lu){ OCOR.reg[k]=inc; changed=true; } }
-  const pend=ocorSig()!==lastOcorSig && !!lastOcorSig;
+  /* pend calculado antes da mesclagem (v429) */
   if(changed){ lsSet(OCOR_KEY, JSON.stringify(OCOR)); if(!pend) lastOcorSig=ocorSig(); }
   if(pend||fotoPend.length) scheduleOcorPush();
   return changed;
@@ -11513,7 +11515,7 @@ function insMapa(){ agPickOpen(Object.assign({}, AG_PICK_PROD, {q:INS_FORM.nome|
   route(); toast(d.p?'Preenchido pelo catálogo MAPA — a bula entra junto ao cadastrar':'Cultivar do SIGEF preenchida'); }})); }
 function insSalvar(){ const F=INS_FORM, nome=String(F.nome||'').trim(); if(!nome){ toast('Dê um nome ao insumo'); return; }
   const ja=insExistente(nome); if(ja){ toast(`${ja} já está no portfólio — abra em Preços para editar`); precoQ=ja; route(); return; }
-  const num=v=>{ const x=String(v==null?'':v).replace(/\./g,'').replace(',','.'); const n=parseFloat(x); return isFinite(n)&&n>0?n:null; };
+  const num=v=>{ const n=numBR(v); return isFinite(n)&&n>0?n:null; };
   const pctN=v=>{ const x=String(v==null?'':v).replace(',','.').trim(); if(x==='') return null; const n=parseFloat(x); return isFinite(n)?n/100:null; };
   const criado=agProdutoGarantir({k:'novo', nome, classe:F.classe, un:F.un, empresa:F.empresa}); if(!criado){ toast('Não consegui cadastrar'); return; }
   const s=safraAtual(), it=(s.itens||[]).find(i=>bulaKey(i.produto)===bulaKey(criado));
@@ -11753,10 +11755,10 @@ async function bulaArqEnviar(){ const url=syncUrl(); if(!url||!bulasServerOk()||
 function bulaApplyPulled(map){
   if(!map || typeof map!=='object' || !BULAS) return false;
   let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/bulaSig()!==lastBulaSig && !!lastBulaSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=BULAS.reg[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
     if(!loc || iu>lu){ BULAS.reg[k]=inc; changed=true; } }
-  const pend=bulaSig()!==lastBulaSig && !!lastBulaSig;
+  /* pend calculado antes da mesclagem (v429) */
   if(changed){ lsSet(BULAS_KEY, JSON.stringify(BULAS)); if(!pend) lastBulaSig=bulaSig(); if(bulaEditProd) bulaRender(); }
   if(pend||bulaArqPend.length) scheduleBulaPush();
   return changed;
@@ -11883,10 +11885,10 @@ async function mistFotosEnviar(opts){ opts=opts||{}; const url=syncUrl(); if(!ur
 function mistApplyPulled(map){
   if(!map || typeof map!=='object' || !MIST) return false;
   let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/mistSig()!==lastMistSig && !!lastMistSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=MIST.reg[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
     if(!loc || iu>lu){ MIST.reg[k]=inc; changed=true; } }
-  const pend=mistSig()!==lastMistSig && !!lastMistSig;
+  /* pend calculado antes da mesclagem (v429) */
   if(changed){ lsSet(MIST_KEY, JSON.stringify(MIST)); if(!pend) lastMistSig=mistSig(); }
   if(pend||mistFotoPend.length) scheduleMistPush();
   return changed;
@@ -12166,10 +12168,10 @@ function schedulePrPush(){ loteAgendar('__produtividade'); }
 function prApplyPulled(map){
   if(!map || typeof map!=='object' || !PRODE) return false;
   let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/prSig()!==lastPrSig && !!lastPrSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=PRODE.reg[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
     if(!loc || iu>lu){ PRODE.reg[k]=inc; changed=true; } }
-  const pend=prSig()!==lastPrSig && !!lastPrSig;
+  /* pend calculado antes da mesclagem (v429) */
   if(changed){ lsSet(PROD_KEY, JSON.stringify(PRODE)); if(!pend) lastPrSig=prSig(); }
   if(pend) schedulePrPush();
   return changed;
@@ -12560,7 +12562,7 @@ function recomCreate(talId, opKey){
   const o=opKey?opsDoTalhao(t).find(x=>x.key===opKey):null;
   // DAP (dias após plantio) da operação -> janela e data sugerida (plantio + DAP)
   const dap=o?opDaeDe(talId,o.tagoi,o.op&&o.op.dap):0;
-  let data=new Date().toISOString().slice(0,10), janela='';
+  let data=_hojeISO(), janela='';
   if(dap){ janela=dap+' dias após plantio';
     const dp=o?opDataPlan(talId,o.tagoi,o.op&&o.op.dap):''; if(dp) data=dp; }   // plantio (real > previsto) + DAE
   const r={ id:recomNovoId(), talhao:talId, opKey:opKey||'', opNome:(o&&o.op&&o.op.nome)||'',
@@ -13289,7 +13291,7 @@ function recomPdfLink(r){
 }
 const rxKv=(l,v,w)=>`<div${w?` class="${w}"`:''}><small>${l}</small>${v||'<span class="mut2">—</span>'}</div>`;
 function rxAssin(r){ return `<div class="rx-sign"><div>Responsável técnico<br><b>${esc(r.resp||'')}</b>${r.crea?`<br>${esc(r.crea)}`:''}</div><div>Operador${(r.retorno&&r.retorno.quem)?`<br><b>${esc(r.retorno.quem)}</b>`:''}</div><div>Data / hora da execução</div></div>
-  <div class="pdf-foot">Planejamento de Safra 26/27 · gerado em ${fmtDataBR(new Date().toISOString().slice(0,10))} · Nº ${esc(r.id)}</div>`; }
+  <div class="pdf-foot">Planejamento de Safra 26/27 · gerado em ${fmtDataBR(_hojeISO())} · Nº ${esc(r.id)}</div>`; }
 // PDF da recomendação de TS (tratamento de sementes) — dose por batelada
 function exportTsPDF(r){
   const c=tsCalc(r.tsOp); if(!c){ toast('Operação de TS não encontrada'); return; }
@@ -13491,7 +13493,7 @@ function exportRecomPDFSimples_(r){
   h+=recomPdfLink(r);
   h+=`<div class="rx-warn rx-warn-s">Respeitar a ordem de mistura, a carência e o intervalo de reentrada. Fazer o teste da jarra antes de misturar no tanque. Tríplice lavagem e devolução das embalagens vazias.</div>
   <div class="rx-sign"><div>Responsável técnico<br><b>${esc(r.resp||'')}</b>${r.crea?`<br>${esc(r.crea)}`:''}</div><div>Operador${(r.retorno&&r.retorno.quem)?`<br><b>${esc(r.retorno.quem)}</b>`:''}</div><div>Data / hora da execução${r.status==='aprovada'&&r.aprov&&r.aprov.ts?`<br><b>${esc(fmtData(new Date(r.aprov.ts).toISOString().slice(0,10)))}</b>`:''}</div></div>
-  <div class="pdf-foot">Planejamento de Safra 26/27 · gerado em ${fmtDataBR(new Date().toISOString().slice(0,10))} · status: ${esc((RECOM_ST[r.status]||{}).lbl||r.status)} · versão simples</div>`;
+  <div class="pdf-foot">Planejamento de Safra 26/27 · gerado em ${fmtDataBR(_hojeISO())} · status: ${esc((RECOM_ST[r.status]||{}).lbl||r.status)} · versão simples</div>`;
   return h;
 }
 function exportRecomPDF_(r, modo){
@@ -13529,7 +13531,7 @@ function exportRecomPDF_(r, modo){
   ${r.obs?`<div class="rx-sec"><h2>7. Observações</h2><div class="rx-note">${esc(r.obs)}</div></div>`:''}
   ${recomPdfLink(r)}
   <div class="rx-sign"><div>Responsável técnico<br><b>${esc(r.resp||'')}</b>${r.crea?`<br>${esc(r.crea)}`:''}</div><div>Operador${(r.retorno&&r.retorno.quem)?`<br><b>${esc(r.retorno.quem)}</b>`:''}</div><div>Data / hora da execução${r.status==='aprovada'&&r.aprov&&r.aprov.ts?`<br><b>${esc(fmtData(new Date(r.aprov.ts).toISOString().slice(0,10)))}</b>`:''}</div></div>
-  <div class="pdf-foot">Planejamento de Safra 26/27 · gerado em ${fmtDataBR(new Date().toISOString().slice(0,10))} · status: ${esc((RECOM_ST[r.status]||{}).lbl||r.status)}</div>`;
+  <div class="pdf-foot">Planejamento de Safra 26/27 · gerado em ${fmtDataBR(_hojeISO())} · status: ${esc((RECOM_ST[r.status]||{}).lbl||r.status)}</div>`;
   return h;
 }
 V.recomendacao=function(arg){
@@ -13811,8 +13813,8 @@ let lastExpSig='';
 function expSig(){ return sigHash(JSON.stringify((OV&&OV.experimentos)||{})); }
 function expServerOk(){ return !!(DATA && DATA.experimentos_app && typeof DATA.experimentos_app==='object'); }
 function expApplyPulled(map){ if(!map||typeof map!=='object'||!OV) return false; OV.experimentos=OV.experimentos||{}; let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc||typeof inc!=='object') continue; const loc=OV.experimentos[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0; if(!loc||iu>lu){ OV.experimentos[k]=inc; changed=true; } }
-  const pend=expSig()!==lastExpSig && !!lastExpSig; if(changed){ saveOverrides(); if(!pend) lastExpSig=expSig(); } if(pend) loteAgendar('__experimentos'); return changed; }
+  const pend=/*v429*/expSig()!==lastExpSig && !!lastExpSig; for(const k in map){ const inc=map[k]; if(!inc||typeof inc!=='object') continue; const loc=OV.experimentos[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0; if(!loc||iu>lu){ OV.experimentos[k]=inc; changed=true; } }
+  /* pend calculado antes da mesclagem (v429) */ if(changed){ saveOverrides(); if(!pend) lastExpSig=expSig(); } if(pend) loteAgendar('__experimentos'); return changed; }
 function expGravar(x){ OV.experimentos=OV.experimentos||{}; x.ha=+limAreaHa([x.coords]).toFixed(3); x._u=tsAgora(); OV.experimentos[x.id]=x; saveOverrides(); loteAgendar('__experimentos'); return x; }
 function expRemover(id){ const x=OV.experimentos&&OV.experimentos[id]; if(!x) return; if(!ask(`Remover o experimento "${x.nome||''}"? Ele some do mapa; as recomendações que o usam ficam com a área já preenchida.`)) return;
   x.del=1; x._u=tsAgora(); saveOverrides(); loteAgendar('__experimentos'); toast('Experimento removido'); route({keepScroll:true}); }
@@ -13934,10 +13936,10 @@ function scheduleLimitesPush(){ loteAgendar('__limites'); }
 function limitesApplyPulled(map){
   if(!map || typeof map!=='object' || !OV) return false;
   OV.limites=OV.limites||{}; let changed=false;
-  for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
+  const pend=/*v429*/limitesSig()!==lastLimitesSig && !!lastLimitesSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=OV.limites[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
     if(!loc || iu>lu){ OV.limites[k]=inc; changed=true; } }
-  const pend=limitesSig()!==lastLimitesSig && !!lastLimitesSig;   // limite desenhado aqui e ainda não enviado
+  /* pend calculado antes da mesclagem (v429) */   // limite desenhado aqui e ainda não enviado
   if(changed){ saveOverrides(); if(!pend) lastLimitesSig=limitesSig(); }
   if(pend) scheduleLimitesPush();
   return changed;
@@ -15000,7 +15002,7 @@ function finalizarOpModal(key){
       <div class="app-grid" style="margin-bottom:8px">
         <label>Área aplicada (ha)<input class="cell" inputmode="decimal" data-finmeta="area" value="${String(+(+area).toFixed(2)).replace('.',',')}" title="Talhão: ${num(areaTal)} ha. Maior = transpasse; menor = parcial."></label>
         <label>Operador<input class="txt" data-finmeta="operador" value="${esc((r.app&&r.app.operador)||'')}" placeholder="quem executou"></label>
-        <label>Data<input type="date" data-finmeta="data" value="${esc(r.data||new Date().toISOString().slice(0,10))}"></label>
+        <label>Data<input type="date" data-finmeta="data" value="${esc(r.data||_hojeISO())}"></label>
       </div>
       <div class="fin-area mut" id="fin-area-info" data-tal="${areaTal}" data-feita="${feita}">${finAreaInfo(area, areaTal, feita)}</div>
       <label class="fin-encerra" id="fin-encerra"${(feita+area)<areaTal-0.005?'':' hidden'}><input type="checkbox" data-finmeta="encerrar"> Encerrar a operação assim mesmo (não vou aplicar o restante)</label>
@@ -15653,7 +15655,7 @@ function _route(opts){
   if(!podeTela(view)){ const m=MODULOS.find(podeModulo); toast('Sem acesso a esta tela'); location.replace(EMBED?(view==='receber'?'#/conta':'#/receber'):(m?homeDoModulo(m):'#/inicio')); return; }
   // mantém o módulo ativo em sincronia com a tela aberta (telas exclusivas trocam o módulo)
   const vm=VIEW_MOD[view]||'planejamento';
-  if(!EMBED && vm!=='both' && vm!==currentModule()) localStorage.setItem(MOD_KEY,vm);
+  if(!EMBED && vm!=='both' && vm!==currentModule()) lsSet(MOD_KEY,vm);
   applyModule();
   document.body.dataset.view=view;   // permite esconder a navegação na tela inicial
   $('#page-title').textContent=TITLES[view]||'Painel';
@@ -15675,7 +15677,7 @@ function _route(opts){
   if(view==='entradas'){ setTimeout(()=>nfeListaCarregar(), 60); }
   if(view==='receber'){ if(REC.etapa==='ler') setTimeout(()=>recTransitoCarregar(), 60); }
   if(view==='pendencias' && !PEND.lista){ pendCarregar(); }
-  if(view==='contratos' && !NFE_CONTRATOS){ nfeContratosCarregar(true).then(()=>{ if(/#\/contratos/.test(location.hash)) route({keepScroll:true}); }); }
+  if(view==='contratos' && !NFE_CONTRATOS && nfeServerOk() && !_ctrCarregando){ _ctrCarregando=true; nfeContratosCarregar(true).then(r=>{ _ctrCarregando=false; if(r && /#\/contratos/.test(location.hash)) route({keepScroll:true}); }).catch(()=>{ _ctrCarregando=false; }); }   // v429: só redesenha quando a lista chegou (antes: ciclo infinito sem NF-e)
   try{ nfeNavBadge(); }catch(e){}   // inicializa o Leaflet após o HTML entrar no DOM
   _lastView=view; _lastArg=arg||'';
 }
@@ -16187,9 +16189,9 @@ document.addEventListener('click',e=>{
       if(rec){ MQ_UI.conjEdit=''; route({keepScroll:true}); toast(rec.conjunto===a.conj?'Conjunto atualizado':`Conjunto virou "${rec.conjunto}"`); }
     }
     else if(a.act==='conjRestaurar'){ conjGravarOv(a.conj,{oculto:false}); route({keepScroll:true}); toast('Conjunto restaurado'); }
-    else if(a.act==='sync-save'){ const u=($('#sync-url').value||'').trim(); if(u) localStorage.setItem(SYNC_KEY,u); else localStorage.removeItem(SYNC_KEY); toast('URL salva'); syncLog('URL salva.'); setSyncStatus(); startPolling(); if(u&&autoOn()) syncPull({auto:true, silentToast:true}); }
-    else if(a.act==='sync-pull'){ const u=($('#sync-url').value||'').trim(); if(u) localStorage.setItem(SYNC_KEY,u); syncPull({force:true}); }
-    else if(a.act==='sync-push'){ const u=($('#sync-url').value||'').trim(); if(u) localStorage.setItem(SYNC_KEY,u); syncPush(); }
+    else if(a.act==='sync-save'){ const u=($('#sync-url').value||'').trim(); if(u) lsSet(SYNC_KEY,u); else localStorage.removeItem(SYNC_KEY); toast('URL salva'); syncLog('URL salva.'); setSyncStatus(); startPolling(); if(u&&autoOn()) syncPull({auto:true, silentToast:true}); }
+    else if(a.act==='sync-pull'){ const u=($('#sync-url').value||'').trim(); if(u) lsSet(SYNC_KEY,u); syncPull({force:true}); }
+    else if(a.act==='sync-push'){ const u=($('#sync-url').value||'').trim(); if(u) lsSet(SYNC_KEY,u); syncPush(); }
     else if(a.act==='slogErros'){ syncLogSoErros=!syncLogSoErros; act.classList.toggle('btn-primary',syncLogSoErros); act.classList.toggle('btn-outline',!syncLogSoErros); renderSyncLogDet(); }
     else if(a.act==='slogCopiar'){ const t=syncLogTexto();
       (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Log copiado — cole na mensagem'))
@@ -16253,7 +16255,7 @@ document.addEventListener('click',e=>{
       document.querySelectorAll('#fin-ov [data-finprod]').forEach(inp=>{ const p=inp.dataset.finprod, v=_mmC(inp.value); if(p && v>0) baixa[p]=(baixa[p]||0)+v; });
       const opEl=document.querySelector('#fin-ov [data-finmeta="operador"]'), dtEl=document.querySelector('#fin-ov [data-finmeta="data"]');
       r.app=r.app||{}; if(opEl) r.app.operador=opEl.value.trim();
-      r.data=(dtEl&&dtEl.value)||r.data||new Date().toISOString().slice(0,10);
+      r.data=(dtEl&&dtEl.value)||r.data||_hojeISO();
       { const t=findTalhao(key.slice(0,key.indexOf('|'))), areaTal=t?areaDe(t):0, aEl=document.querySelector('#fin-ov [data-finmeta="area"]'), enc=document.querySelector('#fin-ov [data-finmeta="encerrar"]');
         const areaEt=(aEl&&_mmC(aEl.value)>0)?_mmC(aEl.value):opAreaDe(t,r);
         // 2ª etapa (aplicar o restante): soma a baixa e a área das etapas anteriores
@@ -16288,7 +16290,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='usuRecarregar'){ USU_LISTA=null; route(); }
     else if(a.act==='usuExcluir'){ const e=USU_EDIT; if(e && confirm(`Excluir ${e.nome||e.login}? (para só bloquear, desmarque "Ativo")`)){
         syncPost(syncUrl(), JSON.stringify({__usuarios:{excluir:e.loginAntigo}})).then(r=>{ if(r&&r.fail) throw new Error((r.msgs||[]).join(' ')); toast('Usuário excluído'); USU_EDIT=null; USU_LISTA=null; route(); }).catch(err=>toast('Não excluiu: '+err.message)); } }
-    else if(a.act==='pickmod'){ const m=a.mod; if(!podeModulo(m)){ toast('Sem acesso a este módulo'); return; } localStorage.setItem(MOD_KEY,m); location.hash=homeDoModulo(m); }
+    else if(a.act==='pickmod'){ const m=a.mod; if(!podeModulo(m)){ toast('Sem acesso a este módulo'); return; } lsSet(MOD_KEY,m); location.hash=homeDoModulo(m); }
     else if(a.act==='prAddRef'){ safraAtual().refs.push({classe:'',produto:'',vista:0,prazo:0}); savePrecos(); route(); }
     else if(a.act==='prDelRef'){ safraAtual().refs.splice(+a.i,1); savePrecos(); route(); }
     else if(a.act==='prAddItem'){ safraAtual().itens.push({empresa:'',classe:'',produto:'',pct:0}); savePrecos(); route(); }
@@ -16408,7 +16410,7 @@ document.addEventListener('click',e=>{
       if(r.opKey){   // recomendação de uma operação de campo: a baixa é da operação (id op:), sem contar em dobro
         const rl=realEnsure(r.opKey), baixa={};
         (recomNorm(r).itens||[]).forEach(it=>{ if(it.produto&&it.real!=null&&+it.real>0) baixa[it.produto]=(baixa[it.produto]||0)+(+it.real||0); });
-        rl.baixa=baixa; rl.status='concluido'; if(!rl.data) rl.data=r.data||new Date().toISOString().slice(0,10);
+        rl.baixa=baixa; rl.status='concluido'; if(!rl.data) rl.data=r.data||_hojeISO();
         rl.app=rl.app||{}; if(!rl.app.operador && r.retorno && r.retorno.quem) rl.app.operador=r.retorno.quem;
         rl.saidaPushed=false; stampReal(r.opKey);
         try{ maybePlantioConcluido(r.opKey); }catch(e){}
@@ -16583,7 +16585,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='cadSalvar'){ cadSalvar(); }
     else if(a.act==='cadExcluir'){ const E=CAD_EDIT; if(E&&E.tipo!=='contador'&&!E.novo&&ask('Excluir este cadastro?')){ const it={del:true}; it[CAD_KEY[E.tipo]]=E.item[CAD_KEY[E.tipo]]; cadPost(E.tipo, it, 'Cadastro excluído'); } }
     else if(a.act==='tarSalvar'){ const d=tarefaDraft; if(!d||!(d.titulo||'').trim()){ toast('Informe a tarefa/operação'); return; }
-      const rec={ titulo:(d.titulo||'').trim(), talhaoId:d.talhaoId||'', funcionarioId:d.funcionarioId||'', inicio:d.inicio||new Date().toISOString().slice(0,10), dias:Math.max(1,+d.dias||1), status:(TAR_ORDER.indexOf(d.status)>=0?d.status:'afazer'), obs:(d.obs||'').trim() };
+      const rec={ titulo:(d.titulo||'').trim(), talhaoId:d.talhaoId||'', funcionarioId:d.funcionarioId||'', inicio:d.inicio||_hojeISO(), dias:Math.max(1,+d.dias||1), status:(TAR_ORDER.indexOf(d.status)>=0?d.status:'afazer'), obs:(d.obs||'').trim() };
       rec._u=tsAgora();
       if(d.id){ const t=TAREFAS.tarefas.find(x=>x.id===d.id); if(t) Object.assign(t,rec); }
       else { rec.id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); rec.ts=Date.now(); TAREFAS.tarefas.push(rec); }
@@ -17007,7 +17009,7 @@ function cronogramaTalhaoHtml(t){
 }
 function exportCronogramaPDF(id){
   const t=findTalhao(id); if(!t){ toast('Talhão não encontrado'); return; }
-  const hoje=fmtDataBR(new Date().toISOString().slice(0,10));
+  const hoje=fmtDataBR(_hojeISO());
   const html=`<div class="pdf-head"><h1>Cronograma de planejamento</h1><div class="meta">Safra 2026/2027 · gerado em ${hoje}</div></div>
     ${cronogramaTalhaoHtml(t)}
     <div class="pdf-foot">Data prevista = plantio + DAE (recalcula pelo plantio realizado). Ao executar, marque ☐ e anote a data real — ou conclua a operação no módulo Campo.</div>`;
@@ -17017,7 +17019,7 @@ function exportCronogramaPDF(id){
 function exportCronogramaGeralPDF(){
   const ts=talhoesAll().slice().sort((a,b)=>String(a.id).localeCompare(String(b.id),'pt',{numeric:true}));
   if(!ts.length){ toast('Nenhum talhão para imprimir'); return; }
-  const hoje=fmtDataBR(new Date().toISOString().slice(0,10));
+  const hoje=fmtDataBR(_hojeISO());
   let html=`<div class="pdf-head"><h1>Cronograma de planejamento — todos os talhões</h1><div class="meta">Safra 2026/2027 · ${ts.length} talhões · gerado em ${hoje}</div></div>`;
   let n=0; ts.forEach(t=>{ const b=cronogramaTalhaoHtml(t); if(!/<table/.test(b)) return;   // pula talhão sem operações
     html+=`<section class="${n>0?'pb':''}">${b}</section>`; n++; });
@@ -17061,7 +17063,7 @@ function produtosOpTalhaoHtml(t){
 }
 function exportProdutosOpPDF(id){
   const t=findTalhao(id); if(!t){ toast('Talhão não encontrado'); return; }
-  const hoje=fmtDataBR(new Date().toISOString().slice(0,10));
+  const hoje=fmtDataBR(_hojeISO());
   const html=`<div class="pdf-head"><h1>Produtos planejados por operação</h1><div class="meta">Safra 2026/2027 · gerado em ${hoje}</div></div>
     ${produtosOpTalhaoHtml(t)}
     <div class="pdf-foot">Total na área = dose/ha × área do talhão. Custo/ha por operação é só referência (preços do app).</div>`;
@@ -17070,7 +17072,7 @@ function exportProdutosOpPDF(id){
 function exportProdutosOpGeralPDF(){
   const ts=talhoesAll().slice().sort((a,b)=>String(a.id).localeCompare(String(b.id),'pt',{numeric:true}));
   if(!ts.length){ toast('Nenhum talhão para imprimir'); return; }
-  const hoje=fmtDataBR(new Date().toISOString().slice(0,10));
+  const hoje=fmtDataBR(_hojeISO());
   let html=`<div class="pdf-head"><h1>Produtos planejados por operação — todos os talhões</h1><div class="meta">Safra 2026/2027 · ${ts.length} talhões · gerado em ${hoje}</div></div>`;
   let n=0; ts.forEach(t=>{ const b=produtosOpTalhaoHtml(t); if(!/<table/.test(b)) return; html+=`<section class="${n>0?'pb':''}">${b}</section>`; n++; });
   if(!n){ toast('Nenhum talhão com operações planejadas'); return; }
@@ -17080,7 +17082,7 @@ function exportProdutosOpGeralPDF(){
 function exportTalhaoPDF(id){
   const t=findTalhao(id); if(!t){ toast('Talhão não encontrado'); return; }
   const area=areaDe(t), c=custoTalhao(t), maqHa=custoOpTalhaoHa(t), totHa=c.ha+maqHa;
-  const hoje=fmtDataBR(new Date().toISOString().slice(0,10));
+  const hoje=fmtDataBR(_hojeISO());
   // datas da safra: plantio previsto/realizado, ciclo e colheita estimada (mesmo cálculo do app)
   const seqInfo=(seq)=>{ const prev=plantioPrevDe(t.id,seq), real=plantioRealDe(t.id,seq), ciclo=cicloDe(t.id,seq), col=colheitaPrevDe(t.id,seq);
     return [prev?`Plantio previsto <b>${fmtDataBR(prev)}</b>`:'', real?`Plantio realizado <b>${fmtDataBR(real)}</b>`:'', ciclo?`Ciclo <b>${ciclo} dias</b>`:'',
@@ -17189,11 +17191,11 @@ async function loteEnviar(opts){ opts=opts||{}; const url=syncUrl(); if(!url) re
     if(itens.length===1){ res=[await syncPost(url, JSON.stringify(itens[0]))]; }
     else if(loteSuporta()){ const r=await syncPost(url, JSON.stringify({__lote:itens})); res=(r&&Array.isArray(r.itens)&&r.itens.length===itens.length)?r.itens:itens.map(()=>r); }
     else { res=[]; for(const it of itens){ let r=null; try{ r=await syncPost(url, JSON.stringify(it)); }catch(e){ r=null; } res.push(r); } }   // Code.gs antigo: um por vez
-    let okAll=true; usados.forEach((k,i)=>{ if(postOk(res[i])){ LOTE_TIPOS[k].set(sigs[k]); LOTE.ult[k]=agora; } else okAll=false; });
+    let okAll=true; usados.forEach((k,i)=>{ if(postOk(res[i])){ LOTE_TIPOS[k].set(sigs[k]); LOTE.ult[k]=agora; } else { okAll=false; LOTE.pend.add(k); } });   // v429: o que falhou volta para a fila
     sigsSalvar(); syncBusy=false; setSyncStatus(okAll?'ok':'err'); if(okAll) markSynced();
     addHist('push', okAll, (usados.length>1?'Lote · ':'')+usados.map((k,i)=>`${LOTE_TIPOS[k].lbl}: ${(res[i]&&res[i].ok)||0}`).join(' · '));
     return okAll;
-  }catch(e){ syncBusy=false; setSyncStatus('err'); addHist('push',false,'Envio: '+(e&&e.message||'')); return false; }
+  }catch(e){ syncBusy=false; setSyncStatus('err'); ks.forEach(k=>LOTE.pend.add(k)); clearTimeout(LOTE.timer); LOTE.timer=setTimeout(()=>loteEnviar(), 30000); addHist('push',false,'Envio: '+(e&&e.message||'')); return false; }   // v429: sem rede, tenta de novo em 30 s em vez de perder o lote
 }
 // tudo o que estiver diferente do último envio, de uma vez (ao entrar/sair do app e no "Enviar agora")
 // v335: tudo=true (botão "Enviar agora") manda o conjunto INTEIRO de cada tipo, não só o que mudou desde o último envio —
@@ -17212,7 +17214,7 @@ let lastPullTs=0;   // último puxar que trouxe dados
 let lastPushSig='', lastRawSig='', lastInputTs=0, lastPushOk=true, pendingRerender=false, lastServerHash='', _pushFalhaAviso='';
 function syncUrl(){ return localStorage.getItem(SYNC_KEY)||''; }
 function autoOn(){ return localStorage.getItem(AUTO_KEY)!=='0'; }
-function setAutoOn(b){ localStorage.setItem(AUTO_KEY, b?'1':'0'); if(b){ startPolling(); scheduleAutoPush(); } setSyncStatus(); }
+function setAutoOn(b){ lsSet(AUTO_KEY, b?'1':'0'); if(b){ startPolling(); scheduleAutoPush(); } setSyncStatus(); }
 function syncLog(msg){ const el=$('#sync-log'); if(el){ const d=document.createElement('div'); d.textContent=msg; el.appendChild(d); el.scrollTop=el.scrollHeight; } }
 /* ---- LOG DETALHADO da sincronização: CADA conversa com a planilha (o que foi, quanto demorou, o que ela respondeu).
    Guarda as últimas 300 no aparelho. Tela Sincronizar → "Log detalhado" (filtro "só problemas" e botão Copiar). ---- */
@@ -17264,14 +17266,14 @@ function syncLogTexto(){
 // histórico persistente de sincronização (data/hora, puxar/enviar, ok/falhas) — fica no localStorage
 const HIST_KEY='planejamento_sync_hist';
 const SYNC_LAST_KEY='planejamento_sync_last';   // timestamp da última sincronização bem-sucedida
-function markSynced(){ localStorage.setItem(SYNC_LAST_KEY, String(Date.now())); const el=document.getElementById('sync-last'); if(el) el.textContent=lastSyncTxt(); }
+function markSynced(){ lsSet(SYNC_LAST_KEY, String(Date.now())); const el=document.getElementById('sync-last'); if(el) el.textContent=lastSyncTxt(); }
 function lastSyncTxt(){ const t=+localStorage.getItem(SYNC_LAST_KEY)||0; return t?('Última atualização: '+fmtHist(t)):'Ainda não sincronizado'; }
 function syncHist(){ try{ return JSON.parse(localStorage.getItem(HIST_KEY)||'[]'); }catch(_){ return []; } }
 function addHist(kind, ok, msg){
   const h=syncHist();
   h.unshift({t:Date.now(), kind:kind, ok:!!ok, msg:String(msg||'')});
   if(h.length>50) h.length=50;
-  localStorage.setItem(HIST_KEY, JSON.stringify(h));
+  lsSet(HIST_KEY, JSON.stringify(h));
   renderHist();
 }
 function fmtHist(t){
@@ -17534,8 +17536,8 @@ async function getServerHash(url){
   syncLogAdd('down', 'Checar mudanças', t0, false, syncLogErr(lastErr)+(navigator.onLine===false?'':' (2 tentativas)')); return null;
 }
 async function syncPull(opts){
-  opts=opts||{}; const url=syncUrl(); if(!url){ if(!opts.auto) toast('Configure a URL primeiro'); return; }
-  if(syncBusy) return; syncBusy=true; setSyncStatus('busy');
+  opts=opts||{}; const url=syncUrl(); if(!url){ if(!opts.auto) toast('Configure a URL primeiro'); return false; }
+  if(syncBusy) return false; syncBusy=true; setSyncStatus('busy');   // v429: ocupado = não puxou
   // automático: se nada mudou na planilha (mesmo hash), nem baixa o pacote grande
   if(opts.auto && !opts.force && lastServerHash){
     const h=await getServerHash(url);
@@ -17966,6 +17968,7 @@ function _pendingInfo(fe0){
     let bx=0; (RECOM&&RECOM.registros||[]).forEach(r=>{ if(!r.opKey && r.status==='aprovada' && !r.saidaPushed) bx++; });
     const R=OV.realizado||{}; for(const k in R){ const r=R[k]; if(r&&r.status==='concluido'&&r.baixa&&!r.saidaPushed) bx++; }
     add(bx, 'baixa(s) de estoque');
+    { const ja={__tarefas:1,__realizado:1,__result:1,__limites:1,__afericao:1,__stand:1,__ocorrencia:1,__produtividade:1}; Object.keys(LOTE_TIPOS).forEach(k=>{ if(ja[k]) return; const T=LOTE_TIPOS[k]; try{ if(T.ok()&&T.last()!==''&&T.sig()!==T.last()) add(1, 'alteração em '+String(T.lbl||k.slice(2)).toLowerCase()); }catch(e){} }); }   // v429: máquinas, OS, contagens, transferências, recomendações, misturas, bens… também contam
     if(lastTarefasPushSig!=='' && typeof tarefasSig==='function' && tarefasSig()!==lastTarefasPushSig) add(1, 'alteração em tarefas');
     if(lastRealizadoSig!=='' && realizadoSig()!==lastRealizadoSig) add(1, 'alteração na execução');
     if(lastResultSig!=='' && resultSig()!==lastResultSig) add(1, 'alteração em resultados');
