@@ -210,6 +210,15 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Áudios do WhatsApp transcritos (v423)** — em Importar do WhatsApp, o arquivo pode ser o **.zip** de "Exportar
+  conversa → Incluir mídia" (ou o .txt, ou só os .opus). `zipLer` abre o zip no aparelho com `DecompressionStream`
+  (sem biblioteca); `waArquivos` separa texto e áudios; `waImportArquivos` casa cada "(arquivo anexado)" /
+  "<anexado: …>" (`waAudioNome`) com o áudio e cria linhas pendentes (`waAudioItem`, 🎙️). `waAudiosProcessar`
+  manda um áudio por vez ao Apps Script (`__vozAudio`: nome, mime, base64, máquinas) → volta a transcrição e os
+  campos; a linha passa por `waInterpreta` (frase livre) + `waMergeCampos`. Áudio solto sem .txt ganha a data pelo
+  nome (`waAudioData`). Sem Web App as linhas ficam "configure a sincronização"; sem fala, "não transcrito". Na
+  frase livre os números de litros/horímetro vêm do interpretador da voz quando não há rótulo "Litros:"/"Horímetro:".
+  A obs do registro guarda a transcrição.
 - **QR, WhatsApp e voz juntos (v422)** — a etiqueta "app" (`maqQrSvg`) passa a ser o **link do app**
   (`appLinkVoz`: `…/#/voz/<id>`): a câmera comum do celular abre o app já na folha 🎤 com a máquina da etiqueta
   (rota `#/voz/<id>` em `_route` → `#/frota` + `vozAbrir(id)`); o leitor interno (`maqDoQr`) entende o link e a

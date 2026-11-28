@@ -979,6 +979,19 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Áudios do WhatsApp transcritos (v423)
+
+O app manda os áudios exportados do WhatsApp (.opus/.ogg/.m4a) para o Apps Script transcrever e padronizar.
+
+- **Configurar (uma vez):** criar uma chave no Google AI Studio (aistudio.google.com → "Get API key") e guardar em
+  Apps Script → ⚙️ Configurações do projeto → **Propriedades do script** → `GEMINI_KEY`. Sem ela o app avisa
+  "transcrição desligada". A chave nunca vai para o app nem para o repositório.
+- `doPost`: payload `__vozAudio: {nome, mime, b64, maquinas:[{id, nome, grupo}]}` → `vozAudio_(p)`: chama o Gemini
+  (`GEMINI_MODELO = 'gemini-2.5-flash'`, áudio inline em base64, até ~6 MB) e devolve `out.texto`; depois passa o texto
+  por `vozIa_` (mesma IA da v421) e devolve `out.campos` quando houver `ANTHROPIC_KEY`. Nada é gravado na planilha.
+- `GRAVA_MOD.__vozAudio = ['maquinas','campo','planejamento']`; `APP_INVALIDA_.__vozAudio = []`.
+- Custo: o Gemini Flash cobra por segundo de áudio (centavos por áudio curto); o AI Studio tem faixa gratuita.
+
 ## Lançamento por voz com a IA (v421)
 
 O app entende sozinho a maior parte das frases faladas na Frota ("abasteci o Magnum 340 com 180 litros, horímetro
