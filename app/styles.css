@@ -2715,6 +2715,11 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pt-form{background:#f3f7f8;border-bottom:1px solid var(--line);margin-bottom:6px}
 @media (max-width:640px){ .pt-grid{grid-template-columns:1fr 1fr} .pt-box b{font-size:16px} .pt-inds{grid-template-columns:1fr} }
 
+/* v427: posição dos grãos */
+.gp-neg{color:var(--red);font-weight:700}
+.gp-t tfoot td{font-weight:700;border-top:2px solid var(--line)}
+.gp-panel .panel-head .link{font-size:12px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3260,4 +3265,5 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .ast-send{font-size:13px}
   .pt-ind b{font-size:14px}
   .pt-box b{font-size:13px}
+  .gp-panel .panel-head .link{font-size:9.5px}
 }
