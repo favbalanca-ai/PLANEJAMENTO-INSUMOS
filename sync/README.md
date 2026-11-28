@@ -979,6 +979,17 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Bens do patrimônio (v426)
+
+Aba nova **BENS APP** (KEY|JSON, como os fechamentos de safra): cada registro é um bem
+(`{id, nome, tipo:'terra'|'benfeitoria'|'graos'|'veiculo'|'outro'|'divida', valor, data, obs, quem, del, _u}`), cadastrado
+em Resultados → Painel da safra → 🏛️ Bens. Entra no balanço patrimonial do app.
+
+- `BENS_SHEET = 'BENS APP'`; leitura `bens_app` (`readMapApp`), nos pacotes **planejamento** e **admin** e em
+  `APP_TODAS_`; criada junto com as outras abas KEY|JSON.
+- `doPost`: payload `__bens` → `writeMapApp(BENS_SHEET, …)` (merge por `_u`; `del:true` = apagado).
+  `GRAVA_MOD.__bens = ['planejamento','admin']`; `APP_INVALIDA_.__bens = ['bens_app']`.
+
 ## Assistente (v425)
 
 O app manda a pergunta da usuária com um resumo em JSON dos números que ela pode ver, e a IA responde curto, só com

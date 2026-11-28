@@ -210,6 +210,18 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Patrimônio e indicadores (v426)** — bloco novo no fim do Painel da safra (`patrimonioHtml`/`patrimonioCalc`):
+  balanço em cinco caixas — **ativo circulante** (caixa = saldo das contas, a receber, estoque de insumos
+  `estoqueValorTotal` = saldo × preço, grãos armazenados), **passivo circulante** (a pagar em aberto com vencimento
+  em até 12 meses), **ativo não circulante** (máquinas pelo valor atual do inventário `m.inv.valorAtual`, terra,
+  benfeitorias, veículos, outros), **passivo não circulante** (a pagar após 12 meses + dívidas fora do Financeiro) e
+  **patrimônio líquido**. Velocímetro `svgGauge` do grau de endividamento (passivo ÷ ativo) e indicadores: liquidez
+  corrente (AC ÷ PC), capacidade de pagamento (EBITDA da safra ÷ dívida), solvência (PL ÷ ativo) e EBITDA da safra
+  (margem + impostos + financeiro das premissas da DRE; realizado quando há colhido, senão orçado). Caixa, a receber e
+  a pagar só com acesso ao Financeiro; o bloco diz o que falta. **Cadastro de Bens** (botão 🏛️ Bens, `bensOpen`):
+  nome, tipo (`BENS_TIPOS`: terra, benfeitoria, grãos armazenados, veículo, outro, dívida de longo prazo fora do
+  Financeiro), valor, data da avaliação, obs; `OV.bens` → aba **BENS APP** (`__bens`, `bens_app`, `bensApplyPulled`).
+  O Assistente recebe o balanço no resumo (`R.patrimonio`).
 - **Assistente 💬 (v425)** — botão na barra de cima (`#ast-btn`, `astAbrir`) abre a folha `.ast-sheet`: saudação,
   até 6 perguntas prontas (`AST_PERGUNTAS`, filtradas por `podeTela`), conversa em bolhas e caixa de texto (Enter
   envia). `astResumo()` monta um JSON só com o que o usuário pode ver: financeiro (a pagar em aberto, vencidos, até o
