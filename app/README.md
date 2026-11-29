@@ -210,6 +210,21 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Preço real onde é realizado (v432)** — regra: o módulo Preços dá o **preço estimado** (PORTIFÓLIO · VALOR,
+  `precoDe`) para tudo que é plano (talhão, DRE, Demanda, Cotação); o **preço real** é o da entrada da nota no
+  estoque (`custoMedioDe`/`custoMedioInfo`, custo médio ponderado das NF-e) para tudo que já aconteceu. Fechados
+  os pontos que ainda usavam a lista no realizado: (1) **Patrimônio**: estoque de insumos do ativo circulante a
+  custo médio (`estoqueValorInfo` → `{valor, ref, nRef}`; o cartão mostra "ref." e quantos produtos ainda estão a
+  preço de referência); (2) **Assistente**: o resumo do estoque traz `custoMedioUn`, `valor` a custo médio e
+  `precoReferencia:true` nos produtos sem nota; (3) **Resultados**: nas operações ainda não concluídas, o
+  planejado é valorado por dose × custo médio do estoque (`custoInsumoRealSeq`), caindo no preço de referência só
+  para produto que nunca teve nota; (4) **Relatório de estoque (PDF)**: Entradas pelo valor pago nas notas e
+  Saídas ao custo médio do dia (por fazenda: quantidade × custo médio), com a contagem de produtos a referência;
+  (5) **Fichas do Agro1** (`_agro1Ficha`): `valor` a custo real da saída (`custoSaidaOp`) e `valorRef` a
+  referência; (6) **Produtos similares** na recomendação mostram o custo médio do que está no estoque;
+  (7) **Receber nota sem XML**: nova coluna **valor unitário** por produto (`data-reci="custo"`, placeholder = ref.);
+  vazio = entra como referência (`preco:0`, o custo médio marca "ref.") com confirmação, em vez de fingir que a lista
+  foi o preço pago.
 - **Carimbo do Code.gs (v431)** — toda resposta da planilha traz `gs` (`CODE_GS_VERSAO`); o app guarda em `GS_VER`
   (`gsVerSet`, `localStorage planejamento_gs_ver`) a partir do `syncPost`, do check leve e do `_srv` da puxada. Em
   **Sincronizar** aparece "Code.gs publicado na planilha: X ✓" ou um aviso quando é diferente de `GS_ESPERADO`

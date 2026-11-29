@@ -2752,6 +2752,13 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v432: recebimento sem XML — coluna do valor unitário da nota (custo real) */
+.rec-sx-row{grid-template-columns:1fr 80px 34px 100px 34px}
+.rec-sx-row input.cell{width:100%;min-width:0;box-sizing:border-box}
+.rec-sx-row .rec-sx-custo{text-align:right}
+@media (max-width:560px){ .rec-sx-row{grid-template-columns:1fr 70px 30px 34px} .rec-sx-row .rec-sx-custo{grid-column:1 / 4;text-align:left} }
+.pt-partes .cm-ref{text-transform:none;letter-spacing:0;font-size:10px;padding:1px 5px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3417,7 +3424,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-431';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-432';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -4562,13 +4569,14 @@ function custoOpSeqHa(t,seq){
 // custo de insumos REALIZADO (R$) de uma safra do talhão: operações concluídas usam a baixa
 // (volume real × preço); as não concluídas ainda contam pelo planejado (para o número fazer sentido no meio da safra)
 function custoInsumoRealSeq(t,seq){
-  // v272: o que já saiu do estoque vale pelo CUSTO MÉDIO do dia da aplicação; o que ainda não saiu, pelo plano a preço de referência
+  // v272: o que já saiu do estoque vale pelo CUSTO MÉDIO do dia da aplicação; o que ainda não saiu, pelo plano
+  // v432: ...valorado pelo custo médio do estoque (o que foi pago nas notas); só cai no preço de referência se o produto nunca teve nota
   const tag=seq==='safrinha'?'S':'P', area=areaDe(t); let real=0;
   usoProdutosDe(t).forEach(l=>{ if(l.seq===seq) real+=l.valorReal; });   // operações concluídas + TS feito desta safra
   opsOf(t.id,seq).forEach((op,oi)=>{ const tagoi=`${tag}${oi}`, key=t.id+'|'+tagoi, r=OV.realizado&&OV.realizado[key];
     if(opBaixou(r)) return;
     const ts=tsFeito(r);   // TS já feito (e valorado acima): semente e TS saem do plano desta operação
-    real+=effItems(t.id,tagoi,op.itens).reduce((s,it)=>(ts&&(_isTS(it)||_isSemente(it)))?s:s+(+it.dose||0)*area*precoDe(it.produto),0);
+    real+=effItems(t.id,tagoi,op.itens).reduce((s,it)=>(ts&&(_isTS(it)||_isSemente(it)))?s:s+(+it.dose||0)*area*custoMedioDe(it.produto),0);
   });
   return real;
 }
@@ -6625,8 +6633,10 @@ async function _recConfirmar(){
   const r=REC.info||{}, nota=r.nota||{}, semXml=REC.etapa==='semxml', por=(document.getElementById('rec-por')||{}).value||recPor()||((sessUsuario()||{}).nome||'');
   lsSet(REC_POR_KEY, por);
   let itens;
-  if(semXml){ itens=REC.itens.filter(i=>i.produto&&PROD[i.produto]&&(+i.qtd>0)).map((i,k)=>({n:k+1, produto:i.produto, un:(PROD[i.produto]||{}).un||'', qtd:+i.qtd, custo:precoDe(i.produto)}));
-    if(!itens.length){ toast('Informe ao menos um produto com quantidade'); return; } }
+  if(semXml){ itens=REC.itens.filter(i=>i.produto&&PROD[i.produto]&&(+i.qtd>0)).map((i,k)=>({n:k+1, produto:i.produto, un:(PROD[i.produto]||{}).un||'', qtd:+i.qtd, custo:(+i.custo>0)?+i.custo:precoDe(i.produto), custoRef:!(+i.custo>0)}));   // v432: custo unitário digitado da nota (R$/un); vazio = preço de referência, marcado
+    if(!itens.length){ toast('Informe ao menos um produto com quantidade'); return; }
+    if(itens.some(i=>i.custoRef) && !confirm(`${itens.filter(i=>i.custoRef).length} produto(s) sem o valor da nota: vão entrar no estoque pelo preço de referência da planilha (e o custo médio fica marcado "ref." até o XML chegar).\n\nRegistrar assim mesmo?`)) return;
+  }
   else itens=REC.itens.map(i=>({n:i.n, produto:i.produto, un:i.un, qtd:recQtdUso(i), custo:i.custo, qtdNota:i.qtd}));
   const temDiv=!semXml && REC.itens.some(i=>i.div&&i.div.tipo);
   if(temDiv && typeof recPendenciasPayload!=='function') return;
@@ -6637,7 +6647,7 @@ async function _recConfirmar(){
   const uso=itens.filter(i=>i.qtd>0);
   COMPRAS.registros=COMPRAS.registros.filter(c=>c.id!==ch);
   if(uso.length){ const rec={ id:ch, fornecedor:nota.fornecedor||REC.fornecedor||nfeCnpjFmt(p.doc), data:hoje, nf:`${p.nNF}/${p.serie}`,
-      obs:`Recebida na fazenda${por?' por '+por:''}${semXml?' · sem XML':''}${temDiv?' · com divergência':''}`, itens:uso.map(i=>({produto:i.produto, un:i.un, qtd:+i.qtd.toFixed(4), preco:+(+i.custo||0).toFixed(4)})),
+      obs:`Recebida na fazenda${por?' por '+por:''}${semXml?' · sem XML':''}${temDiv?' · com divergência':''}`, itens:uso.map(i=>({produto:i.produto, un:i.un, qtd:+i.qtd.toFixed(4), preco:i.custoRef?0:+(+i.custo||0).toFixed(4)})),   // v432: sem valor da nota → preco 0 = o custo médio trata como referência (ref.) em vez de fingir que foi pago
       pushed:false, ts:Date.now(), nfe:{chave:ch, recebimento:true}, local:recLocal() };   // v360: estoque de destino escolhido na conferência
     COMPRAS.registros.push(rec); saveCompras(); if(String(nota.tipo||'').toUpperCase()!=='REMESSA') pedidoAbater(rec.itens); if(!nfeServerOk()) pushEntrada(rec); }   // v308: remessa de contrato já abateu ao registrar o contrato · v309: com NF-e ligada a entrada vai junto do recebimento
   const payload={chave:ch, data:hoje, por, itens:itens.map(i=>({n:i.n, produto:i.produto, un:i.un, qtdRecebida:+(+i.qtd).toFixed(4)})), pendencias:pend, canhoto};
@@ -6699,9 +6709,10 @@ function recSemXmlHtml(){
   const p=nfeChavePartes(REC.chave), [a,m]=[p.aamm.slice(0,2),p.aamm.slice(2)];
   const rows=REC.itens.map((i,k)=>`<div class="rec-sx-row"><span class="agp-row"><input list="prodlist" class="txt" data-reci="produto" data-i="${k}" value="${esc(i.produto)}" placeholder="produto do app"><button type="button" class="btn btn-outline btn-sm" data-act="recMapa" data-i="${k}" title="Escolher no catálogo MAPA">🏛️</button></span>
     <input class="cell" inputmode="decimal" data-reci="qtd" data-i="${k}" value="${i.qtd||''}" placeholder="qtd"><span class="mut">${esc((PROD[i.produto]||{}).un||'')}</span>
+    <input class="cell rec-sx-custo" inputmode="decimal" data-reci="custo" data-i="${k}" value="${i.custo?nf2.format(i.custo):''}" placeholder="${(()=>{ const pr=i.produto?precoDe(i.produto):0; return pr>0?'ref. '+nf2.format(pr):'R$/un'; })()}" title="Valor unitário da nota (R$ por ${esc((PROD[i.produto]||{}).un||'un')}, com frete e impostos). É o custo REAL que entra no estoque. Vazio = preço de referência da planilha, marcado 'ref.' até o XML chegar.">
     <button class="icon-btn del" data-act="recSxDel" data-i="${k}" title="Remover">🗑</button></div>`).join('');
   return `${prodDatalist()}<div class="panel rec-conf"><div class="panel-head"><h2>📦 Nota ainda não chegou ao sistema</h2><span class="sub">recebimento sem XML</span></div>
-    <div class="nfe-aviso warn">O caminhão chegou antes do XML. Registre o que chegou: quando o XML for colocado na pasta NFe/Entrada do Drive, o sistema <b>casa sozinho</b> com este recebimento.</div>
+    <div class="nfe-aviso warn">O caminhão chegou antes do XML. Registre o que chegou: quando o XML for colocado na pasta NFe/Entrada do Drive, o sistema <b>casa sozinho</b> com este recebimento. Se tiver o DANFE em mãos, digite o <b>valor unitário</b> de cada produto: é o custo real que entra no estoque.</div>
     <div class="nfe-head"><div><small>Emitente (CNPJ/CPF)</small><b>${esc(nfeCnpjFmt(p.doc))}</b><span>emissão ${esc(m)}/20${esc(a)}</span></div>
       <div><small>Nota</small><b>Nº ${esc(p.nNF)} · série ${esc(p.serie)}</b><span>modelo ${esc(p.mod)}</span></div></div>
     <div class="nfe-chave"><small>Chave</small> ${esc(nfeChaveFmt(REC.chave))}</div>
@@ -6964,7 +6975,9 @@ function exportEstoquePDF(){
   const labels=classeLabels(rows), lbl=r=>labels[classeKey(r.classe)]||r.classe;
   const val=r=>Math.max(0,r.saldo)*(r.cm>0?r.cm:r.preco);   // v272: saldo a custo médio (real)
   const sit=r=>r.saldo<-0.0001?['neg','Negativo']:r.comprar>0.0001?['buy','Comprar '+num(r.comprar)]:(r.rest>0?['ok','Atende']:(r.saldo>0?['idle','Sem uso previsto']:['idle','—']));
-  const vSaldo=rows.reduce((a,r)=>a+val(r),0), vEnt=rows.reduce((a,r)=>a+r.ent*r.preco,0), vSai=rows.reduce((a,r)=>a+r.sai*r.preco,0);
+  // v432: entradas pelo que foi pago nas notas e saídas pelo custo médio do dia (custoMedioInfo); por fazenda, qtd × custo médio
+  const vEntDe=r=>{ const ci=!LOC?custoMedioInfo(r.produto):null; return ci?ci.vEnt:r.ent*(r.cm>0?r.cm:r.preco); }, vSaiDe=r=>{ const ci=!LOC?custoMedioInfo(r.produto):null; return ci?ci.vSai:r.sai*(r.cm>0?r.cm:r.preco); };
+  const vSaldo=rows.reduce((a,r)=>a+val(r),0), vEnt=rows.reduce((a,r)=>a+vEntDe(r),0), vSai=rows.reduce((a,r)=>a+vSaiDe(r),0), nRefPdf=rows.filter(r=>r.saldo>0.0001&&(()=>{ const ci=custoMedioInfo(r.produto); return !ci||ci.ref||!ci.nEnt; })()).length;
   const nNeg=rows.filter(r=>r.saldo<-0.0001).length, nBuy=rows.filter(r=>r.comprar>0.0001).length, nSaldo=rows.filter(r=>r.saldo>0.0001).length;
   const g={}; rows.forEach(r=>{ const k=lbl(r); (g[k]=g[k]||[]).push(r); });
   const cls=Object.keys(g).map(k=>({k, rs:g[k], v:g[k].reduce((a,r)=>a+val(r),0), neg:g[k].filter(r=>r.saldo<-0.0001).length, buy:g[k].filter(r=>r.comprar>0.0001).length})).sort((a,b)=>b.v-a.v||a.k.localeCompare(b.k,'pt'));
@@ -6974,9 +6987,9 @@ function exportEstoquePDF(){
   <div class="dm-head"><div><div class="dm-kicker">Planejamento de Safra 2026/2027</div><h1>Posição de estoque</h1><div class="dm-sub">posição em ${hoje}</div></div>
     <div class="dm-filt">${filtros.map(f=>`<span>${esc(f)}</span>`).join('')}</div></div>
   <div class="dm-kpis">
-    <div class="dm-kpi k1"><small>Valor em estoque (custo real)</small><b>${brl0(vSaldo)}</b><i>${nSaldo} produto(s) com saldo · custo médio das notas</i></div>
-    <div class="dm-kpi k2"><small>Entradas (compras)</small><b>${brl0(vEnt)}</b><i>pelo preço de referência</i></div>
-    <div class="dm-kpi k3"><small>Saídas (aplicado)</small><b>${brl0(vSai)}</b><i>recomendações/operações</i></div>
+    <div class="dm-kpi k1"><small>Valor em estoque (custo real)</small><b>${brl0(vSaldo)}</b><i>${nSaldo} produto(s) com saldo · custo médio das notas${nRefPdf?` · ${nRefPdf} a preço de referência`:''}</i></div>
+    <div class="dm-kpi k2"><small>Entradas (compras)</small><b>${brl0(vEnt)}</b><i>${LOC?'quantidade × custo médio':'pelo valor pago nas notas'}</i></div>
+    <div class="dm-kpi k3"><small>Saídas (aplicado)</small><b>${brl0(vSai)}</b><i>${LOC?'quantidade × custo médio':'ao custo médio do dia da aplicação'}</i></div>
     <div class="dm-kpi ${nNeg?'k4':'k3'}"><small>Atenção</small><b>${nNeg} negativo(s)</b><i>${nBuy} item(ns) a comprar</i></div>
   </div>
   <h2 class="dm-h2">Resumo por classe</h2>
@@ -7286,9 +7299,10 @@ function astResumo(){ const R={geradoEm:_hojeISO(), safra:String((DATA&&DATA.saf
       try{ const PT=patrimonioCalc(RC); R.patrimonio={ativoCirculante:r0(PT.AC), ativoNaoCirculante:r0(PT.ANC), passivoCirculante:r0(PT.PC), passivoNaoCirculante:r0(PT.PNC), patrimonioLiquido:r0(PT.PL), partes:{caixa:r0(PT.caixa), aReceber:r0(PT.receber), estoqueInsumos:r0(PT.estoque), graos:r0(PT.graos), maquinas:r0(PT.maquinas), terra:r0(PT.terra), benfeitorias:r0(PT.benf)}, liquidezCorrente:PT.liquidez==null?null:r2(PT.liquidez), endividamentoPct:r2(PT.endivid), solvenciaPct:PT.solvencia==null?null:r2(PT.solvencia), ebitdaSafra:r0(PT.ebitda), ebitdaModo:PT.ebitdaModo, capacidadePagamento:PT.capPag==null?null:r2(PT.capPag)}; }catch(e){}
       R.resultados={observacao:'custo realizado = baixas de insumos a custo médio + combustível e manutenção das máquinas + títulos pagos; orçado = plano dos talhões', areaTotalHa:r2(rows.reduce((s,r)=>s+r.area,0)), custoOrcadoTotal:soma(rows,r=>r.custoOrc), custoRealizadoTotal:soma(rows,r=>r.custoReal), receitaOrcadaTotal:soma(rows,r=>r.receitaOrc), receitaRealizadaTotal:soma(rows,r=>r.receitaReal), lucroOrcadoTotal:soma(rows,r=>r.margOrc), lucroRealizadoTotal:soma(rows,r=>r.margReal), porCultura:L, custosPorCategoria:cat}; } }catch(e){ R.resultadosErro=String(e.message||e); }
   try{ if(astPode('estoque')){ const sai=estoqueSaidas(''), ent=estoqueEntradas(''), nomes=new Set(); (DATA.produtos||[]).forEach(p=>{ if(p.produto) nomes.add(String(p.produto).trim()); }); Object.keys(sai).forEach(n=>nomes.add(n)); Object.keys(ent).forEach(n=>nomes.add(n));
-      const rows=[...nomes].map(n=>{ const p=PROD[n]||{}, saldo=(estoqueDe(n)||0)+(ent[n]||0)-(sai[n]||0), pr=precoDe(n)||0; return {produto:n, classe:(p.classe||'').trim(), un:p.un||'', saldo:r2(saldo), valor:r0(Math.max(0,saldo)*pr), pedidoPendente:r2(pedidoDe(n)), usadoNaSafra:r2(sai[n]||0)}; });
+      const rows=[...nomes].map(n=>{ const p=PROD[n]||{}, saldo=(estoqueDe(n)||0)+(ent[n]||0)-(sai[n]||0), ci=custoMedioInfo(n), pr=(ci&&ci.cm>0)?ci.cm:(precoDe(n)||0), ref=!ci||ci.ref||!ci.nEnt;   // v432: custo médio real; ref = ainda sem nota
+        const o={produto:n, classe:(p.classe||'').trim(), un:p.un||'', saldo:r2(saldo), custoMedioUn:r2(pr), valor:r0(Math.max(0,saldo)*pr), pedidoPendente:r2(pedidoDe(n)), usadoNaSafra:r2(sai[n]||0)}; if(ref&&saldo>0.0001) o.precoReferencia=true; return o; });
       const comSaldo=rows.filter(r=>r.saldo>0.0001).sort((a,b)=>b.valor-a.valor), acabando=rows.filter(r=>r.saldo<=0.0001&&(r.usadoNaSafra>0||r.pedidoPendente>0)).sort((a,b)=>b.usadoNaSafra-a.usadoNaSafra), negativos=rows.filter(r=>r.saldo<-0.0001);
-      R.estoque={observacao:'saldo = inicial + entradas − saídas, as duas fazendas juntas', valorTotal:soma(comSaldo,r=>r.valor), nComSaldo:comSaldo.length, maioresEmValor:comSaldo.slice(0,25), zeradosComUso:acabando.slice(0,15), saldoNegativo:negativos.slice(0,10).map(r=>({produto:r.produto, saldo:r.saldo, un:r.un}))}; } }catch(e){ R.estoqueErro=String(e.message||e); }
+      R.estoque={observacao:'saldo = inicial + entradas − saídas, as duas fazendas juntas · valor = saldo × custo médio pago nas notas (custo real); precoReferencia:true = produto ainda sem nota, valorado pelo preço de referência da planilha', valorTotal:soma(comSaldo,r=>r.valor), nComSaldo:comSaldo.length, nAPrecoReferencia:comSaldo.filter(r=>r.precoReferencia).length, maioresEmValor:comSaldo.slice(0,25), zeradosComUso:acabando.slice(0,15), saldoNegativo:negativos.slice(0,10).map(r=>({produto:r.produto, saldo:r.saldo, un:r.un}))}; } }catch(e){ R.estoqueErro=String(e.message||e); }
   try{ if(astPode('campo')){ const g=notifItens(), it=x=>({o:x.tit, onde:x.sub}); R.campo={operacoesAtrasadas:{n:g.atraso.length, itens:g.atraso.slice(0,10).map(it)}, proximos7dias:{n:g.semana.length, itens:g.semana.slice(0,10).map(it)}, paraConferir:{n:g.conferir.length, itens:g.conferir.slice(0,6).map(it)}}; } }catch(e){ R.campoErro=String(e.message||e); }
   try{ if(astPode('frota')){ const ms=maqTodas(), T=tanqueSaldo(); const L=ms.map(m=>{ const c=maqCustos(m); let prev=[]; try{ prev=planoStatus(m).filter(x=>x.st==='vencida').map(x=>x.p.nome+' ('+planoTxt(x)+')'); }catch(e){} return {maquina:m.nome, grupo:maqGrupoLbl(m), horasNaSafra:r0(c.horas), litros:r0(c.litros), combustivelRS:r0(c.comb), pecasRS:r0(c.pecas), osRS:r0(c.os), custoTotalRS:r0(c.total), valorImobilizadoRS:r0(maqPatrimonio(m).imobilizado), preventivasVencidas:prev, osAbertas:osLista(m.id).filter(o=>o.status==='aberta').length}; }).sort((a,b)=>b.custoTotalRS-a.custoTotalRS);
       const osAb=osLista('').filter(o=>o.status==='aberta').slice(0,12).map(o=>({maquina:(maqDe(o.maq)||{}).nome||o.maq, desde:o.dataAb, oQue:String(o.desc||'').slice(0,80)}));
@@ -9704,14 +9718,19 @@ function bensSalvar(){ const E=bensLer(); if(!E) return; const nome=String(E.nom
   OV.bens[id]=Object.assign({}, ant, {id, nome, tipo:E.tipo||'outro', valor, data:String(E.data||'').slice(0,10), obs:String(E.obs||'').trim(), quem:(sessUsuario()||{}).nome||ant.quem||'', _u:tsAgora()}); delete OV.bens[id].del;
   saveOverrides(); loteAgendar('__bens'); BENS_UI.ed=null; bensRender(); route({keepScroll:true}); toast(`${nome}: ${brl0(valor)}`); }
 function bensExcluir(id){ const x=OV.bens&&OV.bens[id]; if(!x||x.del) return; if(!ask(`Apagar "${x.nome}" dos bens?`)) return; x.del=true; x._u=tsAgora(); saveOverrides(); loteAgendar('__bens'); bensRender(); route({keepScroll:true}); }
-function estoqueValorTotal(){ try{ const sai=estoqueSaidas(''), ent=estoqueEntradas(''), nomes=new Set(); (DATA.produtos||[]).forEach(p=>{ if(p.produto) nomes.add(String(p.produto).trim()); }); Object.keys(sai).forEach(n=>nomes.add(n)); Object.keys(ent).forEach(n=>nomes.add(n)); let v=0; nomes.forEach(n=>{ const saldo=(estoqueDe(n)||0)+(ent[n]||0)-(sai[n]||0); if(saldo>0) v+=saldo*(precoDe(n)||0); }); return v; }catch(e){ return 0; } }
+// v432: valor do estoque de insumos a CUSTO REAL (saldo × custo médio pago nas notas). ref = R$ do que ainda está a preço
+// de referência (produto sem nota com valor); nRef = quantos produtos. O patrimônio e o Assistente usam este número.
+function estoqueValorInfo(){ try{ const sai=estoqueSaidas(''), ent=estoqueEntradas(''), nomes=new Set(); (DATA.produtos||[]).forEach(p=>{ if(p.produto) nomes.add(String(p.produto).trim()); }); Object.keys(sai).forEach(n=>nomes.add(n)); Object.keys(ent).forEach(n=>nomes.add(n));
+    let v=0, ref=0, nRef=0, n=0; nomes.forEach(p=>{ const saldo=(estoqueDe(p)||0)+(ent[p]||0)-(sai[p]||0); if(!(saldo>0)) return; const ci=custoMedioInfo(p), cm=(ci&&ci.cm>0)?ci.cm:(precoDe(p)||0), x=saldo*cm; v+=x; n++; if(!ci||ci.ref||!ci.nEnt){ ref+=x; nRef++; } });
+    return {valor:v, ref, nRef, n}; }catch(e){ return {valor:0, ref:0, nRef:0, n:0}; } }
+function estoqueValorTotal(){ return estoqueValorInfo().valor; }
 function patrimonioCalc(RC){ const hoje=_hojeISO(), lim=_diaAdd(hoje,365), temFin=!!(DATA&&DATA.financeiro&&podeTela('financeiro')), B=bensLista(), porTipo={}; B.forEach(b=>{ porTipo[b.tipo]=(porTipo[b.tipo]||0)+(+b.valor||0); });
   let caixa=0, receber=0, pc=0, pnc=0, nPc=0, nPnc=0, vencidos=0;
   if(temFin){ try{ caixa=finContasSaldo().reduce((s,x)=>s+x.saldo,0); }catch(e){} FIN().titulos.forEach(t=>{ const sit=finSit(t); if(sit==='cancelado'||!_finAberto(sit)) return; const v=finSaldo(t); if(!(v>0)) return; if(String(t.tipo||'').toUpperCase()==='RECEBER'){ receber+=v; return; } const venc=String(t.vencimento||'').slice(0,10); if(venc&&venc>lim){ pnc+=v; nPnc++; } else { pc+=v; nPc++; if(sit==='vencido') vencidos+=v; } }); }
-  const estoque=podeTela('estoque')?estoqueValorTotal():0, graos=porTipo.graos||0, maquinas=maqTodas().reduce((s,m)=>s+((m.inv&&!m.inv.baixada)?(+m.inv.valorAtual||0):0),0), terra=porTipo.terra||0, benf=porTipo.benfeitoria||0, veic=porTipo.veiculo||0, outros=porTipo.outro||0, divLonga=porTipo.divida||0;
+  const EI=podeTela('estoque')?estoqueValorInfo():{valor:0, ref:0, nRef:0, n:0}, estoque=EI.valor, graos=porTipo.graos||0, maquinas=maqTodas().reduce((s,m)=>s+((m.inv&&!m.inv.baixada)?(+m.inv.valorAtual||0):0),0), terra=porTipo.terra||0, benf=porTipo.benfeitoria||0, veic=porTipo.veiculo||0, outros=porTipo.outro||0, divLonga=porTipo.divida||0;
   const AC=caixa+receber+estoque+graos, ANC=maquinas+terra+benf+veic+outros, PC=pc, PNC=pnc+divLonga, ativo=AC+ANC, passivo=PC+PNC, PL=ativo-passivo;
   const rows=(RC&&RC.rows)||[], temReal=rows.some(r=>r.temReal), pct=((+RC.impostoPct||0)+(+RC.financeiroPct||0))/100, eb=modo=>rows.reduce((s,r)=>s+(modo==='real'?r.margReal+r.receitaReal*pct:r.margOrc+r.receitaOrc*pct),0), ebitdaOrc=eb('orc'), ebitdaReal=eb('real'), ebitda=temReal?ebitdaReal:ebitdaOrc;
-  return {temFin, caixa, receber, estoque, graos, maquinas, terra, benf, veic, outros, divLonga, nPc, nPnc, vencidos, AC, ANC, PC, PNC, ativo, passivo, PL, liquidez:PC>0?AC/PC:null, endivid:ativo>0?passivo/ativo*100:0, solvencia:ativo>0?PL/ativo*100:null, ebitda, ebitdaOrc, ebitdaReal, ebitdaModo:temReal?'realizado':'orçado', capPag:passivo>0?ebitda/passivo:null, nBens:B.length}; }
+  return {temFin, caixa, receber, estoque, estoqueRef:EI.ref, estoqueNRef:EI.nRef, graos, maquinas, terra, benf, veic, outros, divLonga, nPc, nPnc, vencidos, AC, ANC, PC, PNC, ativo, passivo, PL, liquidez:PC>0?AC/PC:null, endivid:ativo>0?passivo/ativo*100:0, solvencia:ativo>0?PL/ativo*100:null, ebitda, ebitdaOrc, ebitdaReal, ebitdaModo:temReal?'realizado':'orçado', capPag:passivo>0?ebitda/passivo:null, nBens:B.length}; }
 function svgGauge(pct, S){ S=S||180; pct=Math.max(0,Math.min(100,+pct||0)); const c=S/2, cy=S*0.52, r=S*0.40, w=S*0.11, a=p=>Math.PI*(1-p/100), P=(p,rr)=>[c+rr*Math.cos(a(p)), cy-rr*Math.sin(a(p))], arc=(p0,p1,cor)=>{ const [x0,y0]=P(p0,r), [x1,y1]=P(p1,r); return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${p1-p0>50?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="${cor}" stroke-width="${w}" stroke-linecap="butt"/>`; };
   const [nx,ny]=P(pct, r-w*0.2), cor=pct<30?'#2e7d32':pct<60?'#e0a23a':'#c62828';
   return `<svg class="pt-gauge" viewBox="0 0 ${S} ${S*0.62}" role="img" aria-label="Endividamento ${nf1.format(pct)}%">${arc(0,30,'#8fd19e')}${arc(30,60,'#f3cf7a')}${arc(60,100,'#ef8a8a')}<line x1="${c}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#16323a" stroke-width="3" stroke-linecap="round"/><circle cx="${c}" cy="${cy}" r="5" fill="#16323a"/><text x="${c}" y="${(cy-r*0.28).toFixed(1)}" text-anchor="middle" font-size="${S*0.12}" font-weight="700" fill="${cor}">${nf1.format(pct)}%</text><text x="${S*0.1}" y="${(cy+S*0.08).toFixed(1)}" font-size="9" fill="#5c6f75">0%</text><text x="${S*0.9}" y="${(cy+S*0.08).toFixed(1)}" text-anchor="end" font-size="9" fill="#5c6f75">100%</text></svg>`; }
@@ -9721,7 +9740,7 @@ function patrimonioHtml(RC){ const X=patrimonioCalc(RC), f=v=>brl0(v), parte=(l,
   const faltas=[]; if(!X.temFin) faltas.push('caixa, a receber e a pagar (Financeiro)'); if(!X.terra&&!X.benf) faltas.push('terra e benfeitorias (cadastre em Bens)'); if(!X.maquinas) faltas.push('valor das máquinas (inventário no Cadastro de máquinas)');
   return `<h3 class="rel-uso-h">Patrimônio e indicadores <span>· posição de hoje</span><button class="btn btn-outline btn-sm pt-btn" data-act="bensOpen">🏛️ Bens${X.nBens?` (${X.nBens})`:''}</button></h3>
     <div class="pt-wrap"><div class="pt-grid">
-      ${box('ac','Ativo circulante',X.AC,parte('caixa',X.caixa)+parte('a receber',X.receber)+parte('estoque de insumos',X.estoque)+parte('grãos',X.graos))}
+      ${box('ac','Ativo circulante',X.AC,parte('caixa',X.caixa)+parte('a receber',X.receber)+(X.estoque?`<span title="saldo × custo médio pago nas notas${X.estoqueNRef?` · ${X.estoqueNRef} produto(s) ainda sem nota, a preço de referência (${f(X.estoqueRef)})`:''}">estoque de insumos ${f(X.estoque)}${X.estoqueNRef?' <span class="pill cm-ref">ref.</span>':''}</span>`:'')+parte('grãos',X.graos))}
       ${box('pc','Passivo circulante',X.PC,`<span>a pagar em até 12 meses · ${X.nPc} título(s)</span>`+(X.vencidos?`<span class="neg">vencidos ${f(X.vencidos)}</span>`:''))}
       ${box('anc','Ativo não circulante',X.ANC,parte('máquinas',X.maquinas)+parte('terra',X.terra)+parte('benfeitorias',X.benf)+parte('veículos',X.veic)+parte('outros',X.outros))}
       ${box('pnc','Passivo não circulante',X.PNC,`<span>a pagar após 12 meses · ${X.nPnc} título(s)</span>`+parte('dívidas fora do Financeiro',X.divLonga))}
@@ -9791,7 +9810,7 @@ V.resultados = function(){
     <div class="table-wrap"><table id="res-tbl"><thead><tr><th>Talhão</th><th class="num">Área</th><th class="num">Colhido/ha</th><th class="num c-more">Preço</th><th class="num c-more">Receita</th><th class="num c-more">Insumos</th><th class="num c-more">Máquinas</th><th class="num c-more">Margem orç.</th><th class="num">Margem real</th><th class="num c-more">Desvio</th></tr></thead>
       <tbody>${body}</tbody>
       <tfoot class="tfoot"><tr><td>TOTAL</td><td class="num">${num(tArea)}</td><td></td><td class="c-more"></td><td class="num c-more">${brl0(tRecR)}</td><td class="num c-more">${brl0(tInsR)}</td><td class="num c-more" title="Planejado: ${brl0(tMaqO)}">${brl0(tMaqR)}</td><td class="num c-more">${sgn(tMargO)}</td><td class="num">${sgn(tMargR)}</td><td class="num c-more"><b style="color:${tMargR-tMargO>=0?'var(--green)':'var(--red)'}">${tMargR-tMargO>=0?'+':''}${brl0(tMargR-tMargO)}</b></td></tr></tfoot></table></div></div>
-  <p class="mut" style="font-size:11px;text-align:center;margin:10px 0 4px">Margem = Receita − impostos − insumos − máquina − arrendamento − estrutura − financeiro. Insumos <b>realizados</b> vêm das operações concluídas (baixa por volume real); as não concluídas contam pelo planejado. <b>Máquinas</b>: operação com início/fim no Campo e máquina com custo-hora real (módulo Máquinas) conta horas × custo-hora real; as outras, o planejado. Enquanto não informar o colhido, usa a produtividade orçada.</p>`;
+  <p class="mut" style="font-size:11px;text-align:center;margin:10px 0 4px">Margem = Receita − impostos − insumos − máquina − arrendamento − estrutura − financeiro. Insumos <b>realizados</b> vêm das operações concluídas (baixa por volume real, ao custo médio pago nas notas); as não concluídas contam pelo planejado (dose × custo médio do estoque; preço de referência só para produto que ainda não teve nota). <b>Máquinas</b>: operação com início/fim no Campo e máquina com custo-hora real (módulo Máquinas) conta horas × custo-hora real; as outras, o planejado. Enquanto não informar o colhido, usa a produtividade orçada.</p>`;
 };
 function filterResultados(){
   const q=(($('#q-res')&&$('#q-res').value)||'').toLowerCase().trim();
@@ -12789,7 +12808,7 @@ function prodSimilares(nome, loc){ const p=PROD[nome]; if(!p) return []; const c
   const out=[]; for(const n in PROD){ if(n===nome) continue; const q=PROD[n]; if(!q||String(q.classe||'').trim().toUpperCase()!==cl) continue;
     const bt=ativoToks(prodAtivoDe(n)), com=bt.filter(t=>at.includes(t)); if(!com.length) continue;
     const saldo=saldoEstoqueDe(n, loc||''); if(!(saldo>0)) continue;
-    out.push({produto:n, un:q.un||'', saldo, preco:precoDe(n), total:(com.length===at.length&&com.length===bt.length), comum:com}); }
+    out.push({produto:n, un:q.un||'', saldo, preco:custoMedioDe(n), total:(com.length===at.length&&com.length===bt.length), comum:com}); }   // v432: preço = custo médio do que está no estoque
   return out.sort((a,b)=>(b.total-a.total)||(b.saldo-a.saldo)).slice(0,6); }
 // quanto desse produto já está prometido em OUTRAS recomendações pendentes (enviadas / com retorno, ainda não aprovadas)
 function recomOrfa(r){ return !!(r&&r.talhao&&!findTalhao(r.talhao)); }   // v387: talhão da recomendação não existe mais (apagado/renomeado) — ela fica invisível na tela Recomendações
@@ -12810,7 +12829,7 @@ function recomEstoqueHtml(r,it,i,editable){ const E=recomEstoqueDe(r,it); if(E.s
   else if(E.aperta) main=`<span class="rc-est warn">⚠ pode faltar</span><div class="rc-est-sub mut">saldo ${fmtDose(E.saldo)} ${u}</div>`; else main=`<span class="rc-est ok">✅ ${fmtDose(E.saldo)} ${u}</span>`;
   main+=locTag+outroTag;
   const aberto=RECOM_UI.sim===`${r.id}|${i}`; let sim='';
-  if(aberto){ const L=prodSimilares(it.produto); sim=`<div class="rc-sim">${L.length?L.map(s=>`<div class="rc-sim-row"><span><b>${esc(s.produto)}</b> <small class="mut">${s.total?'mesmo ativo':'ativo em comum: '+esc(s.comum.join(', ').toLowerCase())}</small><br><small>saldo <b>${fmtDose(s.saldo)} ${esc(s.un)}</b>${s.preco>0?` · ${brl(s.preco)}/${esc(s.un||'un')}`:''}</small></span>${editable?`<span class="rc-sim-btns">${E.st==='parcial'?`<button class="btn btn-primary btn-sm" data-act="recomComplementar" data-id="${esc(r.id)}" data-i="${i}" data-novo="${esc(s.produto)}" title="Divide a dose: ${esc(it.produto)} com o que o saldo permite e este produto completa, nos mesmos tanques">Complementar</button>`:''}<button class="btn btn-outline btn-sm" data-act="recomTrocarIns" data-id="${esc(r.id)}" data-i="${i}" data-novo="${esc(s.produto)}" title="Põe este produto no lugar; a dose fica para você conferir">Trocar</button></span>`:''}</div>`).join(''):`<div class="mut">Nenhum produto da mesma classe com o mesmo ativo em estoque.</div>`}</div>`; }   // v369: Complementar
+  if(aberto){ const L=prodSimilares(it.produto); sim=`<div class="rc-sim">${L.length?L.map(s=>`<div class="rc-sim-row"><span><b>${esc(s.produto)}</b> <small class="mut">${s.total?'mesmo ativo':'ativo em comum: '+esc(s.comum.join(', ').toLowerCase())}</small><br><small>saldo <b>${fmtDose(s.saldo)} ${esc(s.un)}</b>${s.preco>0?` · <span title="custo médio do que está no estoque">${brl(s.preco)}/${esc(s.un||'un')}</span>`:''}</small></span>${editable?`<span class="rc-sim-btns">${E.st==='parcial'?`<button class="btn btn-primary btn-sm" data-act="recomComplementar" data-id="${esc(r.id)}" data-i="${i}" data-novo="${esc(s.produto)}" title="Divide a dose: ${esc(it.produto)} com o que o saldo permite e este produto completa, nos mesmos tanques">Complementar</button>`:''}<button class="btn btn-outline btn-sm" data-act="recomTrocarIns" data-id="${esc(r.id)}" data-i="${i}" data-novo="${esc(s.produto)}" title="Põe este produto no lugar; a dose fica para você conferir">Trocar</button></span>`:''}</div>`).join(''):`<div class="mut">Nenhum produto da mesma classe com o mesmo ativo em estoque.</div>`}</div>`; }   // v369: Complementar
   return main+link+comp+sim; }
 function recomEstoqueResumo(r,its){ const E=its.filter(it=>it.produto).map(it=>recomEstoqueDe(r,it)); const sem=E.filter(e=>e.st==='sem').length, parc=E.filter(e=>e.st==='parcial').length, ap=E.filter(e=>e.aperta).length, cob=E.filter(e=>e.cobre).length, loc=E.length?E[0].loc:estoqueDoTalhao(r.talhao);
   if(!sem&&!parc&&!ap) return ''; return `<div class="rc-obs rc-est-res">📦 Estoque ${esc(estoqueNome(loc))}: ${[sem?`<b>${sem}</b> insumo(s) sem saldo`:'', parc?`<b>${parc}</b> com saldo parcial`:'', ap?`<b>${ap}</b> comprometido(s) em outras recomendações`:''].filter(Boolean).join(' · ')}.${cob?` <b>${cob}</b> tem saldo no estoque ${esc(estoqueNome(estoqueOutro(loc)))}.`:''} Não bloqueia: confira "similares"${cob?', transfira entre as fazendas':''} ou providencie a compra.</div>`; }
@@ -14712,8 +14731,11 @@ function agro1Tipo(itens, rc, app, ehPlantio){
 // monta UMA ficha (operação + insumos). b = {produto: quantidade}
 function _agro1Ficha(o){
   const t=o.t, area=+o.area||0, itens=[];
-  for(const p in (o.baixa||{})){ const q=+o.baixa[p]||0; if(!(q>0)) continue; const pr=PROD[p]||{};
-    itens.push({produto:p, classe:pr.classe||'', un:pr.un||'', qtd:q, dose:area>0?q/area:0, valor:q*precoDe(p)}); }
+  // v432: valor da ficha a custo REAL (custo médio no dia da saída, pela mesma chave do razão); valorRef = a preço de referência
+  const opKey=String(o.id||'').startsWith('rec:')?'':String(o.id||'').split('#')[0], origem=o.origem==='TS'?'TS':'Operação';
+  const custoDe=p=>{ try{ return opKey?custoSaidaOp(opKey,p,origem):custoMedioDe(p); }catch(e){ return custoMedioDe(p); } };
+  for(const p in (o.baixa||{})){ const q=+o.baixa[p]||0; if(!(q>0)) continue; const pr=PROD[p]||{}, cu=custoDe(p);
+    itens.push({produto:p, classe:pr.classe||'', un:pr.un||'', qtd:q, dose:area>0?q/area:0, custo:cu, valor:q*cu, valorRef:q*precoDe(p)}); }
   if(!itens.length) return null;
   itens.sort((a,b)=>a.classe.localeCompare(b.classe)||a.produto.localeCompare(b.produto));
   const app=o.app||{}, rc=o.rc||null, vazao=+app.vazao||_mmC(rc&&rc.calda)||0, tanque=+app.tanque||_mmC(rc&&rc.tanque)||0;
@@ -14723,7 +14745,7 @@ function _agro1Ficha(o){
     cultura:o.cultura||'', seq:o.seq||'', op:o.op||'', tipo:o.tipo||agro1Tipo(itens, rc, app, !!o.ehPlantio), origem:o.origem||'Operação', area,
     operador:app.operador||(rc&&rc.retorno&&rc.retorno.quem)||o.quem||'', maq:app.maq||(rc&&rc.maquina)||'', vazao, tanque, nT, caldaTotal,
     hIni:app.hIni||'', hFim:app.hFim||'', estadio, alvo:(rc&&rc.alvo)||'', recom:rc?(rc.nome||rc.opNome||''):'', obs:o.obs||'', etapa:o.etapa||'',
-    itens, valor:itens.reduce((s,i)=>s+i.valor,0) };
+    itens, valor:itens.reduce((s,i)=>s+i.valor,0), valorRef:itens.reduce((s,i)=>s+i.valorRef,0) };
 }
 // todas as fichas de aplicação já realizadas (sem filtro de período) — operações concluídas/parciais, TS feito e recomendações avulsas aprovadas
 function agro1Todas(){
@@ -16029,7 +16051,7 @@ document.addEventListener('change',e=>{
   // (data-recf + data-reci) e, sem esta trava, os produtos e doses digitados na recomendação eram engolidos aqui (v264)
   const emReceber=document.body.dataset.view==='receber';
   if(emReceber && e.target.dataset && e.target.dataset.reci!=null){ const it=REC.itens[+e.target.dataset.i]; if(it){ const f=e.target.dataset.reci;
-    if(f==='qtd') it.qtd=_mmC(e.target.value); else { const v=e.target.value.trim(); if(v&&!PROD[v]) toast('Produto não encontrado — escolha da lista'); it.produto=PROD[v]?v:''; } recRerender(); } return; }
+    if(f==='qtd') it.qtd=_mmC(e.target.value); else if(f==='custo') it.custo=_mmC(e.target.value); else { const v=e.target.value.trim(); if(v&&!PROD[v]) toast('Produto não encontrado — escolha da lista'); it.produto=PROD[v]?v:''; } recRerender(); } return; }
   if(emReceber && e.target.dataset && e.target.dataset.recf!=null){ REC[e.target.dataset.recf]=e.target.value; return; }
   if(emReceber && e.target.dataset && e.target.dataset.recd!=null){ const it=REC.itens[+e.target.dataset.i]; if(!it||!it.div) return; const f=e.target.dataset.recd;
     if(f==='foto'){ const fl=e.target.files&&e.target.files[0]; e.target.value=''; if(fl) recFotoReduzir(fl).then(u=>{ it.div.foto=u; recRerender(); }).catch(er=>toast(er.message)); return; }
