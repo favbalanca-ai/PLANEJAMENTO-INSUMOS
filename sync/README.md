@@ -979,6 +979,27 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Velocidade da planilha, fase 3 (v431)
+
+- **Cache do pacote APP de 5 → 30 min** (`CACHE_TTL = 1800`). Gravações do app já invalidavam só as suas chaves;
+  agora a edição à mão também: `onEdit` consulta `EDIT_ABA_KEYS_` (aba → chaves do cache) e limpa só o que depende
+  dela (TÍTULOS → `financeiro`, ABASTECIMENTOS APP → `abast_app`…). Aba fora do mapa (talhões, PORTIFÓLIO, ÁREA
+  PLANTIO, DRE, CUSTO OPERAÇÃO, USUÁRIOS) continua limpando tudo. `APP_TTL_`: NF-e e financeiro 15 min, balança 10 min.
+- **`_setCells_` em bloco**: a linha é lida uma vez (`getValues` + `getFormulas`) e gravada com um `setValues`;
+  colunas de texto recebem `@` por `setNumberFormats`; célula com fórmula fica com a fórmula. Antes eram 2 a 3
+  chamadas por célula (conciliação de 100 títulos ≈ 2.600 chamadas). Usado por `_finUpsert_`, `finRecalcTitulos_`,
+  `finCancelaTitulos_`, `processarXmlNfe`, `nfeIaClassificar_`…
+- **`baseRapida_()`**: base (PORTIFÓLIO + abas de talhão) lida do cache `pb_` ou uma vez por execução. Usada em
+  `nfeIaClassificar_`, `nfeAutoAprova_` (antes: `readBase_` duas vezes por nota, uma delas dentro da trava) e em
+  `bioProdutos_` (antes: pacote inteiro via `currentJson` dentro da trava).
+- **Gatilho da NF-e (15 min)**: `nfeReavaliarVendas_` guarda em `NFE_REAV_VISTOS` (Propriedades do script) a chave
+  de cada nota reavaliada e não relê o XML por 24 h (antes relia os mesmos 15 arquivos do Drive toda rodada); o
+  aquecimento do cache (`currentJson`) no fim só roda quando algo mudou.
+- **`writeMapApp` (caminho completo)**: registro com JSON > 49 mil letras é recusado com aviso (antes estourava o
+  lote inteiro); linha com JSON ilegível é preservada (antes sumia na regravação); registro apagado (`del`) há mais
+  de 120 dias sai da aba (o pacote parava de crescer).
+- `configAppMapa_` e `nfeConfig_` lidos uma vez por montagem do pacote (`_LER_MEMO_`).
+
 ## Correções da revisão, fase 1 (v429)
 
 - `applyEditsBatch`: a edição `{type:'estoque', talhao}` (coluna ESTOQUE da ÁREA PLANTIO, v360) caía na regra do

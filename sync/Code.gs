@@ -42,6 +42,8 @@ function readData(){
   for (var k in a) b[k] = a[k];
   return b;
 }
+var _BASE_MEMO_ = null;   // v431: base (portfólio, talhões) lida do cache ou UMA vez por execução — antes cada nota relia as ~20 abas duas vezes
+function baseRapida_(){ if (_BASE_MEMO_) return _BASE_MEMO_; try { var sb = cacheGetK_('pb_'); if (sb){ _BASE_MEMO_ = JSON.parse(sb); return _BASE_MEMO_; } } catch (e) {} _BASE_MEMO_ = readBase_(); return _BASE_MEMO_; }
 function readBase_(){
   var produtos = [], P = sh('PORTIFÓLIO');
   if (P){
@@ -113,7 +115,7 @@ function readBase_(){
 // invalida as chaves que ela mexe (APP_INVALIDA_), e o próximo puxar relê só essas abas — não as 17.
 var APP_TODAS_ = ['bens_app','safras_app','retornos','recom_app','movimentacao','tarefas_app','realizado_app','result_app','opplan_app','limites_app','experimentos_app','afericoes_app','stand_app',
   'ocorrencias_app','monit_app','produtividade_app','bulas_app','misturas_app','compras_app','depara_nfe','nfe_resumo','nfe_estados','precos_app','equipe_sst','config_app','chuva_est','financeiro','manutencao','vendas','pesagem','maquinas_app','abast_app','os_app','conjuntos_app','checklist_app','catalogo_extra','transferencias_app','movimentos_app','contagens_app'];   // v361: transferências entre fazendas · v362: contagens físicas   // v295: módulo Máquinas · v340: checklist pré-uso · v351: catálogo extra (bulas lidas pela IA)
-var APP_TTL_ = { precos_app:21600, equipe_sst:21600, config_app:21600, chuva_est:3600, pesagem:600 };   // pesagem: planilha da balança (Pesagem v2), 10 min   // chuva_est: planilha do Monitor de Irrigação, 1 h   // config_app: aba CONFIG APP (Copernicus etc.), 6 h   // planilhas EXTERNAS (banco de preços, SST): 6 h — __precos limpa tudo na hora
+var APP_TTL_ = { precos_app:21600, equipe_sst:21600, config_app:21600, chuva_est:3600, pesagem:600, nfe_resumo:900, nfe_estados:900, financeiro:900 };   // v431: NF-e e financeiro 15 min (abas também mexidas por gatilho/à mão)   // pesagem: planilha da balança (Pesagem v2), 10 min   // chuva_est: planilha do Monitor de Irrigação, 1 h   // config_app: aba CONFIG APP (Copernicus etc.), 6 h   // planilhas EXTERNAS (banco de preços, SST): 6 h — __precos limpa tudo na hora
 var APP_LER_ = { retornos:function(){ return readRetornos(); }, movimentacao:function(){ return readMovimentacao(); }, tarefas_app:function(){ return readTarefasApp(); },
   realizado_app:function(){ return readRealizadoApp(); }, result_app:function(){ return readMapApp('RESULTADO APP'); }, opplan_app:function(){ return readMapApp('PLANO OPS APP'); },
   limites_app:function(){ return readMapApp('LIMITES APP'); }, experimentos_app:function(){ return readMapApp('EXPERIMENTOS APP'); },   // v278: áreas de referência dentro do talhão
@@ -182,8 +184,10 @@ function _isAppTab(nm){ nm = String(nm||'').toUpperCase(); return / APP$/.test(n
 // quando não tem um ID colado no aparelho — assim todos os celulares ganham o NDVI sem configurar um por um.
 var CONFIG_APP_SHEET = 'CONFIG APP';
 function configAppMapa_(){   // CONFIG APP crua: { 'CHAVE': 'valor' } (chave em maiúsculas, espaços simples)
+  if (_LER_MEMO_ && _LER_MEMO_.__cfgApp) return _LER_MEMO_.__cfgApp;   // v431: uma leitura por montagem do pacote
   var s = ss().getSheetByName(CONFIG_APP_SHEET); var m = {};
   if (s && s.getLastRow() >= 1){ s.getRange(1, 1, s.getLastRow(), 2).getValues().forEach(function(l){ var k = S(l[0]).toUpperCase().replace(/\s+/g,' ').trim(); if (k) m[k] = S(l[1]).trim(); }); }
+  if (_LER_MEMO_) _LER_MEMO_.__cfgApp = m;
   return m;
 }
 function readConfigApp(){
@@ -371,11 +375,16 @@ function writeMapIncr_(name, map, cab, linhaFn){
 function writeMapApp(name, map){
   var inc = writeMapIncr_(name, map); if (inc) return inc;
   map = map || {}; var b = ss(), s = b.getSheetByName(name) || b.insertSheet(name);
-  var cur = readMapApp(name);
+  // v431: lê cru para não perder linha com JSON ilegível (readMapApp pulava e a regravação apagava)
+  var last = s.getLastRow(), raw = last >= 2 ? s.getRange(2, 1, last - 1, 3).getValues() : [], cur = {}, ileg = [];
+  raw.forEach(function(v){ var k = S(v[0]); if (!k) return; try { var o = JSON.parse(v[1]); if (o && typeof o.id === 'string' && o.id && (typeof v[0] !== 'string' || k !== o.id)) k = o.id; cur[k] = o; } catch (e) { ileg.push([v[0], v[1], v[2]]); } });
   for (var k in map){ var inc = map[k]; if(!inc || typeof inc!=='object') continue;
+    var js0 = JSON.stringify(inc); if (js0.length > 49000){ _MAP_ERROS_.push(name + ': registro ' + k + ' grande demais (' + js0.length + ' letras) — não foi gravado'); continue; }   // v431: mesmo limite do caminho incremental
     var iu = +inc._u||0, lu = (cur[k] && +cur[k]._u)||0; if(!cur[k] || iu>=lu) cur[k]=inc; }
-  var rows = [['KEY','JSON','ATUALIZADO']];
-  for (var kk in cur){ rows.push([kk, JSON.stringify(cur[kk]), (cur[kk] && cur[kk]._u)||'']); }
+  var rows = [['KEY','JSON','ATUALIZADO']], corte = Date.now() - 120 * 86400000;
+  for (var kk in cur){ var o2 = cur[kk]; if (o2 && o2.del){ var u2 = o2._u, ms2 = typeof u2 === 'number' ? u2 : Date.parse(String(u2 || '')); if (isFinite(ms2) && ms2 < corte) continue; }   // v431: apagado há mais de 120 dias sai da aba
+    rows.push([kk, JSON.stringify(o2), (o2 && o2._u)||'']); }
+  ileg.forEach(function(r){ rows.push(r); });
   _keyTexto_(s, rows.length); regrava_(s, rows, 3); try { s.setFrozenRows(1); } catch(e){}
   return { rows: rows.length-1 };
 }
@@ -818,7 +827,7 @@ function readMovimentacao(){
 // LOCAL (sem local = estoque padrão) e VALOR quando a BioFábrica mandar o custo. Token próprio: propriedade do script BIOFABRICA_TOKEN
 // (criada sozinha na 1ª chamada — copie em Configurações do projeto → Propriedades do script). Não usa login nem o token da NF-e.
 function bioTokenOk_(t){ t = S(t); return !!t && t === _prop_('BIOFABRICA_TOKEN'); }
-function bioProdutos_(todas){ var D = {}; try { D = JSON.parse(currentJson(false)) || {}; } catch (e) { D = {}; } var out = {};   // todas=true: portfólio inteiro (ingredientes de um lote — v365)
+function bioProdutos_(todas){ var D = {}; try { D = baseRapida_() || {}; } catch (e) { D = {}; } var out = {};   // v431: só a base (antes: pacote inteiro dentro da trava)   // todas=true: portfólio inteiro (ingredientes de um lote — v365)
   (D.produtos || []).forEach(function(p){ var n = S(p.produto), b = /^BIOL/i.test(S(p.classe)); if (!n || (!todas && !b)) return;
     out[n.toUpperCase()] = { nome:n, un:S(p.un), estoque:N(p.estoque), preco:N(p.preco), custoIni:N(p.custoIni), bio:b }; });
   return out; }
@@ -1181,7 +1190,8 @@ function _fmtDT(v){ return (v instanceof Date) ? Utilities.formatDate(v, tz_(), 
 var _NFE_MEMO_ = null;
 function nfeConfig_(){
   if (_NFE_MEMO_ && _NFE_MEMO_.cfg) return _NFE_MEMO_.cfg;
-  var cfg = nfeConfigLer_(); if (_NFE_MEMO_) _NFE_MEMO_.cfg = cfg; return cfg;
+  if (_LER_MEMO_ && _LER_MEMO_.__nfeCfg) return _LER_MEMO_.__nfeCfg;   // v431: uma leitura por montagem do pacote
+  var cfg = nfeConfigLer_(); if (_NFE_MEMO_) _NFE_MEMO_.cfg = cfg; if (_LER_MEMO_) _LER_MEMO_.__nfeCfg = cfg; return cfg;
 }
 function nfeConfigLer_(){
   var s = sh(NFE_CONFIG_SHEET), cfg = { token:'', pasta:'', produtores:[], diasParado:30, email:false, extra:[], extraDias:60, auto:false, autoMax:50000, autoConf:90, transitoDias:7 }; if (!s) return cfg;   // v344: extra = pastas só de leitura · v348: aprovação automática e trânsito parado
@@ -1331,8 +1341,16 @@ function _nfeLinha_(t, chave){ var s = t.s, last = s.getLastRow(); if (last < 2)
   for (var i = 0; i < v.length; i++) if (S(v[i][0]) === chave) return i + 2; return 0; }
 // grava células pelo cabeçalho. Chave, CPF/CNPJ e códigos vão SEMPRE como TEXTO: sem isso o Sheets transforma
 // os 44 dígitos da chave em número (5,2E+43), perde dígitos e a nota não é mais achada (duplica, não reabre…).
-function _setCells_(t, row, vals){ Object.keys(vals).forEach(function(h){ var rg = t.s.getRange(row, t.col(h) + 1);
-  if (NFE_TEXTO.indexOf(h) >= 0 || h === 'ID'){ rg.setNumberFormat('@'); rg.setValue(S(vals[h])); } else rg.setValue(typeof vals[h] === 'string' ? T_(vals[h]) : vals[h]); }); }
+function _setCells_(t, row, vals){   // v431: em bloco — 1 leitura + 1 gravação por linha (antes: 2 a 3 chamadas por célula)
+  var hs = Object.keys(vals).filter(function(h){ var c = t.col(h); return typeof c === 'number' && c >= 0; }); if (!hs.length) return;
+  var cols = hs.map(function(h){ return t.col(h) + 1; }), c0 = Math.min.apply(null, cols), c1 = Math.max.apply(null, cols), span = c1 - c0 + 1;
+  var rg = t.s.getRange(row, c0, 1, span), vs = rg.getValues()[0], fs = rg.getFormulas()[0], fm = null, mudaFmt = false;
+  for (var i = 0; i < span; i++) if (fs[i]) vs[i] = fs[i];   // célula com fórmula fica com a fórmula
+  hs.forEach(function(h){ var i = t.col(h) + 1 - c0;
+    if (NFE_TEXTO.indexOf(h) >= 0 || h === 'ID'){ if (!fm) fm = rg.getNumberFormats()[0]; if (fm[i] !== '@'){ fm[i] = '@'; mudaFmt = true; } vs[i] = S(vals[h]); }
+    else vs[i] = typeof vals[h] === 'string' ? T_(vals[h]) : vals[h]; });
+  if (mudaFmt) rg.setNumberFormats([fm]);
+  rg.setValues([vs]); }
 // apaga linhas (números 1-based, em qualquer ordem) em BLOCOS seguidos — 1 chamada por bloco (antes: 1 por linha)
 function _delLinhas_(s, linhas){
   linhas = linhas.slice().sort(function(a, b){ return b - a; });
@@ -1416,10 +1434,13 @@ function nfeAddProdutor_(p){
 function nfeReavaliarVendas_(){
   var s = sh(NFE_IDX_SHEET); if (!s || s.getLastRow() < 2) return 0;
   var cfg = nfeConfig_(), t = sheetCols_(NFE_IDX_SHEET, NFE_IDX_COLS), n = 0, lidas = 0;
+  var prV = PropertiesService.getScriptProperties(), vistos = {}, agoraV = Date.now(), mudouV = false;   // v431: chave → quando foi reavaliada (não relê o XML por 24 h)
+  try { vistos = JSON.parse(prV.getProperty('NFE_REAV_VISTOS') || '{}') || {}; } catch (eV) { vistos = {}; }
   s.getRange(2, 1, s.getLastRow() - 1, t.ncol).getValues().forEach(function(r, i){
-    var tipoAtual = S(r[t.col('TIPO')]).toUpperCase();
+    var tipoAtual = S(r[t.col('TIPO')]).toUpperCase(), chaveV = S(r[t.col('CHAVE')]);
+    if (chaveV && vistos[chaveV] && agoraV - vistos[chaveV] < 86400000) return;
     if (lidas >= 15 || S(r[t.col('STATUS')]).toUpperCase() !== 'A CLASSIFICAR' || (tipoAtual !== 'VENDA PRODUTOR' && tipoAtual !== 'OUTRA') || S(r[t.col('ORIGEM')]) === 'balança') return;   // v314: OUTRA pode virar TROCA/RETORNO
-    var fid = S(r[t.col('FILE ID')]); if (!fid) return; lidas++;
+    var fid = S(r[t.col('FILE ID')]); if (!fid) return; lidas++; if (chaveV){ vistos[chaveV] = agoraV; mudouV = true; }
     try { var nx = nfeLerGs_(_blobTxt(DriveApp.getFileById(fid).getBlob())); if (!nx || nx.erro || nfeEhVendaProd_(nx, cfg, S(r[t.col('ORIGEM')]))) return;
       var novo = nx.tipo || 'OUTRA'; if (tipoAtual === 'OUTRA' && novo === 'OUTRA') return;
       if (NFE_TIPO_NOTA_IGN_[novo]){ var cel = { 'TIPO':novo, 'STATUS':'IGNORADA', 'OBS':nfeAutoIgnora_(nx) };
@@ -1429,6 +1450,7 @@ function nfeReavaliarVendas_(){
         : novo === 'TROCA' ? 'era "outra operação" — é reposição do fornecedor (troca), sem cobrança'
         : 'era "venda do produtor" pela regra antiga — é compra (nota de saída do fornecedor)';
       _setCells_(t, i + 2, { 'TIPO':novo, 'PRODUTOR':nx.dest, 'CNPJ EMITENTE':nx.cnpj, 'FORNECEDOR':nx.fornecedor, 'OBS':obs }); n++; } catch (e) {} });
+  if (mudouV){ try { var lim = agoraV - 7 * 86400000; for (var kv in vistos) if (!(vistos[kv] > lim)) delete vistos[kv]; prV.setProperty('NFE_REAV_VISTOS', JSON.stringify(vistos)); } catch (eS) {} }   // v431
   return n;
 }
 // v347: varredura do passado — nota RECEBIDA (aprovada como compra) que é de ARMAZÉM GERAL: TIPO depósito/retorno/estorno, ou
@@ -1696,7 +1718,7 @@ function capturarNfe(maxMs){
     try { pr.deleteProperty('NFE_CAPTURANDO'); } catch (e) {}
     if (res.length || mexeu) cacheClearAppKeys_(NFE_KEYS_); }   // NF-e: só as chaves de NF-e/estoque do cache, e só se algo mudou
   // gatilho: aproveita e deixa a leitura da planilha pronta no cache → quem abrir o app não espera
-  if (gatilho && Date.now() - t0 < 180000) try { currentJson(); } catch (e) {}
+  if (gatilho && Date.now() - t0 < 180000 && (res.length || mexeu)) try { currentJson(); } catch (e) {}   // v431: sem novidade, o cache continua válido
   return res;
 }
 function _nfeCapturaSalva_(res, erros, parcial, extra){
@@ -2343,7 +2365,7 @@ function nfeIaClassificar_(chave, forcar){
   var fid = S(g('FILE ID')); if (!fid) return { ok:false, erro:'a nota ainda não tem XML' };
   var txt; try { txt = _blobTxt(DriveApp.getFileById(fid).getBlob()); } catch (e) { return { ok:false, erro:'XML inacessível: ' + e }; }
   var n, itens; try { n = nfeLerGs_(txt); itens = nfeItensGs_(txt); } catch (e) { return { ok:false, erro:'XML ilegível: ' + e }; }
-  var D = readBase_(), prods = (D.produtos || []).filter(function(p){ return p.produto && !/^M[AÁ]QUINA/i.test(p.classe || ''); });
+  var D = baseRapida_(), prods = (D.produtos || []).filter(function(p){ return p.produto && !/^M[AÁ]QUINA/i.test(p.classe || ''); });   // v431
   var maqs = {}; (D.maquinas || []).forEach(function(m){ if (m.maquina) maqs[S(m.maquina)] = 1; if (m.implemento) maqs[S(m.implemento)] = 1; });
   var benf = {}; try { readManutencao().forEach(function(r){ if (r.destino === 'benfeitoria' && r.maquina) benf[S(r.maquina)] = 1; else if (r.maquina && r.destino !== 'oficina') maqs[S(r.maquina)] = 1; }); } catch (e) {}
   var dep = {}; try { var all = readDeParaNfe(); Object.keys(all).forEach(function(k){ var d = all[k]; if (d.cnpj === n.cnpj) dep[d.cprod] = d; }); } catch (e) {}
@@ -2442,7 +2464,7 @@ function nfeAutoAprova_(chave){
   var fid = S(g('FILE ID')); if (!fid) return { ok:false, motivo:'sem XML' };
   var txt, n, itens; try { txt = _blobTxt(DriveApp.getFileById(fid).getBlob()); n = nfeLerGs_(txt); itens = nfeItensGs_(txt); } catch (e) { return { ok:false, motivo:'XML ilegível: ' + e }; }
   var dep = {}; try { var all = readDeParaNfe(); Object.keys(all).forEach(function(k){ var d = all[k]; if (d.cnpj === n.cnpj) dep[d.cprod] = d; }); } catch (e) {}
-  var prods = []; try { prods = (readBase_().produtos || []).filter(function(p){ return p.produto && !/^M[AÁ]QUINA/i.test(p.classe || ''); }); } catch (e) {}
+  var prods = []; try { prods = (baseRapida_().produtos || []).filter(function(p){ return p.produto && !/^M[AÁ]QUINA/i.test(p.classe || ''); }); } catch (e) {}   // v431
   var r = nfeAutoDecide_(n, itens, iaParse_(g('IA')), dep, cfg, prods, function(us){ return nfeDobroGs_(n, us); }, S(g('ORIGEM')));
   if (r.ok){ var c = nfeClassifica_({ chave:chave, status:'EM TRÂNSITO', por:'auto', itens:r.itens, dups:[], pag:[], obs:'🤖 aprovada automaticamente: ' + r.motivo });
     if (c && c.erro) return { ok:false, motivo:'planilha recusou: ' + c.erro }; return r; }
@@ -3263,7 +3285,7 @@ function jsonStr(s){ return ContentService.createTextOutput(s).setMimeType(Conte
    - edição feita À MÃO na planilha limpa as duas (gatilho simples onEdit, abaixo);
    - de qualquer jeito, cada parte vence em CACHE_TTL s (pega fórmulas/IMPORTRANGE que mudam sozinhas).
    Como o valor pode passar de 100KB, é fatiado. */
-var CACHE_TTL = 300, CACHE_TTL_BASE = 1800, _CACHE_ERRO_ = '';   // APP: 5 min · BASE (abas de talhão): 30 min — as edições limpam na hora
+var CACHE_TTL = 1800, CACHE_TTL_BASE = 1800, _CACHE_ERRO_ = '';   // v431: APP 30 min (era 5) · BASE (abas de talhão): 30 min — gravações do app e edições à mão limpam só as chaves da aba mexida
 function cacheGetK_(pfx){
   var c = CacheService.getScriptCache(), meta = c.get(pfx + 'meta');
   if (!meta) return null;
@@ -3312,7 +3334,25 @@ function cacheCarimbaFaltantes_(){
     if (n) c.putAll(obj, CACHE_TTL); } catch (e) {} }
 function cacheClearApp_(){ cacheClearAppKeys_(APP_TODAS_); }
 // edição À MÃO na planilha -> o próximo puxar traz o dado novo (gatilho simples: não precisa instalar)
-function onEdit(e){ cacheClear(); }
+// v431: aba editada à mão → só as chaves do cache que dependem dela. Aba fora da lista (talhões, PORTIFÓLIO, ÁREA PLANTIO,
+// DRE, CUSTO OPERAÇÃO, USUÁRIOS…) continua limpando base + app inteiros, como antes.
+var EDIT_ABA_KEYS_ = (function(){ var m = {}; var add = function(nome, keys){ if (nome) m[String(nome).toUpperCase()] = keys; };
+  add(BENS_SHEET, ['bens_app']); add(SAFRA_FECHO_SHEET, ['safras_app']); add(RETORNOS_SHEET, ['retornos']); add(MOV_SHEET, ['movimentacao']);
+  add(TAREFAS_SHEET_APP, ['tarefas_app']); add(EQUIPE_SHEET, ['equipe_sst']); add(REALIZADO_SHEET_APP, ['realizado_app']); add('RESULTADO APP', ['result_app']);
+  add('PLANO OPS APP', ['opplan_app']); add('LIMITES APP', ['limites_app']); add('EXPERIMENTOS APP', ['experimentos_app']);
+  add(AFER_SHEET, ['afericoes_app']); add(STAND_SHEET, ['stand_app']); add(OCOR_SHEET, ['ocorrencias_app']); add(MONIT_SHEET, ['monit_app']);
+  add(PROD_SHEET, ['produtividade_app']); add(BULAS_SHEET, ['bulas_app']); add(MIST_SHEET, ['misturas_app']); add(CHECK_SHEET, ['checklist_app']);
+  add(CATEXTRA_SHEET, ['catalogo_extra']); add('COMPRAS APP', ['compras_app', 'movimentacao']); add(DEPARA_SHEET, ['depara_nfe']);
+  add(NFE_IDX_SHEET, ['nfe_resumo', 'nfe_estados']); add(NFE_ITENS_SHEET, ['nfe_resumo', 'nfe_estados']); add(NFE_PEND_SHEET, ['nfe_resumo', 'nfe_estados']); add(NFE_CONFIG_SHEET, ['nfe_resumo', 'nfe_estados']);
+  add(MANUT_SHEET, ['manutencao']); add(VENDAS_SHEET, ['vendas']); add(MAQ_APP_SHEET, ['maquinas_app']); add(ABAST_SHEET, ['abast_app']); add(OS_SHEET, ['os_app']);
+  add(TRANSF_SHEET, ['transferencias_app']); add(MOVAV_SHEET, ['movimentos_app']); add(RECOM_APP_SHEET, ['recom_app']); add(CONTAGEM_SHEET, ['contagens_app']); add(CONJ_SHEET, ['conjuntos_app']);
+  add(CONFIG_APP_SHEET, ['config_app']); add(PRECOS_SHEET, ['precos_app']);
+  [FIN_PROD_SHEET, FIN_IMOV_SHEET, FIN_CONTA_SHEET, FIN_TIT_SHEET, FIN_CP_SHEET, FIN_BAIXA_SHEET, BANCO_SHEET, FECH_SHEET, BANCO_REGRA_SHEET].forEach(function(n){ add(n, ['financeiro']); });
+  return m; })();
+function onEdit(e){
+  try { var nome = (e && e.range && e.range.getSheet) ? S(e.range.getSheet().getName()).toUpperCase() : '', ks = nome ? EDIT_ABA_KEYS_[nome] : null;
+    if (ks){ cacheClearAppKeys_(ks); return; } } catch (err) {}
+  cacheClear(); }
 // JSON atual dos dados (cada parte do cache; senão lê a planilha e cacheia)
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
