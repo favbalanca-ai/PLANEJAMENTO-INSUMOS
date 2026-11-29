@@ -2753,6 +2753,10 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v437: Orçado × realizado por mês */
+.om-dif{font-weight:700;white-space:nowrap}.om-dif.up{color:var(--green)}.om-dif.down{color:var(--red)}
+.om-tbl tfoot td{font-weight:700;border-top:2px solid var(--line)}
+#orc-conta{max-width:100%}
 /* v436: Insumos dos próximos dias — calendário com janela sombreada, agenda e tabela por produto */
 .cal-cell.px-jan{background:#f3f9f4}
 .cal-ev.px-ev{background:#e4f2e5;border-left-color:var(--green)}.cal-ev.px-ev.late{background:#fdecec;border-left-color:var(--red);color:#c0392b}.cal-ev.px-fora{opacity:.55}
@@ -3387,6 +3391,7 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
       <a href="#/patrimonio" data-view="patrimonio" data-mod="resultados"><span class="ico">🏛️</span><span class="lbl">Patrimônio</span><span class="lbl-s">Patrim.</span></a>
       <a href="#/graos" data-view="graos" data-mod="resultados"><span class="ico">⚖️</span><span class="lbl">Grãos e vendas</span><span class="lbl-s">Grãos</span></a>
       <a href="#/comparativo" data-view="comparativo" data-mod="resultados"><span class="ico">📊</span><span class="lbl">Comparativo da safra</span><span class="lbl-s">Compar.</span></a>
+      <a href="#/orcamento" data-view="orcamento" data-mod="resultados"><span class="ico">📉</span><span class="lbl">Orçado × realizado por mês</span><span class="lbl-s">Orçado</span></a>
       <a href="#/entradas" data-view="entradas" data-mod="admin"><span class="ico">📥</span><span class="lbl">Notas</span><span class="lbl-s">Notas</span></a>
       <a href="#/receber" data-view="receber" data-mod="admin"><span class="ico">📷</span><span class="lbl">Receber nota</span><span class="lbl-s">Receber</span></a>
       <a href="#/estoque" data-view="estoque" data-mod="admin"><span class="ico">📦</span><span class="lbl">Estoque</span><span class="lbl-s">Estoque</span></a>
@@ -3416,9 +3421,9 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
       <a href="#/recomendacao" data-view="recomendacao" data-mod="campo" data-mais="campo"><span class="ico">💊</span><span class="lbl">Recomendação</span><span class="lbl-s">Recom.</span></a>
       <a href="#/misturas" data-view="misturas" data-mod="campo" data-mais="campo"><span class="ico">⚗️</span><span class="lbl">Misturas</span><span class="lbl-s">Mistur.</span></a>
       <a href="#/catalogo" data-view="catalogo" data-mod="planejamento campo" data-mais="planejamento campo"><span class="ico">🏛️</span><span class="lbl">Catálogo MAPA</span><span class="lbl-s">MAPA</span></a>
-      <a href="#/relatorios" data-view="relatorios" data-mod="resultados campo" data-mais="campo"><span class="ico">📄</span><span class="lbl">Relatórios</span><span class="lbl-s">Relat.</span></a>
-      <a href="#/mais" class="nav-mais" data-act="navMais" data-mod="campo" hidden><span class="ico">⋯</span><span class="lbl">Mais</span><span class="lbl-s">Mais</span></a>
-      <a href="#/sync" data-view="sync" data-mod="planejamento resultados campo" data-mais="planejamento campo"><span class="ico">🔄</span><span class="lbl">Sincronizar</span><span class="lbl-s">Sync</span></a>
+      <a href="#/relatorios" data-view="relatorios" data-mod="resultados campo" data-mais="campo resultados"><span class="ico">📄</span><span class="lbl">Relatórios</span><span class="lbl-s">Relat.</span></a>
+      <a href="#/mais" class="nav-mais" data-act="navMais" data-mod="campo planejamento resultados" hidden><span class="ico">⋯</span><span class="lbl">Mais</span><span class="lbl-s">Mais</span></a>
+      <a href="#/sync" data-view="sync" data-mod="planejamento resultados campo" data-mais="planejamento campo resultados"><span class="ico">🔄</span><span class="lbl">Sincronizar</span><span class="lbl-s">Sync</span></a>
       <a href="#/usuarios" data-view="usuarios" data-mod="planejamento resultados campo admin tarefas"><span class="ico">👥</span><span class="lbl">Usuários</span><span class="lbl-s">Usuários</span></a>
     </nav>
     <div class="sidebar-foot">
@@ -3473,7 +3478,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-436';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-437';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3922,7 +3927,7 @@ const VIEW_MOD = { inicio:'both', contagem:'admin', dashboard:'planejamento', ta
   empreendimentos:'planejamento', compras:'planejamento', proximos:'both', estoque:'admin', cotacao:'planejamento', precos:'planejamento', insumos:'planejamento',   // v320: cadastro de insumos · v433: Preços dentro de Planejar
   entradas:'admin', fluxocaixa:'admin', financeiro:'admin', cadastros:'admin', contratos:'admin', receber:'admin', pendencias:'admin',
   tarefas:'tarefas', agenda:'tarefas', calendario:'tarefas', cronograma:'tarefas', equipe:'tarefas',
-  maquinas:'both', dre:'planejamento', resultados:'resultados', painelsafra:'resultados', patrimonio:'resultados', graos:'resultados', comparativo:'resultados', campopainel:'campo', timeline:'campo', relatorios:'both', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
+  maquinas:'both', dre:'planejamento', resultados:'resultados', painelsafra:'resultados', patrimonio:'resultados', graos:'resultados', comparativo:'resultados', orcamento:'resultados', campopainel:'campo', timeline:'campo', relatorios:'both', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
   login:'both', conta:'both', usuarios:'both', frota:'maquinas', abastecimento:'maquinas', manutencao:'maquinas', maqcad:'maquinas', checklist:'maquinas' };   // v295 · v340: checklist · v433: resultados/painelsafra/patrimonio/graos
 /* ================= LOGIN / ACESSO (perfil ADMIN × OPERADOR, módulos e telas liberados) =================
    A sessão (chave assinada pela planilha) fica no aparelho; vai em TODO pedido à planilha (?s=…).
@@ -3937,7 +3942,7 @@ const PERMS=['planejamento','precos','campo','admin','tarefas','maquinas'];   //
 const MOD_PERMS={planejamento:['planejamento','precos'], resultados:['planejamento'], campo:['campo'], admin:['admin'], tarefas:['tarefas'], maquinas:['maquinas']};   // quais permissões abrem cada módulo de navegação
 // permissões que liberam cada tela quando não é simplesmente a do módulo (telas compartilhadas ou herdadas)
 const TELA_PERMS={estoque:['admin','planejamento'], contagem:['admin','planejamento'], proximos:['planejamento','campo'], precos:['precos','planejamento'], insumos:['precos','planejamento'], catalogo:['precos','campo','planejamento'], maquinas:['planejamento','maquinas'], relatorios:['campo','planejamento'],
-  resultados:['planejamento'], painelsafra:['planejamento'], patrimonio:['planejamento'], graos:['planejamento'], comparativo:['planejamento']};   // v297: Máquinas (conjuntos) também no módulo Máquinas · Receber nota é só do Escritório · v433: Estoque continua aberto a quem tem planejamento (link da Demanda), mas mora no Escritório
+  resultados:['planejamento'], painelsafra:['planejamento'], patrimonio:['planejamento'], graos:['planejamento'], comparativo:['planejamento'], orcamento:['planejamento']};   // v297: Máquinas (conjuntos) também no módulo Máquinas · Receber nota é só do Escritório · v433: Estoque continua aberto a quem tem planejamento (link da Demanda), mas mora no Escritório
 const TELA_PAI={talhao:'talhoes', ocorrencia:'monitoramento', produtividade:'stand', experimento:'mapa', contratos:'entradas', pendencias:'entradas', contagem:'estoque'}, TELAS_LIVRES=['inicio','sync','login','conta'];
 function permDoMod(m){ return m==='resultados'?'planejamento':(m==='both'?'planejamento':m); }   // permissão "dona" de um módulo de navegação
 function telaPerms(v){ v=TELA_PAI[v]||v; return TELA_PERMS[v]||[permDoMod(VIEW_MOD[v]||'planejamento')]; }
@@ -5225,7 +5230,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.target.id==='l
 document.addEventListener('input',e=>{ if(e.target.id!=='cr-busca') return; cmpBusca=e.target.value; filterComprasReg(); });
 document.addEventListener('input',e=>{ if(e.target.id!=='recom-q') return; RECOM_UI.q=e.target.value; recomAplicaBusca(); });
 document.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.ast==='texto'&&ASSIST){ ASSIST.texto=e.target.value; e.target.style.height='auto'; e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'; return; } const k=e.target.dataset&&e.target.dataset.voz; if(!k||!VOZ) return; if(k==='texto'){ VOZ.texto=e.target.value; const b=document.querySelector('[data-act="vozEntender"]'); if(b) b.disabled=!VOZ.texto.trim(); return; } vozLer(); const pv=document.querySelector('.voz-prev'); if(pv) pv.textContent=vozTextoPadrao(VOZ.c); if(k==='origem'||k==='maq') vozRender(); });   // v421
-document.addEventListener('change',e=>{ if(e.target.id==='cmp-ind'){ RES_UI.cmpInd=e.target.value; route({keepScroll:true}); return; } if(e.target.id!=='ps-cmp-sel') return; RES_UI.cmp=e.target.value; route({keepScroll:true}); });   // v418: safra de referência do comparativo · v435: indicador da barra
+document.addEventListener('change',e=>{ if(e.target.id==='cmp-ind'){ RES_UI.cmpInd=e.target.value; route({keepScroll:true}); return; } if(e.target.id==='orc-conta'){ ORC_UI.conta=e.target.value; route({keepScroll:true}); return; } if(e.target.id!=='ps-cmp-sel') return; RES_UI.cmp=e.target.value; route({keepScroll:true}); });   // v418: safra de referência do comparativo · v435: indicador da barra
 // v417: controles do simulador — atualiza o valor, sincroniza o par (barra ↔ caixa) e redesenha só o corpo do painel (sem perder o foco)
 document.addEventListener('input',e=>{ const el=e.target, k=el.dataset&&el.dataset.sim; if(!k) return; const S=RES_UI.sim; let v=parseFloat(String(el.value).replace(',','.')); if(!isFinite(v)) return; S[k]=v;
   document.querySelectorAll(`[data-sim="${k}"]`).forEach(o=>{ if(o===el) return; o.value=o.dataset.simtxt?String(v).replace('.',','):v; });
@@ -9797,6 +9802,61 @@ V.comparativo = function(){ const RC=resultadosCalc(); if(!RC.rows.length) retur
   return `<div class="cp-duo">${bloco('plan','Planejamento'+(S?' <small class="mut">· orçado para a safra</small>':' <small class="mut">· orçado atual</small>'),ref)}${bloco('real','Realizado'+(nReal<RC.rows.length?` <small class="mut">· ${nReal}/${RC.rows.length} talhões colhidos</small>`:''),R)}</div>
     ${comp}${tabela}
     <div class="panel ps-panel"><div class="ps-body">${safraComparativoHtml(RC, RC.rows)}</div></div>`; };
+// ===== v437: ORÇADO × REALIZADO POR MÊS — orçado: insumos e máquinas na data prevista de cada operação (plantio previsto + DAE),
+// receita (e impostos/financeiro) no mês da colheita prevista, arrendamento e estrutura diluídos pela safra; realizado: baixas de
+// insumos a custo médio por data, combustível/OS/peças por data, títulos pagos por categoria (data da baixa) e vendas das notas. =====
+const ORC_UI={modo:'mensal', conta:''};
+function orcCatIns_(cl){ const k=String(cl||'').trim(); if(/^M[ÁA]QUINA/i.test(k)) return 'Máquinas'; return 'Insumos · '+(!k?'Sem classe':(k.length<=3?k.toUpperCase():k.charAt(0)+k.slice(1).toLowerCase())); }
+function orcMesCalc(){
+  const RC=resultadosCalc(), rows=RC.rows, pIF=(RC.impostoPct+RC.financeiroPct)/100, SD='sem data';
+  const O={}, R={}, add=(M,mes,cat,v)=>{ if(!(v>0)) return; mes=mes||SD; const m=M[mes]||(M[mes]={}); m[cat]=(m[cat]||0)+v; };
+  let semData=0; const mesesOps=[], colh=[];
+  rows.forEach(r=>{ const t=r.t, seq=r.cv.seq, tag=seq==='safrinha'?'S':'P';
+    opsOf(t.id,seq).forEach((op,oi)=>{ const tagoi=`${tag}${oi}`, items=effItems(t.id,tagoi,op.itens).filter(it=>it.produto&&+it.dose>0), mHa=custoOpHa(t.id,tag,oi,op); if(!items.length&&!(mHa>0)) return;
+      const dp=opDataPlan(t.id,tagoi,op.dap), mes=dp?dp.slice(0,7):''; if(mes) mesesOps.push(mes); else semData++;
+      items.forEach(it=>add(O, mes, orcCatIns_((PROD[it.produto]||{}).classe), (+it.dose||0)*r.area*precoDe(it.produto)));
+      if(mHa>0) add(O, mes, 'Máquinas', mHa*r.area); });
+    const c=colheitaPrevDe(t.id,seq), mc=c?c.slice(0,7):''; if(mc) colh.push(mc); add(O, mc, 'Receita', r.receitaOrc); add(O, mc, 'Impostos e financeiro', r.receitaOrc*pIF); });
+  const todos=mesesOps.concat(colh).sort(), ini=todos[0]||_hojeISO().slice(0,7), fimS=todos[todos.length-1]||_mesAdd(ini,11), safra=[]; for(let m=ini; m<=fimS && safra.length<36; m=_mesAdd(m,1)) safra.push(m);
+  const arr=rows.reduce((s,r)=>s+r.arr,0), estr=rows.reduce((s,r)=>s+r.estr,0); safra.forEach(m=>{ add(O,m,'Arrendamento',arr/safra.length); add(O,m,'Estrutura',estr/safra.length); });
+  talhoesAll().forEach(t=>usoProdutosDe(t).forEach(l=>add(R, String(l.data||'').slice(0,7), orcCatIns_(l.classe), +l.valorReal||0)));
+  try{ const ids=new Set(maquinasAll().map(m=>m.id)); maquinasAll().forEach(m=>{ abastLista(m.id).filter(a=>a.tipo!=='entrada').forEach(a=>add(R, String(a.data||'').slice(0,7), 'Máquinas', abastCusto(a))); osLista(m.id).forEach(o=>add(R, String(o.dataFim||o.dataAb||'').slice(0,7), 'Máquinas', osValor(o))); });
+    ((DATA&&DATA.manutencao)||[]).forEach(r=>{ if(!r.maquina||['oficina','benfeitoria','tanque'].includes(r.destino)||!ids.has(maqId(r.maquina))) return; add(R, String(r.data||'').slice(0,7), 'Máquinas', +r.valor||0); }); }catch(e){}
+  try{ FIN().titulos.forEach(t=>{ if(String(t.tipo||'PAGAR').toUpperCase()!=='PAGAR') return; const sit=finSit(t); if(sit==='cancelado') return; const cat=String(t.categoria||'Outros'); if(FIN_CAT_FORA.test(cat)) return; const bx=finBaixasDe(t.id);
+    if(bx.length) bx.forEach(b=>add(R, String(b.data||'').slice(0,7), cat, finAbatido(b))); else if(sit==='pago') add(R, String(t.vencimento||'').slice(0,7), cat, +t.valor||0); }); }catch(e){}
+  ((DATA&&DATA.vendas)||[]).forEach(v=>add(R, String(v.data||'').slice(0,7), 'Receita', +v.valor||0));
+  Object.keys(R).forEach(m=>{ if(R[m].Receita) add(R, m, 'Impostos e financeiro', R[m].Receita*pIF); });
+  const meses=[...new Set(Object.keys(O).concat(Object.keys(R)).filter(m=>m!==SD))].sort(), cats={}; [O,R].forEach(M=>Object.values(M).forEach(m=>Object.keys(m).forEach(c=>{ if(c!=='Receita') cats[c]=(cats[c]||0)+m[c]; })));
+  const contas=Object.keys(cats).sort((a,b)=>cats[b]-cats[a]);
+  const soma=(M,mes,conta)=>{ const m=M[mes]||{}; if(conta==='Receita') return m.Receita||0; if(conta) return m[conta]||0; return Object.keys(m).reduce((s,c)=>s+(c==='Receita'?0:m[c]),0); };
+  return {O, R, meses, contas, semData, semDataO:O[SD]||null, semDataR:R[SD]||null, soma, safra:{ini, fim:fimS}}; }
+function orcMesLbl(m){ const [y,mm]=m.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+mm-1]+'/'+y.slice(2); }
+function svgOrcMes(L){ const n=L.length; if(!n) return ''; const gw=74, W=Math.max(340, n*gw+56), H=230, padT=14, padB=30, padL=48, h0=H-padB, max=Math.max(1,...L.map(x=>Math.max(x.recO,x.recR,x.desO,x.desR))), y=v=>h0-(v/max)*(H-padT-padB);
+  const fmtK=v=>v>=1e6?nf1.format(v/1e6)+' mi':(v>=1e3?nf0.format(v/1e3)+' mil':nf0.format(v)); let g=''; for(let i=0;i<=4;i++){ const v=max*i/4; g+=`<line x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#e6eef0"/><text x="${padL-4}" y="${y(v)+3}" text-anchor="end" font-size="9" fill="#5c6f75">${fmtK(v)}</text>`; }
+  const bar=(x,w,v,cor,tit)=>v>0?`<rect x="${x}" y="${y(v)}" width="${w}" height="${Math.max(1,h0-y(v))}" rx="2" fill="${cor}"><title>${esc(tit)}: ${brl0(v)}</title></rect>`:'';
+  let bars='', labs=''; L.forEach((x,i)=>{ const x0=padL+10+i*gw, lb=orcMesLbl(x.mes);
+    bars+=bar(x0,22,x.recO,'#d6e6ee',lb+' · receita orçada')+bar(x0+4,14,x.recR,'#3b7dd8',lb+' · receita realizada')+bar(x0+30,22,x.desO,'#e3e7e8',lb+' · despesa orçada')+bar(x0+34,14,x.desR,'#2e7d32',lb+' · despesa realizada');
+    labs+=`<text x="${x0+28}" y="${H-padB+14}" text-anchor="middle" font-size="9.5" fill="#16323a">${lb}</text>`; });
+  return `<div class="ps-bars-wrap"><svg class="ps-bars om-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Orçado × realizado por mês">${g}<line x1="${padL}" x2="${W}" y1="${h0}" y2="${h0}" stroke="#9fb3b8"/>${bars}${labs}</svg></div>`; }
+V.orcamento = function(){ const C=orcMesCalc(); if(!C.meses.length) return `<div class="empty">Ainda sem datas: informe o plantio previsto dos talhões (Campo) para o orçado cair nos meses, ou registre baixas, abastecimentos, títulos e vendas para o realizado aparecer.</div>`;
+  const conta=ORC_UI.conta, acum=ORC_UI.modo==='acumulado', soDesp=conta==='__desp', soConta=!!conta&&conta!=='Receita'&&!soDesp, temRec=!soConta&&!soDesp, temDes=conta!=='Receita', lblDes=soConta?conta:'Despesas';
+  let aRO=0,aRR=0,aDO=0,aDR=0; const L=C.meses.map(m=>{ let recO=C.soma(C.O,m,'Receita'), recR=C.soma(C.R,m,'Receita'), desO=C.soma(C.O,m,soDesp?'':conta), desR=C.soma(C.R,m,soDesp?'':conta); if(!temDes){ desO=0; desR=0; } if(!temRec){ recO=0; recR=0; }
+    if(acum){ aRO+=recO; aRR+=recR; aDO+=desO; aDR+=desR; return {mes:m, recO:aRO, recR:aRR, desO:aDO, desR:aDR}; } return {mes:m, recO, recR, desO, desR}; });
+  const T=k=>acum?(L[L.length-1]||{})[k]||0:L.reduce((s,x)=>s+x[k],0), tRO=T('recO'), tRR=T('recR'), tDO=T('desO'), tDR=T('desR');
+  const chip=(k,l)=>`<button class="chip-f${ORC_UI.modo===k?' on':''}" data-act="orcModo" data-m="${k}">${l}</button>`;
+  const sel=`<select class="sel" id="orc-conta"><option value="">Todas as contas (receita × despesas)</option><option value="Receita"${conta==='Receita'?' selected':''}>Só receita</option><option value="__desp"${soDesp?' selected':''}>Só despesas (todas as contas)</option>${C.contas.map(c=>`<option value="${esc(c)}"${conta===c?' selected':''}>${esc(c)}</option>`).join('')}</select>`;
+  const dif=(o,r,bomMaior)=>{ const d=r-o, bom=bomMaior?d>=0:d<=0; return `<span class="om-dif ${bom?'up':'down'}">${d>=0?'+':'−'}${brl0(Math.abs(d))}${o?` (${d>=0?'+':'−'}${nf1.format(Math.abs(d)/Math.abs(o)*100)}%)`:''}</span>`; };
+  const kpis=`<div class="kpi-grid">${temRec?`<div class="kpi"><div class="k-label">Receita${acum?' acumulada':''}</div><div class="k-value">${brl0(tRR)}</div><div class="k-sub">orçada ${brl0(tRO)} · ${dif(tRO,tRR,true)}</div></div>`:''}${temDes?`<div class="kpi"><div class="k-label">${esc(lblDes)}${acum?(soConta?' acumulado':' acumuladas'):''}</div><div class="k-value">${brl0(tDR)}</div><div class="k-sub">orçado ${brl0(tDO)} · ${dif(tDO,tDR,false)}</div></div>`:''}${!conta?`<div class="kpi ${tRR-tDR>=0?'accent':'warn'}"><div class="k-label">Resultado realizado${acum?' acumulado':''}</div><div class="k-value">${brl0(tRR-tDR)}</div><div class="k-sub">orçado ${brl0(tRO-tDO)}</div></div>`:''}</div>`;
+  const leg=`<div class="ps-leg">${temRec?`<span><i style="background:#d6e6ee"></i>Receita orçada</span><span><i style="background:#3b7dd8"></i>Receita realizada</span>`:''}${temDes?`<span><i style="background:#e3e7e8"></i>${soConta?esc(conta)+' orçado':'Despesa orçada'}</span><span><i style="background:#2e7d32"></i>${soConta?esc(conta)+' realizado':'Despesa realizada'}</span>`:''}</div>`;
+  const tab=`<div class="table-wrap"><table class="cards-sm rel-uso-t om-tbl"><thead><tr><th>Mês</th>${temRec?'<th class="num">Receita orç.</th><th class="num">Receita real.</th>':''}${temDes?`<th class="num">${soConta?'Orçado':'Despesa orç.'}</th><th class="num">${soConta?'Realizado':'Despesa real.'}</th><th class="num c-more">Diferença</th>`:''}${!conta?'<th class="num">Resultado real.</th>':''}</tr></thead>
+    <tbody>${L.map(x=>`<tr><td class="c-full"><b>${orcMesLbl(x.mes)}</b></td>${temRec?`<td class="num" data-th="Receita orç.">${x.recO?brl0(x.recO):'·'}</td><td class="num" data-th="Receita real."><b>${x.recR?brl0(x.recR):'·'}</b></td>`:''}${temDes?`<td class="num" data-th="${soConta?'Orçado':'Despesa orç.'}">${x.desO?brl0(x.desO):'·'}</td><td class="num" data-th="${soConta?'Realizado':'Despesa real.'}"><b>${x.desR?brl0(x.desR):'·'}</b></td><td class="num c-more" data-th="Diferença">${(x.desO||x.desR)?dif(x.desO,x.desR,false):'·'}</td>`:''}${!conta?`<td class="num" data-th="Resultado real."><b style="color:${x.recR-x.desR>=0?'var(--green)':'var(--red)'}">${(x.recR||x.desR)?brl0(x.recR-x.desR):'·'}</b></td>`:''}</tr>`).join('')}</tbody>
+    ${acum?'':`<tfoot><tr><td>Total</td>${temRec?`<td class="num">${brl0(tRO)}</td><td class="num">${brl0(tRR)}</td>`:''}${temDes?`<td class="num">${brl0(tDO)}</td><td class="num">${brl0(tDR)}</td><td class="num c-more">${dif(tDO,tDR,false)}</td>`:''}${!conta?`<td class="num">${brl0(tRR-tDR)}</td>`:''}</tr></tfoot>`}</table></div>`;
+  const sd=(C.semData||C.semDataO||C.semDataR)?`<p class="mut ps-nota">⚠️ Fora dos meses: ${C.semData?`${C.semData} operação(ões) sem data prevista (informe o plantio previsto no Campo)`:''}${C.semDataO?` · orçado sem data ${brl0(Object.values(C.semDataO).reduce((s,v)=>s+v,0))}`:''}${C.semDataR?` · realizado sem data ${brl0(Object.values(C.semDataR).reduce((s,v)=>s+v,0))}`:''}.</p>`:'';
+  return `<div class="toolbar"><div class="classe-filter">${chip('mensal','Mensal')}${chip('acumulado','Acumulado')}</div>${sel}<div class="spacer"></div><span class="badge badge-muted">Safra ${orcMesLbl(C.safra.ini)} → ${orcMesLbl(C.safra.fim)}</span></div>
+    ${kpis}
+    <div class="panel"><div class="panel-head"><h2>Orçado × realizado${soConta?' · '+esc(conta):(soDesp?' · só despesas':(conta==='Receita'?' · só receita':''))}</h2><span class="sub">${acum?'acumulado mês a mês':'por mês'} · barra clara = orçado · barra escura = realizado</span></div>${leg}${svgOrcMes(L)}</div>
+    <div class="panel"><div class="panel-head"><h2>Por mês</h2><span class="sub">${L.length} meses</span></div>${tab}
+      <p class="mut ps-nota"><b>Orçado</b>: insumos (dose × área × preço de referência) e máquinas (custo-hora planejado) no mês previsto de cada operação; receita, impostos e financeiro no mês da colheita prevista; arrendamento e estrutura diluídos pelos meses da safra. <b>Realizado</b>: baixas de insumos a custo médio das notas, combustível, OS e peças das máquinas, títulos pagos por categoria (na data da baixa; categorias de insumo, combustível e manutenção não entram de novo) e vendas das notas de saída, com impostos e financeiro em % sobre elas.</p>${sd}</div>`; };
 function painelSafraHtml(RC){ if(!RC.rows.length) return ''; const S=RES_UI.sim, nReal=RC.rows.filter(r=>r.temReal).length, vendido=RC.rows.some(r=>r.precoVenda>0);
   return `<div class="panel ps-panel${S.on?' ps-simon':''}"><div class="panel-head"><h2>Painel da safra${S.on?' <span class="pill ps-sim-pill">🧪 simulação</span>':''}</h2><span class="sub">${nReal?`${nReal}/${RC.rows.length} talhões com colhido informado`:'ainda sem colhido informado: números orçados'}${vendido?' · preço das vendas registradas':''}</span><div class="spacer"></div><button class="btn ${S.on?'btn-primary':'btn-outline'} btn-sm" data-act="resSimToggle" title="Testar outros números de preço, produtividade e custo sem gravar nada">🧪 ${S.on?'Sair da simulação':'Simular'}</button> <a class="link" data-go="#/dre">premissas na DRE ›</a></div>
     ${simBarHtml(RC)}<div class="ps-body">${painelSafraBody(RC)}</div></div>`; }
@@ -9953,7 +10013,7 @@ V.resultados = function(){
       <td class="num" data-th="Margem real">${sgn(r.margReal)}</td>
       <td class="num c-more" data-th="Desvio"><b style="color:${r.desvio>=0?'var(--green)':'var(--red)'}">${r.desvio>=0?'+':''}${brl0(r.desvio)}</b></td></tr>`).join('');
   // v433: módulo Resultados — esta tela é a tabela por talhão; Painel da safra, Patrimônio e Grãos e vendas têm tela própria
-  const atalhos=`<div class="res-atalhos">${podeTela('painelsafra')?`<a class="btn btn-outline btn-sm" data-go="#/painelsafra">🌾 Painel da safra</a>`:''}${podeTela('patrimonio')?`<a class="btn btn-outline btn-sm" data-go="#/patrimonio">🏛️ Patrimônio</a>`:''}${podeTela('graos')?`<a class="btn btn-outline btn-sm" data-go="#/graos">⚖️ Grãos e vendas</a>`:''}${podeTela('comparativo')?`<a class="btn btn-outline btn-sm" data-go="#/comparativo">📊 Comparativo da safra</a>`:''}</div>`;
+  const atalhos=`<div class="res-atalhos">${podeTela('painelsafra')?`<a class="btn btn-outline btn-sm" data-go="#/painelsafra">🌾 Painel da safra</a>`:''}${podeTela('patrimonio')?`<a class="btn btn-outline btn-sm" data-go="#/patrimonio">🏛️ Patrimônio</a>`:''}${podeTela('graos')?`<a class="btn btn-outline btn-sm" data-go="#/graos">⚖️ Grãos e vendas</a>`:''}${podeTela('comparativo')?`<a class="btn btn-outline btn-sm" data-go="#/comparativo">📊 Comparativo da safra</a>`:''}${podeTela('orcamento')?`<a class="btn btn-outline btn-sm" data-go="#/orcamento">📉 Orçado × realizado por mês</a>`:''}</div>`;
   return `
   <div class="toolbar"><div class="search"><input id="q-res" placeholder="Buscar talhão ou cultura…" autocomplete="off"></div>
     <div class="spacer"></div><span class="badge badge-muted">Informe <b>Colhido/ha</b> e <b>Preço</b> de cada talhão. Impostos, estrutura, financeiro e máquina usam as premissas da <a class="link" data-go="#/dre">DRE</a>.</span></div>
@@ -15754,11 +15814,11 @@ V.sync = function(){
 };
 
 /* ================= ROUTER ================= */
-const TITLES={proximos:'Insumos dos próximos dias',comparativo:'Comparativo da safra',painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
+const TITLES={orcamento:'Orçado × realizado por mês',proximos:'Insumos dos próximos dias',comparativo:'Comparativo da safra',painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
 // ---- redesenho PARCIAL: na MESMA tela (edição, sincronização) troca só o que mudou ----
 // Antes: cada número editado jogava fora a tela inteira (Estoque ~6.900 elementos ≈ 2 s num celular médio)
 // e o próximo campo perdia o foco. Telas com mapa/câmera continuam com o redesenho completo.
-const MORPH_VIEWS=new Set(['misturas','estoque','talhao','talhoes','campo','compras','cotacao','dashboard','dre','resultados','painelsafra','patrimonio','comparativo','maquinas','empreendimentos','recomendacao','precos','sync','entradas','afericao','stand','ocorrencia','produtividade']);
+const MORPH_VIEWS=new Set(['misturas','estoque','talhao','talhoes','campo','compras','cotacao','dashboard','dre','resultados','painelsafra','patrimonio','comparativo','orcamento','maquinas','empreendimentos','recomendacao','precos','sync','entradas','afericao','stand','ocorrencia','produtividade']);
 let _lastArg=null;
 function morphSyncField(o, nw){
   if(o===document.activeElement) return;                       // não mexe no campo em que a pessoa está
@@ -16556,6 +16616,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='vozTipo'){ if(VOZ&&VOZ.c){ vozLer(); VOZ.c.tipo=a.k; if(a.k==='os'&&!VOZ.c.desc) VOZ.c.desc=VOZ.texto; vozRender(); } return; }
     else if(a.act==='vozGravar'){ vozGravar(!!a.wa); return; }
     else if(a.act==='vozQr'){ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ e.preventDefault(); vozQrAbrir(); } return; } else if(a.act==='vozMaqLimpar'){ if(VOZ){ VOZ.maqPre=''; vozRender(); } return; }   // v422: sem câmera ao vivo o <label> abre a foto
+    else if(a.act==='orcModo'){ ORC_UI.modo=a.m==='acumulado'?'acumulado':'mensal'; route({keepScroll:true}); return; }   // v437
     else if(a.act==='orcCongelar'){ orcCongelar(); return; } else if(a.act==='orcApagar'){ orcApagar(); return; }   // v435
     else if(a.act==='safraFechar'){ safraFechar(); return; } else if(a.act==='safraManual'){ safraManualOpen(a.id||''); return; } else if(a.act==='safraExcluir'){ safraExcluir(a.id); return; }   // v418
     else if(a.act==='safraManAdd'){ const M=safraManualLer(); if(M){ M.porCult.push({emp:'',area:'',prodHa:'',receita:'',custo:''}); safraManualRender(); } return; }

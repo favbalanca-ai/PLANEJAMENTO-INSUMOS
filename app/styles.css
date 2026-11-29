@@ -2736,6 +2736,10 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v437: Orçado × realizado por mês */
+.om-dif{font-weight:700;white-space:nowrap}.om-dif.up{color:var(--green)}.om-dif.down{color:var(--red)}
+.om-tbl tfoot td{font-weight:700;border-top:2px solid var(--line)}
+#orc-conta{max-width:100%}
 /* v436: Insumos dos próximos dias — calendário com janela sombreada, agenda e tabela por produto */
 .cal-cell.px-jan{background:#f3f9f4}
 .cal-ev.px-ev{background:#e4f2e5;border-left-color:var(--green)}.cal-ev.px-ev.late{background:#fdecec;border-left-color:var(--red);color:#c0392b}.cal-ev.px-fora{opacity:.55}
