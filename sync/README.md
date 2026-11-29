@@ -979,6 +979,26 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Abas da planilha em grupos (v434)
+
+Menu **🌱 Planejamento** na barra da planilha (gatilho `onOpen`; aparece ao abrir o arquivo depois de colar o
+Code.gs — não depende de implantação nova):
+
+- **Organizar abas (ordenar e colorir por grupo)** → `organizarAbas()`: ordena e colore as guias por grupo
+  (`ABAS_GRUPOS_`): Base da safra (amarelo: ÁREA PLANTIO, PORTIFÓLIO, DRE ORÇADA, CUSTO OPERAÇÃO, PREÇOS), Talhões
+  (amarelo claro: ids TL*/NV* da ÁREA PLANTIO), Notas e estoque (laranja), Financeiro (verde), Campo (azul),
+  Máquinas (cinza), Gestão e app (roxo). **Nenhuma aba é renomeada** (o Code.gs e as fórmulas acham as abas pelo
+  nome). Aba fora dos grupos fica depois, na ordem em que estava, sem mudar de cor.
+- **Organizar abas e esconder as internas do app** → `organizarAbas(true)`: o mesmo, e esconde as abas KEY|JSON
+  que só o app escreve (`ABAS_INTERNAS_`). O Code.gs continua lendo e gravando nelas normalmente.
+- **Mostrar todas as abas** → `mostrarTodasAbas()`.
+- **Desfazer organização (voltar como estava)** → `desfazerOrganizacaoAbas()`: antes da primeira mexida a ordem, a
+  cor e o estado oculto de cada aba ficam guardados na propriedade `ABAS_ANTES`; desfazer restaura tudo e apaga a
+  propriedade (a próxima organização guarda de novo).
+- **Auditoria da planilha** → `auditarPlanilha()` (já existia).
+
+Carimbo `CODE_GS_VERSAO` = `2026.11.29-c` (e `GS_ESPERADO` no app).
+
 ## Carimbo de versão do Code.gs (v431)
 
 `CODE_GS_VERSAO` (ex.: `'2026.11.29-b'`) vai em toda resposta: `doPost` (`out.gs`), check leve `?h=1` (`gs`) e pacote
