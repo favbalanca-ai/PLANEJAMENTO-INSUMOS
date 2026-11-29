@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-433';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-434';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -14227,7 +14227,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.11.29-b'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.11.29-c'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){

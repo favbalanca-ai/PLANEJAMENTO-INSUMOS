@@ -214,6 +214,9 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Abas da planilha em grupos (v434)** — só Code.gs: menu **🌱 Planejamento** na planilha com *Organizar abas*
+  (ordena e colore por grupo, sem renomear), *…e esconder as internas do app*, *Mostrar todas* e *Desfazer*. O app
+  só sobe `GS_ESPERADO` para `2026.11.29-c` (ver `sync/README.md`).
 - **Módulos por papel (v433)** — o menu passa a ter 6 módulos de navegação (`MODULOS`): **📋 Planejar** (tudo
   estimado: Painel, Talhões, Culturas, DRE, Demanda, Cotação, **Preços de referência** e **Cadastrar insumos** —
   que vieram do antigo módulo Preços —, Máquinas do plano, Catálogo), **📈 Resultados** (novo, tudo real: Resultado

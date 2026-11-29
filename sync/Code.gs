@@ -3370,7 +3370,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.11.29-b';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.11.29-c';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3805,6 +3805,69 @@ function auditarPlanilha(){
   try { ss().toast('Auditoria pronta na aba "AUDITORIA APP" (' + (rows.length - 1) + ' abas).', 'Pronto', 8); } catch (e) {}
   return 'ok';
 }
+
+/* ------------------------- v434: ORGANIZAR AS ABAS EM GRUPOS (menu 🌱 Planejamento) -------------------------
+   NÃO renomeia nenhuma aba (o Code.gs e as fórmulas acham as abas pelo nome). Só ORDENA e COLORE as guias
+   por grupo e, se pedido, ESCONDE as abas internas do app (KEY|JSON que ninguém edita à mão). Antes da 1ª
+   mexida guarda como estava (ordem, cor, oculta) na propriedade ABAS_ANTES; "Desfazer" volta exatamente.
+   Aba que não está em nenhum grupo fica depois dos grupos, na ordem em que estava, sem mudar de cor. */
+var ABAS_GRUPOS_ = [
+  { nome:'Base da safra',   cor:'#f6c344', abas:['ÁREA PLANTIO', 'PORTIFÓLIO', 'DRE ORÇADA', 'CUSTO OPERAÇÃO', 'PREÇOS'] },
+  { nome:'Talhões',         cor:'#ffe08a', talhoes:true },
+  { nome:'Notas e estoque', cor:'#f0a04b', abas:['NFE RECEBIDAS', 'NFE ITENS', 'DE-PARA NFE', 'PENDÊNCIAS RECEBIMENTO', 'CONFIG NFE', 'MOVIMENTAÇÃO ESTOQUE', 'COMPRAS APP', 'CONTAGENS APP', 'TRANSFERÊNCIAS APP', 'MOVIMENTOS APP', 'VENDAS'] },
+  { nome:'Financeiro',      cor:'#4caf50', abas:['PRODUTORES', 'IMÓVEIS RURAIS', 'CONTRAPARTES', 'CONTAS BANCÁRIAS', 'TÍTULOS', 'BAIXAS', 'EXTRATO BANCO', 'DE-PARA BANCO', 'FECHAMENTOS'] },
+  { nome:'Campo',           cor:'#4a90d9', abas:['REALIZADO APP', 'RECOMENDAÇÕES APP', 'RECOM LINKS', 'RETORNOS APP', 'PLANO OPS APP', 'MONITORAMENTO APP', 'OCORRENCIAS APP', 'STAND APP', 'AFERICOES APP', 'PRODUTIVIDADE APP', 'MISTURAS APP', 'BULAS APP', 'LIMITES APP', 'EXPERIMENTOS APP', 'RESULTADO APP'] },
+  { nome:'Máquinas',        cor:'#8d8d8d', abas:['MÁQUINAS APP', 'ABASTECIMENTOS APP', 'OS MÁQUINAS APP', 'CHECKLIST APP', 'CONJUNTOS APP', 'MANUTENÇÃO MÁQUINAS'] },
+  { nome:'Gestão e app',    cor:'#9b6bd1', abas:['TAREFAS APP', 'EQUIPE APP', 'USUÁRIOS APP', 'CONFIG APP', 'FECHAMENTOS SAFRA', 'BENS APP', 'PREÇOS APP', 'CATÁLOGO EXTRA', 'AUDITORIA APP'] }
+];
+// abas internas (KEY|JSON escritas pelo app) que podem ficar escondidas sem atrapalhar ninguém — o Code.gs continua lendo e gravando nelas
+var ABAS_INTERNAS_ = ['REALIZADO APP', 'RECOMENDAÇÕES APP', 'RECOM LINKS', 'RETORNOS APP', 'PLANO OPS APP', 'MONITORAMENTO APP', 'OCORRENCIAS APP', 'STAND APP', 'AFERICOES APP', 'PRODUTIVIDADE APP', 'MISTURAS APP', 'BULAS APP', 'LIMITES APP', 'EXPERIMENTOS APP', 'RESULTADO APP',
+  'MÁQUINAS APP', 'ABASTECIMENTOS APP', 'OS MÁQUINAS APP', 'CHECKLIST APP', 'CONJUNTOS APP', 'TAREFAS APP', 'EQUIPE APP', 'FECHAMENTOS SAFRA', 'BENS APP', 'PREÇOS APP', 'CATÁLOGO EXTRA', 'COMPRAS APP', 'CONTAGENS APP', 'TRANSFERÊNCIAS APP', 'MOVIMENTOS APP', 'DE-PARA NFE', 'DE-PARA BANCO'];
+var ABAS_ANTES_PROP_ = 'ABAS_ANTES';
+// ids das abas de talhão: coluna A da ÁREA PLANTIO (TL*/NV*), como o readBase_; sem ÁREA PLANTIO, o prefixo do nome
+function abasTalhao_(){ var ids = {}; try { var A = sh('ÁREA PLANTIO'); if (A && A.getLastRow() > 1) A.getRange(2, 1, A.getLastRow() - 1, 1).getValues().forEach(function(r){ var id = S(r[0]), up = id.toUpperCase(); if (up.indexOf('TL') === 0 || up.indexOf('NV') === 0) ids[up] = 1; }); } catch (e) {}
+  return ids; }
+function abasEstado_(){ return ss().getSheets().map(function(s, i){ var cor = null; try { cor = s.getTabColor(); } catch (e) {} return { n:s.getName(), i:i, cor:cor || '', oculta:!!s.isSheetHidden() }; }); }
+function abasGuardarAntes_(){ var p = PropertiesService.getScriptProperties(); if (p.getProperty(ABAS_ANTES_PROP_)) return false; p.setProperty(ABAS_ANTES_PROP_, JSON.stringify(abasEstado_())); return true; }
+// move a aba para a posição pos (1-based). Aba escondida não pode ser ativada: mostra, move e esconde de novo
+function abaMover_(s, pos){ var S0 = ss(); var oc = s.isSheetHidden(); if (oc) s.showSheet(); S0.setActiveSheet(s); S0.moveActiveSheet(pos); if (oc) s.hideSheet(); }
+// plano: lista ordenada [{s, cor}] — grupos na ordem, depois o resto como estava
+function abasPlano_(){ var todas = ss().getSheets(), porNome = {}; todas.forEach(function(s){ porNome[s.getName().toUpperCase()] = s; });
+  var usados = {}, plano = [], tal = abasTalhao_();
+  ABAS_GRUPOS_.forEach(function(g){
+    if (g.talhoes){ todas.forEach(function(s){ var up = s.getName().toUpperCase(); if (!usados[up] && (tal[up] || (!Object.keys(tal).length && (up.indexOf('TL') === 0 || up.indexOf('NV') === 0)))){ usados[up] = 1; plano.push({ s:s, cor:g.cor, grupo:g.nome }); } }); return; }
+    (g.abas || []).forEach(function(n){ var up = n.toUpperCase(), s = porNome[up]; if (s && !usados[up]){ usados[up] = 1; plano.push({ s:s, cor:g.cor, grupo:g.nome }); } }); });
+  todas.forEach(function(s){ var up = s.getName().toUpperCase(); if (!usados[up]){ usados[up] = 1; plano.push({ s:s, cor:null, grupo:'' }); } });
+  return plano; }
+function organizarAbas(ocultarInternas){
+  var guardou = abasGuardarAntes_(), plano = abasPlano_(), n = 0, coloridas = 0, ocultas = 0, internas = {}; ABAS_INTERNAS_.forEach(function(x){ internas[x.toUpperCase()] = 1; });
+  plano.forEach(function(p, i){ try { abaMover_(p.s, i + 1); n++; } catch (e) { Logger.log('mover ' + p.s.getName() + ': ' + e); }
+    if (p.cor){ try { p.s.setTabColor(p.cor); coloridas++; } catch (e) {} } });
+  if (ocultarInternas === true){ var visiveis = plano.filter(function(p){ return !internas[p.s.getName().toUpperCase()]; }).length;
+    if (visiveis > 0) plano.forEach(function(p){ if (internas[p.s.getName().toUpperCase()] && !p.s.isSheetHidden()){ try { p.s.hideSheet(); ocultas++; } catch (e) {} } }); }
+  try { var primeira = plano.filter(function(p){ return !p.s.isSheetHidden(); })[0]; if (primeira) ss().setActiveSheet(primeira.s); } catch (e) {}
+  var msg = 'Abas organizadas: ' + n + ' ordenada(s), ' + coloridas + ' colorida(s)' + (ocultarInternas === true ? ', ' + ocultas + ' interna(s) escondida(s)' : '') + (guardou ? '. Guardei como estava (menu → Desfazer).' : '.');
+  Logger.log(msg); try { ss().toast(msg, 'Pronto', 8); } catch (e) {} return msg; }
+function organizarAbasOcultando(){ return organizarAbas(true); }
+function mostrarTodasAbas(){ var n = 0; ss().getSheets().forEach(function(s){ if (s.isSheetHidden()){ try { s.showSheet(); n++; } catch (e) {} } }); var msg = n + ' aba(s) mostrada(s).'; try { ss().toast(msg, 'Pronto', 6); } catch (e) {} return msg; }
+function esconderAbasInternas(){ return organizarAbas(true); }
+function desfazerOrganizacaoAbas(){
+  var p = PropertiesService.getScriptProperties(), txt = p.getProperty(ABAS_ANTES_PROP_); if (!txt){ var m0 = 'Nada para desfazer: as abas ainda não foram organizadas por aqui.'; try { ss().toast(m0, 'Aviso', 6); } catch (e) {} return m0; }
+  var antes = JSON.parse(txt), porNome = {}; ss().getSheets().forEach(function(s){ porNome[s.getName()] = s; });
+  antes.sort(function(a, b){ return a.i - b.i; }); var pos = 1, n = 0;
+  antes.forEach(function(a){ var s = porNome[a.n]; if (!s) return; try { if (s.isSheetHidden()) s.showSheet(); abaMover_(s, pos); pos++; try { s.setTabColor(a.cor || null); } catch (e) {} n++; } catch (e) { Logger.log('desfazer ' + a.n + ': ' + e); } });
+  antes.forEach(function(a){ var s = porNome[a.n]; if (s && a.oculta){ try { s.hideSheet(); } catch (e) {} } });
+  p.deleteProperty(ABAS_ANTES_PROP_);
+  var msg = 'Abas de volta como estavam (' + n + ').'; Logger.log(msg); try { ss().toast(msg, 'Pronto', 8); } catch (e) {} return msg; }
+// menu da planilha (gatilho simples: aparece ao abrir o arquivo; não precisa de implantação nova)
+function onOpen(){ try { SpreadsheetApp.getUi().createMenu('🌱 Planejamento')
+    .addItem('Organizar abas (ordenar e colorir por grupo)', 'organizarAbas')
+    .addItem('Organizar abas e esconder as internas do app', 'organizarAbasOcultando')
+    .addItem('Mostrar todas as abas', 'mostrarTodasAbas')
+    .addItem('Desfazer organização (voltar como estava)', 'desfazerOrganizacaoAbas')
+    .addSeparator()
+    .addItem('Auditoria da planilha (aba AUDITORIA APP)', 'auditarPlanilha')
+    .addToUi(); } catch (e) {} }
 
 /* ------------------------- ENXUGAR LINHAS/COLUNAS VAZIAS (rodar à mão) -------------------------
    Remove as linhas e colunas VAZIAS que sobram ao final de cada aba (deixa uma
