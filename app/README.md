@@ -214,6 +214,17 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Orçado × realizado por mês (v437)** — tela `#/orcamento` (`V.orcamento`, módulo Resultados; no celular,
+  Relatórios e Sincronizar de Resultados vão para o ⋯ Mais). `orcMesCalc()` monta dois mapas mês → conta → R$:
+  **orçado** = insumos (dose × área × preço de referência, conta "Insumos · classe") e máquinas (custo-hora
+  planejado) no mês previsto de cada operação (`opDataPlan`), receita e "Impostos e financeiro" no mês da
+  colheita prevista (`colheitaPrevDe`), arrendamento e estrutura diluídos pelos meses da safra (1º mês previsto →
+  última colheita); **realizado** = baixas de insumos a custo médio (`usoProdutosDe`, por data), combustível
+  (`abastLista`/`abastCusto`), OS (`osValor`) e peças da MANUTENÇÃO MÁQUINAS por data, títulos PAGAR pagos por
+  categoria na data da baixa (`finBaixasDe`; categorias de insumo/combustível/manutenção/venda ficam fora, como no
+  Painel da safra) e vendas (`DATA.vendas`), com impostos e financeiro em % sobre elas. Chips Mensal/Acumulado
+  (`ORC_UI.modo`), seletor de conta (`#orc-conta`: todas, Receita ou uma despesa), gráfico `svgOrcMes` (barra
+  clara = orçado, escura = realizado), tabela por mês com diferença e resultado, aviso do que ficou "sem data".
 - **Insumos dos próximos dias (v436)** — tela `#/proximos` (`V.proximos`; menu de Planejar e do Campo, no ⋯ Mais do
   celular; atalhos na Demanda e no Painel de Campo). Chips 15/30/60 dias (`PROX_UI.dias`). `proxEventos(dias)` =
   operações não encerradas com data prevista (`opDataPlan` = plantio previsto + DAE) até o fim da janela, atrasadas

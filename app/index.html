@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Planejamento">
 <meta http-equiv="Cache-Control" content="no-store">
 <!-- v430: CSS e JS levam a versão no endereço (scripts/build_singlefile.py atualiza): o service worker guarda a cópia e o app abre sem internet -->
-<link rel="stylesheet" href="styles.css?v=2026.07.28-436">
+<link rel="stylesheet" href="styles.css?v=2026.07.28-437">
 </head>
 <body>
 <div id="app">
@@ -44,6 +44,7 @@
       <a href="#/patrimonio" data-view="patrimonio" data-mod="resultados"><span class="ico">🏛️</span><span class="lbl">Patrimônio</span><span class="lbl-s">Patrim.</span></a>
       <a href="#/graos" data-view="graos" data-mod="resultados"><span class="ico">⚖️</span><span class="lbl">Grãos e vendas</span><span class="lbl-s">Grãos</span></a>
       <a href="#/comparativo" data-view="comparativo" data-mod="resultados"><span class="ico">📊</span><span class="lbl">Comparativo da safra</span><span class="lbl-s">Compar.</span></a>
+      <a href="#/orcamento" data-view="orcamento" data-mod="resultados"><span class="ico">📉</span><span class="lbl">Orçado × realizado por mês</span><span class="lbl-s">Orçado</span></a>
       <a href="#/entradas" data-view="entradas" data-mod="admin"><span class="ico">📥</span><span class="lbl">Notas</span><span class="lbl-s">Notas</span></a>
       <a href="#/receber" data-view="receber" data-mod="admin"><span class="ico">📷</span><span class="lbl">Receber nota</span><span class="lbl-s">Receber</span></a>
       <a href="#/estoque" data-view="estoque" data-mod="admin"><span class="ico">📦</span><span class="lbl">Estoque</span><span class="lbl-s">Estoque</span></a>
@@ -73,9 +74,9 @@
       <a href="#/recomendacao" data-view="recomendacao" data-mod="campo" data-mais="campo"><span class="ico">💊</span><span class="lbl">Recomendação</span><span class="lbl-s">Recom.</span></a>
       <a href="#/misturas" data-view="misturas" data-mod="campo" data-mais="campo"><span class="ico">⚗️</span><span class="lbl">Misturas</span><span class="lbl-s">Mistur.</span></a>
       <a href="#/catalogo" data-view="catalogo" data-mod="planejamento campo" data-mais="planejamento campo"><span class="ico">🏛️</span><span class="lbl">Catálogo MAPA</span><span class="lbl-s">MAPA</span></a>
-      <a href="#/relatorios" data-view="relatorios" data-mod="resultados campo" data-mais="campo"><span class="ico">📄</span><span class="lbl">Relatórios</span><span class="lbl-s">Relat.</span></a>
-      <a href="#/mais" class="nav-mais" data-act="navMais" data-mod="campo" hidden><span class="ico">⋯</span><span class="lbl">Mais</span><span class="lbl-s">Mais</span></a>
-      <a href="#/sync" data-view="sync" data-mod="planejamento resultados campo" data-mais="planejamento campo"><span class="ico">🔄</span><span class="lbl">Sincronizar</span><span class="lbl-s">Sync</span></a>
+      <a href="#/relatorios" data-view="relatorios" data-mod="resultados campo" data-mais="campo resultados"><span class="ico">📄</span><span class="lbl">Relatórios</span><span class="lbl-s">Relat.</span></a>
+      <a href="#/mais" class="nav-mais" data-act="navMais" data-mod="campo planejamento resultados" hidden><span class="ico">⋯</span><span class="lbl">Mais</span><span class="lbl-s">Mais</span></a>
+      <a href="#/sync" data-view="sync" data-mod="planejamento resultados campo" data-mais="planejamento campo resultados"><span class="ico">🔄</span><span class="lbl">Sincronizar</span><span class="lbl-s">Sync</span></a>
       <a href="#/usuarios" data-view="usuarios" data-mod="planejamento resultados campo admin tarefas"><span class="ico">👥</span><span class="lbl">Usuários</span><span class="lbl-s">Usuários</span></a>
     </nav>
     <div class="sidebar-foot">
@@ -123,6 +124,6 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <!-- v430: app.js com a versão no endereço (ver comentário do CSS no <head>) -->
-<script src="app.js?v=2026.07.28-436"></script>
+<script src="app.js?v=2026.07.28-437"></script>
 </body>
 </html>
