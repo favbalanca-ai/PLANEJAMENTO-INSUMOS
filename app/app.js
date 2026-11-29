@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-430';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-431';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3899,7 +3899,7 @@ function astRender(foco){ const A=ASSIST; if(!A) return; let ov=document.getElem
 async function astPerguntar(q){ const A=ASSIST; q=String(q||'').trim(); if(!A||!q||A.pend) return; if(!syncUrl()){ astRender(); return; } const m={q, a:'', pend:true}; A.msgs.push(m); A.pend=true; A.texto=''; astRender(true);
   try{ const hist=A.msgs.filter(x=>x!==m&&x.a&&!x.erro).slice(-4).map(x=>({q:x.q, a:x.a})); let resumo={}; try{ resumo=astResumo(); }catch(e){ resumo={erro:'não consegui montar o resumo: '+e.message}; }
     const j=await syncPost(syncUrl(), JSON.stringify({__assistenteIa:{pergunta:q.slice(0,500), historico:hist, resumo}}));
-    if(j&&j.resposta) m.a=String(j.resposta); else m.erro=(j&&j.msgs&&j.msgs[0])||'A IA não respondeu. Tente de novo em instantes.'; }
+    if(j&&j.resposta) m.a=String(j.resposta); else m.erro=((j&&j.msgs&&j.msgs[0])||'A IA não respondeu. Tente de novo em instantes.')+(gsVerAviso()?' — '+gsVerAviso():''); }   // v431: avisa quando a planilha roda Code.gs antigo
   catch(e){ m.erro='Sem resposta da planilha ('+(e.message||e)+').'; }
   m.pend=false; A.pend=false; if(ASSIST===A&&document.querySelector('.ast-sheet')) astRender(true); }
 // ===== v424: PAINEL DO FINANCEIRO — compras por fornecedor, vendas por cliente, endividamento (fornecedores × bancos),
@@ -12109,6 +12109,7 @@ V.sync = function(){
         <input class="txt" id="sync-url" value="${esc(url)}" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;min-width:260px">
         <button class="btn btn-outline btn-sm" data-act="sync-save">Salvar URL</button>
       </div>
+      ${url?`<p class="mut" style="font-size:12px;margin:8px 0 0">Code.gs publicado na planilha: <b>${esc(GS_VER||'desconhecido')}</b>${GS_VER===GS_ESPERADO?' ✓ <span class="mut">(é o que este app espera)</span>':''}</p>${gsVerAviso()?`<div class="nfe-aviso warn" style="margin:8px 0 0">⚠️ ${esc(gsVerAviso())}</div>`:''}`:''}
       <label class="mut" style="font-size:12px;font-weight:700;display:block;margin-top:14px">Token da NF-e <span style="font-weight:500">(aba CONFIG NFE da planilha · uma vez por aparelho)</span></label>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
         <input class="txt" id="nfe-token" type="password" autocomplete="off" value="${esc(nfeToken())}" placeholder="cole aqui o TOKEN" style="flex:1;min-width:220px">
@@ -14114,7 +14115,7 @@ async function syncGet(url, opts){
       const txt=await r.text(), d=JSON.parse(txt);
       if(d && d.login){ syncLogAdd('down', 'Puxar planilha', t0, false, 'precisa entrar: '+(d.erro||'')); return d; }
       if(d && d.ok===false && d.erro) throw new Error(d.erro);   // a planilha explicou o erro (ex.: "timed out")
-      const sv=d&&d._srv; try{ srvRelogio(sv&&sv.now); }catch(e){}
+      const sv=d&&d._srv; try{ srvRelogio(sv&&sv.now); if(sv&&sv.gs) gsVerSet(sv.gs); }catch(e){}
       const abas=(sv&&Array.isArray(sv.app))?sv.app:[], lida=sv?((sv.base||abas.length||sv.app===true)?` · planilha leu em ${(sv.ms/1000).toFixed(1).replace('.',',')} s (${[sv.base?'talhões':'',abas.length?abas.length+' aba(s): '+abas.map(k=>k.replace(/_app$/,'')).join(', '):(sv.app===true?'compras/NF-e/execução':'')].filter(Boolean).join(' + ')})`:' · pronto no cache da planilha'):'';
       const cacheAviso=(sv&&sv.cacheErro)?` · ⚠️ a planilha não conseguiu guardar o cache (${sv.cacheErro})`:'';
       syncLogAdd('down', 'Puxar planilha', t0, !!(d&&d.produtos), (d&&d.produtos)?`ok · ${Math.round(txt.length/1024)} KB${lida}${cacheAviso}${attempt?' (2ª tentativa)':''}`:'resposta inesperada: '+txt.slice(0,120));
@@ -14133,7 +14134,7 @@ async function getServerHash(url){
     try{
       const bust=(url.indexOf('?')<0?'?':'&')+'h=1&t='+Date.now();
       const r=await syncFetch(url+bust,{method:'GET',cache:'no-store',redirect:'follow'},45000);
-      const j=await r.json(); if(j && j.ok===false && j.erro) syncLogAdd('down', 'Checar mudanças', t0, false, j.erro); return (j&&j.hash)||null;
+      const j=await r.json(); if(j&&j.gs) gsVerSet(j.gs); if(j && j.ok===false && j.erro) syncLogAdd('down', 'Checar mudanças', t0, false, j.erro); return (j&&j.hash)||null;
     }catch(e){ lastErr=e; if(attempt===0 && navigator.onLine!==false) await new Promise(res=>setTimeout(res,1500)); else break; }
   }
   syncLogAdd('down', 'Checar mudanças', t0, false, syncLogErr(lastErr)+(navigator.onLine===false?'':' (2 tentativas)')); return null;
@@ -14185,12 +14186,16 @@ async function syncPull(opts){
 // POST com timeout longo (120s) + 1 tentativa extra (rede instável / Apps Script lento)
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
+// v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
+const GS_ESPERADO='2026.11.29-b'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
+function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){
   let lastErr; const t0=Date.now(), tipo=syncLogTipo(body);
   for(let attempt=0; attempt<2; attempt++){
     try{
       const r=await syncFetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body},120000);
-      const j=await r.json();
+      const j=await r.json(); if(j&&j.gs) gsVerSet(j.gs);
       syncLogAdd('up', tipo, t0, !(j && (j.fail>0 || j.ok===false)), syncLogResp(j)+(attempt?' (2ª tentativa)':''));
       if(j && j.login) setTimeout(()=>acessoPrecisaLogin(j), 0);
       return j;

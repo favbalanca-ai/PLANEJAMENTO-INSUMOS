@@ -3370,6 +3370,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
+var CODE_GS_VERSAO = '2026.11.29-b';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3402,7 +3403,7 @@ function currentJson(soCache){
     } finally { if (tem) try { lk.releaseLock(); } catch (e) {} }
   }
   cacheCarimbaFaltantes_();
-  info.ms = Date.now() - t0; info.now = Date.now(); if (_CACHE_ERRO_){ info.cacheErro = _CACHE_ERRO_; _CACHE_ERRO_ = ''; } _SRV_ = info;   // now: hora do servidor (o app alinha o relógio do celular)
+  info.ms = Date.now() - t0; info.now = Date.now(); if (_CACHE_ERRO_){ info.cacheErro = _CACHE_ERRO_; _CACHE_ERRO_ = ''; } info.gs = CODE_GS_VERSAO; _SRV_ = info;   // now: hora do servidor (o app alinha o relógio do celular)
   var a = '{' + APP_TODAS_.map(function(k){ return JSON.stringify(k) + ':' + partes[k]; }).join(',') + '}';
   return b.slice(0, -1) + ',' + a.slice(1);   // junta os dois objetos JSON num só
 }
@@ -3520,7 +3521,7 @@ function doGet_(e){
   // Se o cache está frio (parte vencida ou invalidada), responde na hora hash vazio: o app faz o puxar completo
   // direto, em vez de ler a planilha duas vezes (uma p/ o hash e outra p/ os dados).
   var leve = !!(e && e.parameter && e.parameter.h);
-  if (leve){ var hs = cacheStamps_(acc, cfg); return jsonStr(JSON.stringify(hs ? { hash:hs } : { hash:'', frio:1 })); }   // sem montar o pacote
+  if (leve){ var hs = cacheStamps_(acc, cfg); return jsonStr(JSON.stringify(hs ? { hash:hs, gs:CODE_GS_VERSAO } : { hash:'', frio:1, gs:CODE_GS_VERSAO })); }   // sem montar o pacote
   var str = acessoFiltra_(currentJson(false), acc);
   if (!(acc && acc.u) && temUsuarios_()){ try { var dd = JSON.parse(str); PACOTES_SO_SESSAO_.forEach(function(k){ delete dd[k]; }); str = JSON.stringify(dd); } catch (e) {} }   // v311: sem sessão, sem Financeiro
   str = str.slice(0, -1) + ',"acesso":' + JSON.stringify({ exigido:cfg.exigido, usuario:(acc && acc.u) ? usuarioInfo_(acc.u) : null }) + ',"cap":{"lote":1,"cacheAba":1,"sCorpo":1}}';
@@ -3533,7 +3534,7 @@ var _ACC_ = null;   // sessão do pedido atual (doPost)
 var FIN_SO_SESSAO_ = { __cadFin:1, __titulo:1, __baixa:1, __concilia:1, __fechamento:1, __finArquivo:1, __bancoIa:1 }, PACOTES_SO_SESSAO_ = ['financeiro', 'vendas'];
 function temUsuarios_(){ try { var c = CacheService.getScriptCache(), k = c.get('lg_nusu'); if (k != null) return k === '1'; var n = (usuariosLer_().lista || []).length > 0; c.put('lg_nusu', n ? '1' : '0', 600); return n; } catch (e) { return false; } }
 function doPost(e){
-  var out = { ok:0, fail:0, msgs:[] }, base = false, inval = {};
+  var out = { ok:0, fail:0, msgs:[], gs:CODE_GS_VERSAO }, base = false, inval = {};
   // TRAVA: uma gravação por vez. Dois aparelhos (ou 2 envios do mesmo) gravando juntos podiam
   // apagar a linha errada do razão ou perder uma compra na COMPRAS APP. Quem chega depois espera.
   var payload = null; try { payload = JSON.parse(e.postData.contents); } catch (err){ out.fail = 1; out.msgs.push('payload inválido: ' + err); return json(out); }

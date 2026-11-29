@@ -979,6 +979,15 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Carimbo de versão do Code.gs (v431)
+
+`CODE_GS_VERSAO` (ex.: `'2026.11.29-b'`) vai em toda resposta: `doPost` (`out.gs`), check leve `?h=1` (`gs`) e pacote
+(`_srv.gs`). O app compara com `GS_ESPERADO` e avisa em Sincronizar quando a planilha roda código antigo. **Ao
+publicar um Code.gs novo, suba o carimbo aqui e o `GS_ESPERADO` do `app.js` juntos.**
+
+`assistenteIa_`: se a IA voltar sem texto, tenta de novo com o resumo enxuto (`_astCompacta_`); se ainda vier vazio, o
+erro traz `stop_reason`, tipos de bloco e tokens das duas tentativas.
+
 ## Velocidade da planilha, fase 3 (v431)
 
 - **Cache do pacote APP de 5 → 30 min** (`CACHE_TTL = 1800`). Gravações do app já invalidavam só as suas chaves;
