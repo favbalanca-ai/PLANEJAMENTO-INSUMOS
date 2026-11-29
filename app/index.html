@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Planejamento">
 <meta http-equiv="Cache-Control" content="no-store">
 <!-- v430: CSS e JS levam a versão no endereço (scripts/build_singlefile.py atualiza): o service worker guarda a cópia e o app abre sem internet -->
-<link rel="stylesheet" href="styles.css?v=2026.07.28-432">
+<link rel="stylesheet" href="styles.css?v=2026.07.28-433">
 </head>
 <body>
 <div id="app">
@@ -27,11 +27,21 @@
       </div>
     </div>
     <nav id="nav">
+      <!-- v433: módulos por papel — Planejar (estimado) · Resultados (real) · Campo · Máquinas · Escritório · Equipe.
+           data-mod = módulos de navegação em que o item aparece · data-mais = dobrado no botão ⋯ Mais (celular) naquele módulo -->
       <a href="#/dashboard" data-view="dashboard" data-mod="planejamento"><span class="ico">📊</span><span class="lbl">Painel</span><span class="lbl-s">Painel</span></a>
       <a href="#/talhoes" data-view="talhoes" data-mod="planejamento"><span class="ico">🗺️</span><span class="lbl">Talhões</span><span class="lbl-s">Talhões</span></a>
-      <a href="#/empreendimentos" data-view="empreendimentos" data-mod="planejamento"><span class="ico">🌾</span><span class="lbl">Empreendimentos</span><span class="lbl-s">Culturas</span></a>
-      <a href="#/compras" data-view="compras" data-mod="planejamento"><span class="ico">🛒</span><span class="lbl">Demanda</span><span class="lbl-s">Demanda</span></a>
-      <a href="#/estoque" data-view="estoque" data-mod="planejamento"><span class="ico">📦</span><span class="lbl">Estoque</span><span class="lbl-s">Estoque</span></a>
+      <a href="#/empreendimentos" data-view="empreendimentos" data-mod="planejamento"><span class="ico">🌾</span><span class="lbl">Culturas</span><span class="lbl-s">Culturas</span></a>
+      <a href="#/dre" data-view="dre" data-mod="planejamento"><span class="ico">💰</span><span class="lbl">DRE Orçada</span><span class="lbl-s">DRE</span></a>
+      <a href="#/compras" data-view="compras" data-mod="planejamento"><span class="ico">🛒</span><span class="lbl">Demanda de compras</span><span class="lbl-s">Demanda</span></a>
+      <a href="#/cotacao" data-view="cotacao" data-mod="planejamento" data-mais="planejamento"><span class="ico">🏷️</span><span class="lbl">Cotação</span><span class="lbl-s">Cotação</span></a>
+      <a href="#/precos" data-view="precos" data-mod="planejamento"><span class="ico">💲</span><span class="lbl">Preços de referência</span><span class="lbl-s">Preços</span></a>
+      <a href="#/insumos" data-view="insumos" data-mod="planejamento" data-mais="planejamento"><span class="ico">➕</span><span class="lbl">Cadastrar insumos</span><span class="lbl-s">Insumos</span></a>
+      <a href="#/maquinas" data-view="maquinas" data-mod="planejamento" data-mais="planejamento"><span class="ico">🚜</span><span class="lbl">Máquinas do plano</span><span class="lbl-s">Máquinas</span></a>
+      <a href="#/resultados" data-view="resultados" data-mod="resultados"><span class="ico">📈</span><span class="lbl">Resultado por talhão</span><span class="lbl-s">Result.</span></a>
+      <a href="#/painelsafra" data-view="painelsafra" data-mod="resultados"><span class="ico">🌾</span><span class="lbl">Painel da safra</span><span class="lbl-s">Painel</span></a>
+      <a href="#/patrimonio" data-view="patrimonio" data-mod="resultados"><span class="ico">🏛️</span><span class="lbl">Patrimônio</span><span class="lbl-s">Patrim.</span></a>
+      <a href="#/graos" data-view="graos" data-mod="resultados"><span class="ico">⚖️</span><span class="lbl">Grãos e vendas</span><span class="lbl-s">Grãos</span></a>
       <a href="#/entradas" data-view="entradas" data-mod="admin"><span class="ico">📥</span><span class="lbl">Notas</span><span class="lbl-s">Notas</span></a>
       <a href="#/receber" data-view="receber" data-mod="admin"><span class="ico">📷</span><span class="lbl">Receber nota</span><span class="lbl-s">Receber</span></a>
       <a href="#/estoque" data-view="estoque" data-mod="admin"><span class="ico">📦</span><span class="lbl">Estoque</span><span class="lbl-s">Estoque</span></a>
@@ -49,12 +59,6 @@
       <a href="#/manutencao" data-view="manutencao" data-mod="maquinas"><span class="ico">🔧</span><span class="lbl">Manutenção</span><span class="lbl-s">Manut.</span></a>
       <a href="#/maquinas" data-view="maquinas" data-mod="maquinas" data-mais="maquinas"><span class="ico">⚙️</span><span class="lbl">Conjuntos e custo</span><span class="lbl-s">Conjuntos</span></a>
       <a href="#/maqcad" data-view="maqcad" data-mod="maquinas" data-mais="maquinas"><span class="ico">🗂️</span><span class="lbl">Cadastro</span><span class="lbl-s">Cadastro</span></a>
-      <a href="#/cotacao" data-view="cotacao" data-mod="planejamento"><span class="ico">🏷️</span><span class="lbl">Cotação</span><span class="lbl-s">Cotação</span></a>
-      <a href="#/precos" data-view="precos" data-mod="precos"><span class="ico">💲</span><span class="lbl">Preços</span><span class="lbl-s">Preços</span></a>
-      <a href="#/insumos" data-view="insumos" data-mod="precos"><span class="ico">➕</span><span class="lbl">Cadastrar insumos</span><span class="lbl-s">Insumos</span></a>
-      <a href="#/maquinas" data-view="maquinas" data-mod="planejamento"><span class="ico">🚜</span><span class="lbl">Máquinas</span><span class="lbl-s">Máquinas</span></a>
-      <a href="#/dre" data-view="dre" data-mod="planejamento"><span class="ico">💰</span><span class="lbl">DRE Orçada</span><span class="lbl-s">DRE</span></a>
-      <a href="#/resultados" data-view="resultados" data-mod="planejamento"><span class="ico">📈</span><span class="lbl">Resultados</span><span class="lbl-s">Result.</span></a>
       <a href="#/campopainel" data-view="campopainel" data-mod="campo"><span class="ico">📋</span><span class="lbl">Painel de Campo</span><span class="lbl-s">Painel</span></a>
       <a href="#/timeline" data-view="timeline" data-mod="campo"><span class="ico">📈</span><span class="lbl">Timeline</span><span class="lbl-s">Timeline</span></a>
       <a href="#/campo" data-view="campo" data-mod="campo"><span class="ico">🧑‍🌾</span><span class="lbl">Operação de Campo</span><span class="lbl-s">Campo</span></a>
@@ -66,11 +70,11 @@
       <a href="#/afericao" data-view="afericao" data-mod="campo" data-mais="campo"><span class="ico">🧮</span><span class="lbl">Aferição</span><span class="lbl-s">Aferir</span></a>
       <a href="#/recomendacao" data-view="recomendacao" data-mod="campo" data-mais="campo"><span class="ico">💊</span><span class="lbl">Recomendação</span><span class="lbl-s">Recom.</span></a>
       <a href="#/misturas" data-view="misturas" data-mod="campo" data-mais="campo"><span class="ico">⚗️</span><span class="lbl">Misturas</span><span class="lbl-s">Mistur.</span></a>
-      <a href="#/catalogo" data-view="catalogo" data-mod="precos campo" data-mais="campo"><span class="ico">🏛️</span><span class="lbl">Catálogo MAPA</span><span class="lbl-s">MAPA</span></a>
-      <a href="#/relatorios" data-view="relatorios" data-mod="campo" data-mais="campo"><span class="ico">📄</span><span class="lbl">Relatórios</span><span class="lbl-s">Relat.</span></a>
+      <a href="#/catalogo" data-view="catalogo" data-mod="planejamento campo" data-mais="planejamento campo"><span class="ico">🏛️</span><span class="lbl">Catálogo MAPA</span><span class="lbl-s">MAPA</span></a>
+      <a href="#/relatorios" data-view="relatorios" data-mod="resultados campo" data-mais="campo"><span class="ico">📄</span><span class="lbl">Relatórios</span><span class="lbl-s">Relat.</span></a>
       <a href="#/mais" class="nav-mais" data-act="navMais" data-mod="campo" hidden><span class="ico">⋯</span><span class="lbl">Mais</span><span class="lbl-s">Mais</span></a>
-      <a href="#/sync" data-view="sync" data-mod="planejamento campo" data-mais="campo"><span class="ico">🔄</span><span class="lbl">Sincronizar</span><span class="lbl-s">Sync</span></a>
-      <a href="#/usuarios" data-view="usuarios" data-mod="planejamento campo precos admin tarefas"><span class="ico">👥</span><span class="lbl">Usuários</span><span class="lbl-s">Usuários</span></a>
+      <a href="#/sync" data-view="sync" data-mod="planejamento resultados campo" data-mais="planejamento campo"><span class="ico">🔄</span><span class="lbl">Sincronizar</span><span class="lbl-s">Sync</span></a>
+      <a href="#/usuarios" data-view="usuarios" data-mod="planejamento resultados campo admin tarefas"><span class="ico">👥</span><span class="lbl">Usuários</span><span class="lbl-s">Usuários</span></a>
     </nav>
     <div class="sidebar-foot">
       <button id="btn-export" class="btn btn-ghost btn-sm" title="Exportar dados (JSON)">⬇ Exportar</button>
@@ -117,6 +121,6 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <!-- v430: app.js com a versão no endereço (ver comentário do CSS no <head>) -->
-<script src="app.js?v=2026.07.28-432"></script>
+<script src="app.js?v=2026.07.28-433"></script>
 </body>
 </html>

@@ -69,6 +69,7 @@ body[data-view="inicio"] .content{max-width:none;padding:0}
 .entry-card.ec-admin:hover{border-color:#6a5acd}
 .entry-card.ec-tarefas:hover{border-color:#c0645a}
 .entry-card.ec-maquinas:hover{border-color:#8a6d3b}
+.entry-card.ec-result:hover{border-color:#2e7d32}
 /* ---- Tarefas: Quadro (kanban) ---- */
 .kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
 .kanban-col{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:80px}
@@ -2735,6 +2736,9 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v433: atalhos do módulo Resultados na tabela por talhão · descrição da permissão em Usuários */
+.res-atalhos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.usu-modh small{font-weight:400;font-size:11px}
 /* v432: recebimento sem XML — coluna do valor unitário da nota (custo real) */
 .rec-sx-row{grid-template-columns:1fr 80px 34px 100px 34px}
 .rec-sx-row input.cell{width:100%;min-width:0;box-sizing:border-box}
