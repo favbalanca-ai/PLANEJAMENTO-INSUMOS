@@ -2753,6 +2753,23 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v435: Comparativo da safra — cartões Planejamento × Realizado, barra por indicador e tabela de 3 colunas */
+.cp-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+.cp-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.cp-card h4{margin:0 0 8px;font-size:14px;padding-bottom:6px;border-bottom:3px solid var(--line);display:inline-block}
+.cp-card.plan h4{border-color:#3b7dd8}.cp-card.real h4{border-color:var(--green)}
+.cp-cels{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.cp-cel{display:flex;flex-direction:column;min-width:0}.cp-cel small{font-size:11px;color:var(--muted)}.cp-cel b{font-size:17px;line-height:1.2;white-space:nowrap}.cp-cel span{font-size:11px}
+.cp-comp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:12px}
+.cp-comp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.cp-comp-h h4{margin:0;font-size:14px}
+.cp-bar-row{display:grid;grid-template-columns:150px 1fr auto;align-items:center;gap:10px;padding:5px 0;font-size:13px}
+.cp-bar-l{color:var(--muted)}.cp-bar{height:10px;background:#eef2f3;border-radius:6px;overflow:hidden}.cp-bar i{display:block;height:100%;border-radius:6px}
+.cp-bar i.orc{background:#9fb3b8}.cp-bar i.real{background:var(--green)}
+.cp-comp-d{font-size:12.5px;font-weight:700;margin-top:4px}.cp-comp-d.up{color:var(--green)}.cp-comp-d.down{color:var(--red)}
+.cp-tbl td.cp-orc,.cp-tbl th.cp-orc{background:#edf4fb}.cp-tbl td.cp-orc2,.cp-tbl th.cp-orc2{background:#f3f7fb}.cp-tbl td.cp-real,.cp-tbl th.cp-real{background:#e9f5ea}
+.cp-tbl td.cp-dif{font-weight:700;white-space:nowrap}.cp-tbl td.cp-dif.up{color:var(--green)}.cp-tbl td.cp-dif.down{color:var(--red)}
+.cp-cong{font-size:12px}
+@media (max-width:640px){ .cp-bar-row{grid-template-columns:1fr;gap:3px} .cp-bar-row b{justify-self:end} .cp-tbl td.cp-un{display:none} }
 /* v433: atalhos do módulo Resultados na tabela por talhão · descrição da permissão em Usuários */
 .res-atalhos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .usu-modh small{font-weight:400;font-size:11px}
@@ -3316,6 +3333,12 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .mf-mes{font-size:10.5px}
   .mf-dia{font-size:9.5px}
   .mf-txt b{font-size:10.5px}
+  .cp-card h4{font-size:11.5px}
+  .cp-cel b{font-size:14px}
+  .cp-comp-h h4{font-size:11.5px}
+  .cp-bar-row{font-size:10.5px}
+  .cp-comp-d{font-size:10px}
+  .cp-cong{font-size:9.5px}
 }
 
 </style>
@@ -3346,6 +3369,7 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
       <a href="#/painelsafra" data-view="painelsafra" data-mod="resultados"><span class="ico">🌾</span><span class="lbl">Painel da safra</span><span class="lbl-s">Painel</span></a>
       <a href="#/patrimonio" data-view="patrimonio" data-mod="resultados"><span class="ico">🏛️</span><span class="lbl">Patrimônio</span><span class="lbl-s">Patrim.</span></a>
       <a href="#/graos" data-view="graos" data-mod="resultados"><span class="ico">⚖️</span><span class="lbl">Grãos e vendas</span><span class="lbl-s">Grãos</span></a>
+      <a href="#/comparativo" data-view="comparativo" data-mod="resultados"><span class="ico">📊</span><span class="lbl">Comparativo da safra</span><span class="lbl-s">Compar.</span></a>
       <a href="#/entradas" data-view="entradas" data-mod="admin"><span class="ico">📥</span><span class="lbl">Notas</span><span class="lbl-s">Notas</span></a>
       <a href="#/receber" data-view="receber" data-mod="admin"><span class="ico">📷</span><span class="lbl">Receber nota</span><span class="lbl-s">Receber</span></a>
       <a href="#/estoque" data-view="estoque" data-mod="admin"><span class="ico">📦</span><span class="lbl">Estoque</span><span class="lbl-s">Estoque</span></a>
@@ -3432,7 +3456,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-434';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-435';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3881,7 +3905,7 @@ const VIEW_MOD = { inicio:'both', contagem:'admin', dashboard:'planejamento', ta
   empreendimentos:'planejamento', compras:'planejamento', estoque:'admin', cotacao:'planejamento', precos:'planejamento', insumos:'planejamento',   // v320: cadastro de insumos · v433: Preços dentro de Planejar
   entradas:'admin', fluxocaixa:'admin', financeiro:'admin', cadastros:'admin', contratos:'admin', receber:'admin', pendencias:'admin',
   tarefas:'tarefas', agenda:'tarefas', calendario:'tarefas', cronograma:'tarefas', equipe:'tarefas',
-  maquinas:'both', dre:'planejamento', resultados:'resultados', painelsafra:'resultados', patrimonio:'resultados', graos:'resultados', campopainel:'campo', timeline:'campo', relatorios:'both', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
+  maquinas:'both', dre:'planejamento', resultados:'resultados', painelsafra:'resultados', patrimonio:'resultados', graos:'resultados', comparativo:'resultados', campopainel:'campo', timeline:'campo', relatorios:'both', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
   login:'both', conta:'both', usuarios:'both', frota:'maquinas', abastecimento:'maquinas', manutencao:'maquinas', maqcad:'maquinas', checklist:'maquinas' };   // v295 · v340: checklist · v433: resultados/painelsafra/patrimonio/graos
 /* ================= LOGIN / ACESSO (perfil ADMIN × OPERADOR, módulos e telas liberados) =================
    A sessão (chave assinada pela planilha) fica no aparelho; vai em TODO pedido à planilha (?s=…).
@@ -3896,7 +3920,7 @@ const PERMS=['planejamento','precos','campo','admin','tarefas','maquinas'];   //
 const MOD_PERMS={planejamento:['planejamento','precos'], resultados:['planejamento'], campo:['campo'], admin:['admin'], tarefas:['tarefas'], maquinas:['maquinas']};   // quais permissões abrem cada módulo de navegação
 // permissões que liberam cada tela quando não é simplesmente a do módulo (telas compartilhadas ou herdadas)
 const TELA_PERMS={estoque:['admin','planejamento'], contagem:['admin','planejamento'], precos:['precos','planejamento'], insumos:['precos','planejamento'], catalogo:['precos','campo','planejamento'], maquinas:['planejamento','maquinas'], relatorios:['campo','planejamento'],
-  resultados:['planejamento'], painelsafra:['planejamento'], patrimonio:['planejamento'], graos:['planejamento']};   // v297: Máquinas (conjuntos) também no módulo Máquinas · Receber nota é só do Escritório · v433: Estoque continua aberto a quem tem planejamento (link da Demanda), mas mora no Escritório
+  resultados:['planejamento'], painelsafra:['planejamento'], patrimonio:['planejamento'], graos:['planejamento'], comparativo:['planejamento']};   // v297: Máquinas (conjuntos) também no módulo Máquinas · Receber nota é só do Escritório · v433: Estoque continua aberto a quem tem planejamento (link da Demanda), mas mora no Escritório
 const TELA_PAI={talhao:'talhoes', ocorrencia:'monitoramento', produtividade:'stand', experimento:'mapa', contratos:'entradas', pendencias:'entradas', contagem:'estoque'}, TELAS_LIVRES=['inicio','sync','login','conta'];
 function permDoMod(m){ return m==='resultados'?'planejamento':(m==='both'?'planejamento':m); }   // permissão "dona" de um módulo de navegação
 function telaPerms(v){ v=TELA_PAI[v]||v; return TELA_PERMS[v]||[permDoMod(VIEW_MOD[v]||'planejamento')]; }
@@ -5184,7 +5208,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.target.id==='l
 document.addEventListener('input',e=>{ if(e.target.id!=='cr-busca') return; cmpBusca=e.target.value; filterComprasReg(); });
 document.addEventListener('input',e=>{ if(e.target.id!=='recom-q') return; RECOM_UI.q=e.target.value; recomAplicaBusca(); });
 document.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.ast==='texto'&&ASSIST){ ASSIST.texto=e.target.value; e.target.style.height='auto'; e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'; return; } const k=e.target.dataset&&e.target.dataset.voz; if(!k||!VOZ) return; if(k==='texto'){ VOZ.texto=e.target.value; const b=document.querySelector('[data-act="vozEntender"]'); if(b) b.disabled=!VOZ.texto.trim(); return; } vozLer(); const pv=document.querySelector('.voz-prev'); if(pv) pv.textContent=vozTextoPadrao(VOZ.c); if(k==='origem'||k==='maq') vozRender(); });   // v421
-document.addEventListener('change',e=>{ if(e.target.id!=='ps-cmp-sel') return; RES_UI.cmp=e.target.value; route({keepScroll:true}); });   // v418: safra de referência do comparativo
+document.addEventListener('change',e=>{ if(e.target.id==='cmp-ind'){ RES_UI.cmpInd=e.target.value; route({keepScroll:true}); return; } if(e.target.id!=='ps-cmp-sel') return; RES_UI.cmp=e.target.value; route({keepScroll:true}); });   // v418: safra de referência do comparativo · v435: indicador da barra
 // v417: controles do simulador — atualiza o valor, sincroniza o par (barra ↔ caixa) e redesenha só o corpo do painel (sem perder o foco)
 document.addEventListener('input',e=>{ const el=e.target, k=el.dataset&&el.dataset.sim; if(!k) return; const S=RES_UI.sim; let v=parseFloat(String(el.value).replace(',','.')); if(!isFinite(v)) return; S[k]=v;
   document.querySelectorAll(`[data-sim="${k}"]`).forEach(o=>{ if(o===el) return; o.value=o.dataset.simtxt?String(v).replace('.',','):v; });
@@ -9613,7 +9637,7 @@ function simBarHtml(RC){ const S=RES_UI.sim; if(!S.on) return ''; const B=simBas
 // ===== v418: COMPARATIVO ENTRE SAFRAS — "fechamento" = foto dos números da safra (totais e por cultura), guardada na aba
 // FECHAMENTOS SAFRA; safras anteriores sem dados no app podem ser registradas à mão. =====
 RES_UI.cmp='';
-function safraLista(){ return Object.values((OV&&OV.safraFecho)||{}).filter(x=>x&&!x.del).sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt',{numeric:true})); }
+function safraLista(){ return Object.values((OV&&OV.safraFecho)||{}).filter(x=>x&&!x.del&&x.tipo!=='orcamento').sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt',{numeric:true})); }
 function safraNomeAtual(){ return String((PRECOS&&PRECOS.atual)||'').trim()||'Safra atual'; }
 // foto da safra atual a partir das linhas do Resultados (sem simulação)
 function safraFoto(RC){ const rows=RC.rows, T=f=>rows.reduce((s,r)=>s+f(r),0), sc=rows.filter(r=>r.unit==='sc'), por={};
@@ -9670,6 +9694,49 @@ function safraComparativoHtml(RC, rows){ const L=safraLista(), atualNome=safraNo
   return `<h3 class="rel-uso-h">Comparativo entre safras <span>· ${esc(ref.nome)} → ${esc(atualNome)}${ref.origem==='manual'?' · registrada à mão':''}</span></h3>
     <div class="ps-sf-top">${sel}${btns}</div>${lista}${cards}
     <div class="ps-leg"><span><i style="background:#2f6f7e"></i>Receita/ha</span><span><i style="background:#e0a23a"></i>Custos/ha</span><span><i style="background:#2e7d32"></i>Lucro/ha</span></div>${bars}${tab}`; }
+// ===== v435: COMPARATIVO DA SAFRA — Planejamento × Realizado (cartões), barra por indicador e tabela com três colunas:
+// "Orçado para a safra" (foto congelada do plano, guardada em FECHAMENTOS SAFRA com tipo 'orcamento'), "Orçado atual" (plano de hoje)
+// e "Realizado" (Resultados). Diferença = realizado − orçado para a safra (sem foto: − orçado atual). =====
+RES_UI.cmpInd='area';
+const CMP_IND=[{k:'area',lbl:'Área',un:'ha',fmt:v=>num(v),maior:true},{k:'prodSc',lbl:'Produção',un:'sc60',fmt:v=>nf0.format(v),maior:true},{k:'prodHa',lbl:'Produtividade',un:'sc60 / ha',fmt:v=>nf1.format(v),maior:true},
+  {k:'pe',lbl:'Ponto de equilíbrio',un:'sc60 / ha',fmt:v=>nf1.format(v),maior:false},{k:'preco',lbl:'Preço de venda',un:'R$ / sc60',fmt:v=>nf2.format(v),maior:true},{k:'receita',lbl:'Receita estimada',un:'R$',fmt:v=>nf0.format(v),maior:true},
+  {k:'custo',lbl:'Custos e despesas',un:'R$',fmt:v=>nf0.format(v),maior:false},{k:'lucro',lbl:'Lucro / Prejuízo',un:'R$',fmt:v=>nf0.format(v),maior:true},{k:'receitaHa',lbl:'Receita por área',un:'R$ / ha',fmt:v=>nf0.format(v),maior:true},
+  {k:'custoHa',lbl:'Custos e despesas por área',un:'R$ / ha',fmt:v=>nf0.format(v),maior:false},{k:'lucroHa',lbl:'Lucro / Prejuízo por área',un:'R$ / ha',fmt:v=>nf0.format(v),maior:true}];
+// indicadores da safra a partir das linhas do Resultados: modo 'orc' = plano de hoje · 'real' = realizado (sem simulação)
+function cmpMetricas(rows, modo){ const o=modo==='orc', T=f=>rows.reduce((s,r)=>s+f(r),0), sc=rows.filter(r=>r.unit==='sc');
+  const area=T(r=>r.area), areaSc=sc.reduce((s,r)=>s+r.area,0), prodSc=sc.reduce((s,r)=>s+(o?r.prodHaOrc:r.prodHaReal)*r.area,0), receita=T(r=>o?r.receitaOrc:r.receitaReal), custo=T(r=>o?r.custoOrc:r.custoReal), lucro=T(r=>o?r.margOrc:r.margReal);
+  const recSc=sc.reduce((s,r)=>s+(o?r.receitaOrc:r.receitaReal),0), cusSc=sc.reduce((s,r)=>s+(o?r.custoOrc:r.custoReal),0), preco=prodSc>0?recSc/prodSc:0, pe=(preco>0&&areaSc>0)?cusSc/preco/areaSc:0;
+  return {area, areaSc, prodSc, prodHa:areaSc>0?prodSc/areaSc:0, pe, preco, receita, custo, lucro, receitaHa:area?receita/area:0, custoHa:area?custo/area:0, lucroHa:area?lucro/area:0}; }
+function cmpDeFoto(f){ if(!f) return null; const area=+f.area||0, areaSc=+f.areaSc||0, prodSc=+f.prodSc||0, receita=+f.receita||0, custo=+f.custo||0, lucro=+f.lucro||0;
+  return {area, areaSc, prodSc, prodHa:areaSc?prodSc/areaSc:0, pe:+f.peSc||0, preco:+f.precoSc||0, receita, custo, lucro, receitaHa:area?receita/area:0, custoHa:area?custo/area:0, lucroHa:area?lucro/area:0}; }
+function orcCongeladoId(){ return 'orc:'+safraNomeAtual(); }
+function orcCongelado(){ const x=OV&&OV.safraFecho&&OV.safraFecho[orcCongeladoId()]; return (x&&!x.del&&x.tipo==='orcamento')?x:null; }
+// guarda a foto do PLANO de hoje como "orçado para a safra" (vai para FECHAMENTOS SAFRA pelo mesmo canal dos fechamentos)
+function orcCongelar(){ const RC=resultadosCalc(); if(!RC.rows.length){ toast('Sem talhões para congelar'); return; } const nome=safraNomeAtual(), ja=orcCongelado();
+  if(!ask(`Guardar o plano de hoje como o ORÇADO PARA A SAFRA ${nome}? Ele vira a referência fixa do comparativo; o plano pode continuar mudando ("orçado atual").${ja?'\n\nJá existe um orçamento congelado ('+fmtDataBR(ja.data)+'): ele será substituído.':''}`)) return;
+  const M=cmpMetricas(RC.rows,'orc'), F=safraFoto({rows:RC.rows.map(r=>Object.assign({}, r, {prodHaReal:r.prodHaOrc, receitaReal:r.receitaOrc, custoReal:r.custoOrc, margReal:r.margOrc}))});
+  OV.safraFecho=OV.safraFecho||{}; OV.safraFecho[orcCongeladoId()]={id:orcCongeladoId(), tipo:'orcamento', nome, data:_hojeISO(), origem:'app', quem:(sessUsuario()||{}).nome||'', obs:'orçado para a safra (plano congelado)', area:+M.area.toFixed(2), areaSc:+M.areaSc.toFixed(2), prodSc:Math.round(M.prodSc), precoSc:+M.preco.toFixed(2), peSc:+M.pe.toFixed(2), receita:Math.round(M.receita), custo:Math.round(M.custo), lucro:Math.round(M.lucro), porCult:F.porCult, _u:tsAgora()};
+  saveOverrides(); loteAgendar('__safraFecho'); route({keepScroll:true}); toast(`Orçado para a safra ${nome} congelado${ja?' (substituído)':''}`); }
+function orcApagar(){ const x=orcCongelado(); if(!x) return; if(!ask(`Apagar o orçamento congelado da safra ${x.nome}? O comparativo volta a usar o plano de hoje como referência.`)) return; x.del=true; x._u=tsAgora(); saveOverrides(); loteAgendar('__safraFecho'); route({keepScroll:true}); toast('Orçamento congelado apagado'); }
+function cmpDif(ind, vRef, vAt){ const d=vAt-vRef, pct=vRef?d/Math.abs(vRef)*100:null, bom=ind.maior?d>=0:d<=0; return {d, pct, bom, txt:`${d>=0?'+':'−'}${ind.fmt(Math.abs(d))}${pct!=null?` (${pct>=0?'+':'−'}${nf1.format(Math.abs(pct))}%)`:''}`}; }
+V.comparativo = function(){ const RC=resultadosCalc(); if(!RC.rows.length) return `<div class="empty">Sem talhões para comparar.</div>`;
+  const nome=safraNomeAtual(), O=cmpMetricas(RC.rows,'orc'), R=cmpMetricas(RC.rows,'real'), cong=orcCongelado(), S=cmpDeFoto(cong), nReal=RC.rows.filter(r=>r.temReal).length, ref=S||O, refLbl=S?'orçado para a safra':'orçado atual';
+  const cel=(lbl,v,un)=>`<div class="cp-cel"><small>${lbl}</small><b>${v}</b><span class="mut">${un}</span></div>`;
+  const bloco=(cls,tit,M)=>`<div class="cp-card ${cls}"><h4>${tit}</h4><div class="cp-cels">${cel('Área',num(M.area),'ha')}${cel('Produtividade',nf1.format(M.prodHa),'sc60 / ha')}${cel('Produção',nf0.format(M.prodSc),'sc60')}${cel('Ponto de equilíbrio',nf1.format(M.pe),'sc60 / ha')}</div></div>`;
+  const ind=CMP_IND.find(x=>x.k===RES_UI.cmpInd)||CMP_IND[0], vR=ref[ind.k], vA=R[ind.k], mx=Math.max(Math.abs(vR),Math.abs(vA),1e-9), D=cmpDif(ind,vR,vA);
+  const barra=(lbl,v,cls)=>`<div class="cp-bar-row"><span class="cp-bar-l">${lbl}</span><div class="cp-bar"><i class="${cls}" style="width:${Math.max(1,Math.min(100,Math.abs(v)/mx*100)).toFixed(1)}%"></i></div><b>${ind.fmt(v)} <small class="mut">${esc(ind.un)}</small></b></div>`;
+  const comp=`<div class="cp-comp"><div class="cp-comp-h"><h4>Comparativo</h4><select class="sel" id="cmp-ind">${CMP_IND.map(x=>`<option value="${x.k}"${x.k===ind.k?' selected':''}>${esc(x.lbl)}</option>`).join('')}</select></div>
+    ${barra(S?`Orçado para a safra`:`Orçado atual`,vR,'orc')}${barra('Realizado',vA,'real')}
+    <div class="cp-comp-d ${D.bom?'up':'down'}">Diferença: ${D.txt}</div></div>`;
+  const linha=i=>{ const vS=S?S[i.k]:null, vO=O[i.k], vA=R[i.k], d=cmpDif(i,S?vS:vO,vA);
+    return `<tr><td class="c-full"><b>${esc(i.lbl)}</b></td><td class="mut cp-un" data-th="Un.">${esc(i.un)}</td><td class="num cp-orc" data-th="Orçado p/ safra">${S?i.fmt(vS):'<span class="mut">—</span>'}</td><td class="num cp-orc2" data-th="Orçado atual">${i.fmt(vO)}</td><td class="num cp-real" data-th="Realizado"><b>${i.fmt(vA)}</b></td><td class="num cp-dif ${d.bom?'up':'down'}" data-th="Diferença">${d.txt}</td></tr>`; };
+  const tabela=`<div class="panel"><div class="panel-head"><h2>Comparativo da safra ${esc(nome)}</h2><span class="sub">diferença = realizado − ${refLbl}</span><div class="spacer"></div>
+      ${cong?`<span class="mut cp-cong" title="plano congelado em ${esc(fmtDataBR(cong.data))}${cong.quem?' por '+esc(cong.quem):''}">📌 orçado congelado em ${esc(fmtDataBR(cong.data))}</span><button class="btn btn-outline btn-sm" data-act="orcCongelar" title="Substituir pela foto do plano de hoje">↻ Recongelar</button><button class="btn btn-ghost btn-sm del" data-act="orcApagar">Apagar</button>`:`<button class="btn btn-primary btn-sm" data-act="orcCongelar" title="Guarda o plano de hoje como referência fixa da safra">📌 Congelar orçamento da safra</button>`}</div>
+    <div class="table-wrap"><table class="cards-sm rel-uso-t cp-tbl"><thead><tr><th>Indicador</th><th>Un.</th><th class="num cp-orc">Orçado p/ safra</th><th class="num cp-orc2">Orçado atual</th><th class="num cp-real">Realizado</th><th class="num">Diferença</th></tr></thead><tbody>${CMP_IND.map(linha).join('')}</tbody></table></div>
+    <p class="mut ps-nota">${S?`<b>Orçado para a safra</b> = plano congelado em ${esc(fmtDataBR(cong.data))}; <b>orçado atual</b> = plano de hoje (muda quando você mexe nos talhões).`:`Ainda sem orçamento congelado: a diferença usa o plano de hoje. Toque em <b>📌 Congelar</b> no início da safra para fixar a referência; o plano pode continuar mudando como "orçado atual".`} <b>Realizado</b> = colhido e preço informados em Resultado por talhão (${nReal}/${RC.rows.length} talhões; sem informação, usa o orçado), custos reais pelas notas e pelo Campo. Produção, produtividade, preço e ponto de equilíbrio só para culturas em sacas de 60 kg.</p></div>`;
+  return `<div class="cp-duo">${bloco('plan','Planejamento'+(S?' <small class="mut">· orçado para a safra</small>':' <small class="mut">· orçado atual</small>'),ref)}${bloco('real','Realizado'+(nReal<RC.rows.length?` <small class="mut">· ${nReal}/${RC.rows.length} talhões colhidos</small>`:''),R)}</div>
+    ${comp}${tabela}
+    <div class="panel ps-panel"><div class="ps-body">${safraComparativoHtml(RC, RC.rows)}</div></div>`; };
 function painelSafraHtml(RC){ if(!RC.rows.length) return ''; const S=RES_UI.sim, nReal=RC.rows.filter(r=>r.temReal).length, vendido=RC.rows.some(r=>r.precoVenda>0);
   return `<div class="panel ps-panel${S.on?' ps-simon':''}"><div class="panel-head"><h2>Painel da safra${S.on?' <span class="pill ps-sim-pill">🧪 simulação</span>':''}</h2><span class="sub">${nReal?`${nReal}/${RC.rows.length} talhões com colhido informado`:'ainda sem colhido informado: números orçados'}${vendido?' · preço das vendas registradas':''}</span><div class="spacer"></div><button class="btn ${S.on?'btn-primary':'btn-outline'} btn-sm" data-act="resSimToggle" title="Testar outros números de preço, produtividade e custo sem gravar nada">🧪 ${S.on?'Sair da simulação':'Simular'}</button> <a class="link" data-go="#/dre">premissas na DRE ›</a></div>
     ${simBarHtml(RC)}<div class="ps-body">${painelSafraBody(RC)}</div></div>`; }
@@ -9711,8 +9778,7 @@ function painelSafraBody(RC){ const rows=simRows(RC), S=RES_UI.sim; if(!rows.len
     <h3 class="rel-uso-h">Rentabilidade por talhão <span>· R$/ha${porHa.length>14?' · 14 melhores':''}</span></h3>
     <div class="ps-leg"><span><i style="background:#2f6f7e"></i>Receita</span><span><i style="background:#e0a23a"></i>Custos e despesas</span><span><i style="background:#2e7d32"></i>Lucro</span></div>
     ${bars}
-    ${safraComparativoHtml(RC, rows)}
-    <p class="mut ps-nota">Receita = colhido × preço (informados na tabela abaixo; sem informação, o orçado). Custos = insumos + máquinas + arrendamento + estrutura + impostos e financeiro (premissas da DRE). R$/sc e ponto de equilíbrio só para culturas em sacas de 60 kg.</p>`; }
+    <p class="mut ps-nota">${podeTela('comparativo')?`Orçado × realizado por indicador e comparativo entre safras: <a class="link" data-go="#/comparativo">Comparativo da safra</a>. `:''}Receita = colhido × preço (informados na tabela abaixo; sem informação, o orçado). Custos = insumos + máquinas + arrendamento + estrutura + impostos e financeiro (premissas da DRE). R$/sc e ponto de equilíbrio só para culturas em sacas de 60 kg.</p>`; }
 // ===== v426: PATRIMÔNIO — balanço (ativo/passivo circulante e não circulante, patrimônio líquido), indicadores e velocímetro de
 // endividamento no Painel da safra. Caixa, a receber e a pagar vêm do Financeiro; estoque de insumos do Estoque (saldo × preço);
 // máquinas do inventário (valor atual); terra, benfeitorias, grãos armazenados, veículos e dívidas fora do Financeiro do cadastro de Bens. =====
@@ -9827,7 +9893,7 @@ V.resultados = function(){
       <td class="num" data-th="Margem real">${sgn(r.margReal)}</td>
       <td class="num c-more" data-th="Desvio"><b style="color:${r.desvio>=0?'var(--green)':'var(--red)'}">${r.desvio>=0?'+':''}${brl0(r.desvio)}</b></td></tr>`).join('');
   // v433: módulo Resultados — esta tela é a tabela por talhão; Painel da safra, Patrimônio e Grãos e vendas têm tela própria
-  const atalhos=`<div class="res-atalhos">${podeTela('painelsafra')?`<a class="btn btn-outline btn-sm" data-go="#/painelsafra">🌾 Painel da safra</a>`:''}${podeTela('patrimonio')?`<a class="btn btn-outline btn-sm" data-go="#/patrimonio">🏛️ Patrimônio</a>`:''}${podeTela('graos')?`<a class="btn btn-outline btn-sm" data-go="#/graos">⚖️ Grãos e vendas</a>`:''}</div>`;
+  const atalhos=`<div class="res-atalhos">${podeTela('painelsafra')?`<a class="btn btn-outline btn-sm" data-go="#/painelsafra">🌾 Painel da safra</a>`:''}${podeTela('patrimonio')?`<a class="btn btn-outline btn-sm" data-go="#/patrimonio">🏛️ Patrimônio</a>`:''}${podeTela('graos')?`<a class="btn btn-outline btn-sm" data-go="#/graos">⚖️ Grãos e vendas</a>`:''}${podeTela('comparativo')?`<a class="btn btn-outline btn-sm" data-go="#/comparativo">📊 Comparativo da safra</a>`:''}</div>`;
   return `
   <div class="toolbar"><div class="search"><input id="q-res" placeholder="Buscar talhão ou cultura…" autocomplete="off"></div>
     <div class="spacer"></div><span class="badge badge-muted">Informe <b>Colhido/ha</b> e <b>Preço</b> de cada talhão. Impostos, estrutura, financeiro e máquina usam as premissas da <a class="link" data-go="#/dre">DRE</a>.</span></div>
@@ -15627,11 +15693,11 @@ V.sync = function(){
 };
 
 /* ================= ROUTER ================= */
-const TITLES={painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
+const TITLES={comparativo:'Comparativo da safra',painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
 // ---- redesenho PARCIAL: na MESMA tela (edição, sincronização) troca só o que mudou ----
 // Antes: cada número editado jogava fora a tela inteira (Estoque ~6.900 elementos ≈ 2 s num celular médio)
 // e o próximo campo perdia o foco. Telas com mapa/câmera continuam com o redesenho completo.
-const MORPH_VIEWS=new Set(['misturas','estoque','talhao','talhoes','campo','compras','cotacao','dashboard','dre','resultados','painelsafra','patrimonio','maquinas','empreendimentos','recomendacao','precos','sync','entradas','afericao','stand','ocorrencia','produtividade']);
+const MORPH_VIEWS=new Set(['misturas','estoque','talhao','talhoes','campo','compras','cotacao','dashboard','dre','resultados','painelsafra','patrimonio','comparativo','maquinas','empreendimentos','recomendacao','precos','sync','entradas','afericao','stand','ocorrencia','produtividade']);
 let _lastArg=null;
 function morphSyncField(o, nw){
   if(o===document.activeElement) return;                       // não mexe no campo em que a pessoa está
@@ -16429,6 +16495,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='vozTipo'){ if(VOZ&&VOZ.c){ vozLer(); VOZ.c.tipo=a.k; if(a.k==='os'&&!VOZ.c.desc) VOZ.c.desc=VOZ.texto; vozRender(); } return; }
     else if(a.act==='vozGravar'){ vozGravar(!!a.wa); return; }
     else if(a.act==='vozQr'){ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ e.preventDefault(); vozQrAbrir(); } return; } else if(a.act==='vozMaqLimpar'){ if(VOZ){ VOZ.maqPre=''; vozRender(); } return; }   // v422: sem câmera ao vivo o <label> abre a foto
+    else if(a.act==='orcCongelar'){ orcCongelar(); return; } else if(a.act==='orcApagar'){ orcApagar(); return; }   // v435
     else if(a.act==='safraFechar'){ safraFechar(); return; } else if(a.act==='safraManual'){ safraManualOpen(a.id||''); return; } else if(a.act==='safraExcluir'){ safraExcluir(a.id); return; }   // v418
     else if(a.act==='safraManAdd'){ const M=safraManualLer(); if(M){ M.porCult.push({emp:'',area:'',prodHa:'',receita:'',custo:''}); safraManualRender(); } return; }
     else if(a.act==='safraManDel'){ const M=safraManualLer(); if(M){ M.porCult.splice(+a.i,1); safraManualRender(); } return; }
