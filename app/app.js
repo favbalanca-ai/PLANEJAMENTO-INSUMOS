@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-429';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-430';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -438,8 +438,9 @@ function srvRelogio(now){ if(!(now>0)) return; const off=now-Date.now(); if(Math
   if(Math.abs(off)>120000 && Math.abs(off-antes)>60000) addHist('pull', true, `Relógio do aparelho ${off>0?'atrasado':'adiantado'} ${Math.round(Math.abs(off)/60000)} min — os registros usam a hora da planilha`); }
 // assinatura curta (hash) do conjunto enviado por último — guardada no aparelho para o que não subiu continuar pendente ao reabrir
 function sigHash(str){ let h=0x811c9dc5; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return str.length+'.'+h.toString(16); }
-function saveDataCache(d, raw){ lsSet(DATA_KEY, raw||JSON.stringify(d)); }
+function saveDataCache(d, raw){ const s=raw||JSON.stringify(d); idbSet(DATA_KEY, s).then(()=>{ try{ localStorage.removeItem(DATA_KEY); }catch(e){} }).catch(()=>lsSet(DATA_KEY, s)); }   // v430: IndexedDB (não trava a tela nem enche o localStorage)
 function loadDataCache(){ try{ const s=localStorage.getItem(DATA_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+function loadDataCacheAsync(){ return idbGet(DATA_KEY).then(s=>{ if(s){ try{ return JSON.parse(s); }catch(e){} } return loadDataCache(); }).catch(()=>loadDataCache()); }
 const MOD_KEY = 'planejamento_modulo';   // 'planejamento' | 'campo' | 'precos' | 'admin' (qual módulo está ativo)
 // a qual módulo cada tela pertence ('both' = aparece nos dois)
 const VIEW_MOD = { inicio:'both', contagem:'both', dashboard:'planejamento', talhoes:'planejamento', talhao:'planejamento',   // v362: contagem física (filha do Estoque)
@@ -469,7 +470,9 @@ function usuProdutor(){ const u=sessUsuario(); return String((u&&u.produtor)||''
 function nfeSoMeu(){ const p=usuProdutor(); return (p && sessUsuario() && !ehAdmin())?p:''; }   // v348: operador ligado a um produtor vê só as notas desse CPF
 function podeModulo(m){ const u=sessUsuario(); return !u || u.perfil==='ADMIN' || (u.modulos||[]).includes(m); }
 // telas de um módulo = itens do menu daquele módulo (sem Sincronizar/Usuários)
-function navTelas(m){ return Array.from(document.querySelectorAll('#nav a[data-view]')).filter(a=>(a.dataset.mod||'').split(' ').includes(m) && !['sync','usuarios'].includes(a.dataset.view))
+const _navTelasC={};   // v430: o menu é fixo — lê o DOM uma vez por módulo
+function navTelas(m){ if(_navTelasC[m]) return _navTelasC[m]; const r=_navTelasCalc(m); if(r.length) _navTelasC[m]=r; return r; }
+function _navTelasCalc(m){ return Array.from(document.querySelectorAll('#nav a[data-view]')).filter(a=>(a.dataset.mod||'').split(' ').includes(m) && !['sync','usuarios'].includes(a.dataset.view))
   .map(a=>({v:a.dataset.view, nome:(a.querySelector('.lbl')||a).textContent.trim()})); }
 function podeTela(v){
   if(TELAS_LIVRES.includes(v)) return true;
@@ -542,8 +545,10 @@ function loadOverrides(){
   OV.experimentos  = OV.experimentos  || {}; // id -> {talhao, nome, tipo, coords, ha, cor, obs, data, quem, del, _u} (v278: áreas de referência dentro do talhão)
   if(OV.diesel==null) OV.diesel = 6.00; // R$/L (global)
 }
+let _ovVer=0, _ovHold=0, _ovDirty=false;   // v430: versão dos dados locais (cache dos avisos) · gravação adiada durante a puxada
 function saveOverrides(){
-  _cmCache=null;   // custo médio (v272) depende do realizado/estoque inicial
+  _ovVer++; _cmCache=null;   // custo médio (v272) depende do realizado/estoque inicial
+  if(_ovHold){ _ovDirty=true; return; }   // v430: dentro de applyPulledData grava uma vez só no fim
   try{ localStorage.setItem(LS_KEY, JSON.stringify(OV)); }
   catch(e){ toast('⚠️ A memória do app no aparelho está cheia — sincronize e limpe dados antigos'); }
   if(DATA) buildMaqIndex();
@@ -1661,7 +1666,9 @@ function compraTotal(c){ return (c.itens||[]).reduce((a,it)=>a+(+it.qtd||0)*(+it
 // NÃO enviadas (pendentes) para não sumirem do saldo antes de subir.
 // v360: local (FA/FE) opcional → só as entradas daquele estoque (planilha: movimentacao.porLocal; pendentes: campo local da compra)
 function _locCompra(c){ return localNorm(c&&c.local)||ESTOQUE_PADRAO; }
-function estoqueEntradas(local){
+// v430: entradas/saídas do estoque são somadas uma vez por tela (antes: refeitas a cada produto/insumo)
+function estoqueEntradas(local){ return memo('estEnt|'+(localNorm(local)||''), ()=>_estoqueEntradasCalc(local)); }
+function _estoqueEntradasCalc(local){
   const m={}; local=localNorm(local);
   const mov=(DATA&&DATA.movimentacao)||null, ok=c=>!local||_locCompra(c)===local;
   if(mov&&mov.entradas){
@@ -1732,7 +1739,8 @@ document.addEventListener('change',e=>{ if(e.target.id!=='ps-cmp-sel') return; R
 // v417: controles do simulador — atualiza o valor, sincroniza o par (barra ↔ caixa) e redesenha só o corpo do painel (sem perder o foco)
 document.addEventListener('input',e=>{ const el=e.target, k=el.dataset&&el.dataset.sim; if(!k) return; const S=RES_UI.sim; let v=parseFloat(String(el.value).replace(',','.')); if(!isFinite(v)) return; S[k]=v;
   document.querySelectorAll(`[data-sim="${k}"]`).forEach(o=>{ if(o===el) return; o.value=o.dataset.simtxt?String(v).replace('.',','):v; });
-  const body=document.querySelector('.ps-body'); if(body){ try{ body.innerHTML=painelSafraBody(resultadosCalc()); }catch(err){} } });
+  if(_simRaf) cancelAnimationFrame(_simRaf); _simRaf=requestAnimationFrame(()=>{ _simRaf=0; const body=document.querySelector('.ps-body'); if(!body) return; const had=!!_M; if(!had) _M=new Map(); try{ body.innerHTML=painelSafraBody(resultadosCalc()); }catch(err){} finally{ if(!had) _M=null; } }); });   // v430
+let _simRaf=0;
 document.addEventListener('input',e=>{ if(!(e.target.dataset&&e.target.dataset.finmeta==='area')) return; const i=document.getElementById('fin-area-info'), enc=document.getElementById('fin-encerra'); if(!i) return;
   const a=_mmC(e.target.value)||0, tal=+i.dataset.tal||0, feita=+i.dataset.feita||0; i.innerHTML=finAreaInfo(a,tal,feita); if(enc) enc.hidden=!((feita+a)<tal-0.005); });
 document.addEventListener('click',e=>{ const w=document.getElementById('rcv-fabw'); if(w && w.classList.contains('open') && !w.contains(e.target)) w.classList.remove('open'); }, true);   // busca da Recomendação: filtra os cartões sem redesenhar
@@ -2835,7 +2843,8 @@ function contLinhas(c){ const loc=localNorm(c.local), E=estoqueEntradas(loc), S=
     .filter(r=>r.mov).sort((a,b)=>a.produto.localeCompare(b.produto,'pt')); }
 function contResumo(L){ const cs=L.filter(r=>r.cont!=null), dif=cs.filter(r=>Math.abs(r.dif)>=0.0005); return {n:L.length, cont:cs.length, dif:dif.length, sobra:dif.filter(r=>r.dif>0).length, falta:dif.filter(r=>r.dif<0).length, ok:cs.length-dif.length}; }
 function contPassa(r){ const q=_agNorm(CONT_UI.q).trim(); if(q&&!_agNorm(r.produto+' '+r.classe).includes(q)) return false; if(CONT_UI.so==='dif') return r.cont!=null&&Math.abs(r.dif)>=0.0005; if(CONT_UI.so==='nao') return r.cont==null; if(CONT_UI.so==='cont') return r.cont!=null; return true; }
-function contSetQtd(id, prod, v){ const c=contDe(id); if(!c||c.status!=='aberta') return; c.itens=c.itens||{}; const s=String(v==null?'':v).trim(); if(s==='') delete c.itens[prod]; else c.itens[prod]={qtd:+numBR(s).toFixed(4)}; c._u=tsAgora(); saveOverrides(); loteAgendar('__contagem'); }
+function contSetQtd(id, prod, v){ const c=contDe(id); if(!c||c.status!=='aberta') return; c.itens=c.itens||{}; const s=String(v==null?'':v).trim(); if(s==='') delete c.itens[prod]; else c.itens[prod]={qtd:+numBR(s).toFixed(4)}; c._u=tsAgora(); clearTimeout(_contSaveT); _contSaveT=setTimeout(()=>{ saveOverrides(); loteAgendar('__contagem'); }, 500); }   // v430: uma gravação por pausa de digitação
+let _contSaveT=0;
 function contDifHtml(r){ if(r.cont==null) return '<span class="mut">—</span>'; const d=r.dif; if(Math.abs(d)<0.0005) return '<b class="ct-dif ok">✓ bate</b>'; return `<b class="ct-dif ${d>0?'sobra':'falta'}">${d>0?'+':'−'}${fmtDose(Math.abs(d))} ${esc(r.un)}</b><small class="mut"> ${d>0?'sobra':'falta'}</small>`; }
 // cola uma lista "produto ; quantidade" (ou tab, ou "produto 123") e casa pelo nome do portfólio
 function contColarAplicar(id){ const c=contDe(id), ta=document.getElementById('ct-colar'); if(!c||!ta) return; const linhas=ta.value.split('\n').map(l=>l.trim()).filter(Boolean); if(!linhas.length) return;
@@ -3422,7 +3431,8 @@ V.contratos=function(){
 // Fonte COMPARTILHADA = planilha (MOVIMENTAÇÃO ESTOQUE). Soma as aprovações deste aparelho
 // ainda NÃO enviadas (r.saidaPushed !== true), para não sumirem do saldo antes de subir.
 // v360: local (FA/FE) opcional → só as saídas daquele estoque (planilha: porLocal; pendentes: estoque de baixa do talhão)
-function estoqueSaidas(local){
+function estoqueSaidas(local){ return memo('estSai|'+(localNorm(local)||''), ()=>_estoqueSaidasCalc(local)); }
+function _estoqueSaidasCalc(local){
   const m={}; const add=(p,v)=>{ if(p) m[p]=(m[p]||0)+(+v||0); }; local=localNorm(local);
   const mov=(DATA&&DATA.movimentacao)||null, okT=tid=>!local||estoqueDoTalhao(tid)===local;
   // baixas das operações de campo concluídas (id op:) — pendentes de envio (as enviadas já vêm da planilha)
@@ -3653,7 +3663,7 @@ const FIN_SIT={vencido:['Vencido','neg'], d7:['Vence em 7 dias','warn'], d30:['V
 let FIN_UI={st:'aberto', prod:'', q:'', mes:''}, finDraft=null, CAD_EDIT=null;
 function FIN(){ const f=(DATA&&DATA.financeiro)||{}; return {extratoAte:f.extratoAte||{}, produtores:f.produtores||[], imoveis:f.imoveis||[], contas:f.contas||[], titulos:f.titulos||[], baixas:f.baixas||[], contrapartes:f.contrapartes||[], contador:f.contador||{}, lcdprGerado:f.lcdprGerado||{}, extratoBanco:f.extratoBanco||[], regrasBanco:f.regrasBanco||[], fechamentos:f.fechamentos||[]}; }   // v291: conciliação bancária · v292: fechamentos
 // ---- baixas (v274): abatido = valor pago − juros + desconto; saldo do título = valor − Σ abatidos ----
-function finBaixasDe(id){ return FIN().baixas.filter(b=>b.titulo===id).sort((a,b)=>String(a.data||'').localeCompare(String(b.data||''))); }
+function finBaixasDe(id){ const ix=memo('finBxIdx', ()=>{ const o={}; FIN().baixas.forEach(b=>{ (o[b.titulo]=o[b.titulo]||[]).push(b); }); for(const k in o) o[k].sort((a,b)=>String(a.data||'').localeCompare(String(b.data||''))); return o; }); return ix[id]||[]; }   // v430: índice por título (antes: filtro de todas as baixas por título)
 const finAbatido=b=>(+b.valorPago||0)-(+b.juros||0)+(+b.desconto||0);
 function finSaldo(t){ return Math.max(0, +((+t.valor||0)-finBaixasDe(t.id).reduce((s,b)=>s+finAbatido(b),0)).toFixed(2)); }
 function finSemConta(t){ return String(t.status||'').toUpperCase()==='PAGO' && !finBaixasDe(t.id).length; }   // "pago" da fase 2, sem baixa
@@ -3835,7 +3845,8 @@ async function finBxDel(id){ const b=FIN().baixas.find(x=>x.id===id); if(!b||!as
     const F=FIN(); F.baixas=F.baixas.filter(x=>x.id!==id); DATA.financeiro.baixas=F.baixas; const t=F.titulos.find(x=>x.id===b.titulo); if(t) finAplicaStatus(t);
     route({keepScroll:true}); toast('Baixa excluída'); setTimeout(()=>syncPull({auto:true, force:true, silentToast:true}), 600); }catch(e){ toast('Sem conexão com a planilha — tente de novo'); } }
 // ---- extrato por conta (v274): movimentos = baixas; saldo corrente a partir do saldo inicial da conta ----
-function finMovimentos(){ const F=FIN(), tit={}; F.titulos.forEach(t=>tit[t.id]=t);
+function finMovimentos(){ return memo('finMov', _finMovimentosCalc); }   // v430
+function _finMovimentosCalc(){ const F=FIN(), tit={}; F.titulos.forEach(t=>tit[t.id]=t);
   return F.baixas.filter(b=>b.compensacao!=='S').map(b=>{ /* compensação de adiantamento não é dinheiro (v277) */ const t=tit[b.titulo]||{}, receber=String(t.tipo||'PAGAR').toUpperCase()==='RECEBER'; return {b, t, receber, data:String(b.data||'').slice(0,10), valor:+b.valorPago||0, ent:receber?(+b.valorPago||0):0, sai:receber?0:(+b.valorPago||0)}; })
     .sort((a,b)=>a.data.localeCompare(b.data)||String(a.b.atualizado||'').localeCompare(String(b.b.atualizado||''))); }
 // ===== v425: ASSISTENTE 💬 — botão na barra de cima. O app monta um resumo dos números que o usuário pode ver (financeiro,
@@ -5280,7 +5291,9 @@ const MAQ_COMB=['Diesel S10','Diesel S500','Arla 32','Gasolina','Etanol'], OS_TI
 function maqGrupoGuess(n,padrao){ n=_bkNorm(n); return /AVIAO|AIR TRA/.test(n)?'Avião agrícola':/^TRATOR|\bTRATOR\b/.test(n)&&!/AIR/.test(n)?'Trator':/COLHE/.test(n)?'Colheitadeira':/PULVER/.test(n)?'Pulverizador':/PLANTAD/.test(n)?'Plantadeira':/CAMINH/.test(n)?'Caminhão':(padrao||'Máquina'); }
 const maqId=nome=>'m:'+_bkNorm(nome).replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
 // todas as máquinas conhecidas: cadastro do módulo + CUSTO OPERAÇÃO (máquina e implemento) + nomes vindos das notas
-function maqTodas(){ const by={}; const add=(nome,extra)=>{ nome=String(nome||'').trim(); if(!nome) return; const id=maqId(nome); by[id]=Object.assign(by[id]||{id, nome, ativa:true, plano:[]}, extra||{}); };
+// v430: lista de máquinas montada uma vez por tela (cópia, para quem ordena não mexer na memória)
+function maqTodas(){ return memo('maqTodas', _maqTodasCalc).slice(); }
+function _maqTodasCalc(){ const by={}; const add=(nome,extra)=>{ nome=String(nome||'').trim(); if(!nome) return; const id=maqId(nome); by[id]=Object.assign(by[id]||{id, nome, ativa:true, plano:[]}, extra||{}); };
   maquinasAll().forEach(m=>{ if(m.maquina) add(m.maquina,{lh:+m.l_h||0, rsHm:+m.rs_hm||0, grupo:maqGrupoGuess(m.maquina), conjunto:m.conjunto}); if(m.implemento) add(m.implemento,{grupo:maqGrupoGuess(m.implemento,'Implemento')}); });
   ((DATA&&DATA.manutencao)||[]).forEach(r=>{ if(r.maquina&&r.destino!=='oficina'&&r.destino!=='benfeitoria'&&r.destino!=='tanque') add(r.maquina,{}); });
   Object.values((OV&&OV.maqApp)||{}).forEach(c=>{ if(c&&!c.del&&c.nome){ const id=c.id||maqId(c.nome); by[id]=Object.assign(by[id]||{id, nome:c.nome, plano:[]}, c); } });
@@ -5305,7 +5318,8 @@ function maqHorimetro(m){ const u=abastUltimo(m.id); const osH=Math.max(0,...Obj
 function abastGravar(a){ OV.abast=OV.abast||{}; if(a.maq) maqRegistrar(a.maq); a.id=a.id||('ab'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)); a._u=tsAgora(); OV.abast[a.id]=a; saveOverrides(); loteAgendar('__abastecimento'); return a; }
 function abastConsumo(a){ if(a.tipo==='leitura') return null; const L=abastLista(a.maq).filter(x=>x.tipo!=='entrada'&&x.tipo!=='leitura'&&+x.hor>0&&+x.litros>0), i=L.findIndex(x=>x.id===a.id); if(i<=0) return null; const ant=L[i-1], dh=(+a.hor)-(+ant.hor); if(!(dh>0)) return null; const mq=maqDe(a.maq), un=maqMedI(mq).un, lh=(+a.litros||0)/dh; return {dh, lh, txt:consTxt(mq, lh), dhTxt:numH(dh)+' '+un, un}; }   // v383: txt já no medidor da máquina
 // tanque da fazenda: entradas (nota/compra) − abastecimentos tirados do tanque
-function tanqueSaldo(){ const L=Object.values((OV&&OV.abast)||{}).filter(a=>a&&!a.del); let ent=0, sai=0, custo=0, lEnt=0; L.forEach(a=>{ if(a.tipo==='entrada'){ ent+=+a.litros||0; if(+a.valor>0){ custo+=+a.valor; lEnt+=+a.litros||0; } } else if(a.origem!=='posto') sai+=+a.litros||0; }); return {ent, sai, saldo:+(ent-sai).toFixed(1), precoMedio:lEnt?custo/lEnt:(+OV.diesel||0)}; }
+function tanqueSaldo(){ return memo('tanqueSaldo', _tanqueSaldoCalc); }   // v430
+function _tanqueSaldoCalc(){ const L=Object.values((OV&&OV.abast)||{}).filter(a=>a&&!a.del); let ent=0, sai=0, custo=0, lEnt=0; L.forEach(a=>{ if(a.tipo==='entrada'){ ent+=+a.litros||0; if(+a.valor>0){ custo+=+a.valor; lEnt+=+a.litros||0; } } else if(a.origem!=='posto') sai+=+a.litros||0; }); return {ent, sai, saldo:+(ent-sai).toFixed(1), precoMedio:lEnt?custo/lEnt:(+OV.diesel||0)}; }
 function abastCusto(a){ if(a.tipo==='entrada') return 0; if(a.origem==='posto') return +a.valor||((+a.precoL||0)*(+a.litros||0)); const p=(+a.precoL>0)?+a.precoL:tanqueSaldo().precoMedio; return (+a.litros||0)*p; }
 // ---- plano de preventivas: itens {id, nome, cadaH, ultH, ultData}; situação pelo horímetro atual ----
 // v339: item do plano pode ser por HORAS (cadaH), por DIAS (cadaDias) ou os dois — vence o que chegar primeiro.
@@ -5353,7 +5367,8 @@ function opMaqReal(t, tagoi, op){ const r=realOf(`${t.id}|${tagoi}`), plan=custo
   if(!(h>0)||!(ch>0)) return {valor:plan, plan, real:false, h, m}; return {valor:h*ch, plan, real:true, h, m, custoH:ch}; }
 function custoMaqRealSeq(t, seq){ const tag=seq==='safrinha'?'S':'P'; const o={total:0, plan:0, nReal:0, n:0, h:0}; opsOf(t.id,seq).forEach((op,oi)=>{ const x=opMaqReal(t, `${tag}${oi}`, op); o.total+=x.valor; o.plan+=x.plan; o.n++; if(x.real){ o.nReal++; o.h+=x.h; } }); return o; }
 function custoMaqRealTalhao(t){ const a=custoMaqRealSeq(t,'principal'), b=custoMaqRealSeq(t,'safrinha'); return {total:a.total+b.total, plan:a.plan+b.plan, nReal:a.nReal+b.nReal, n:a.n+b.n, h:a.h+b.h}; }
-function maqCustos(m){ const ab=abastLista(m.id).filter(a=>a.tipo!=='entrada'); const litros=ab.reduce((s,a)=>s+(+a.litros||0),0), comb=ab.reduce((s,a)=>s+abastCusto(a),0);
+function maqCustos(m){ return memo('maqCustos|'+(m&&m.id), ()=>_maqCustosCalc(m)); }   // v430: Frota chamava 3-4× por máquina
+function _maqCustosCalc(m){ const ab=abastLista(m.id).filter(a=>a.tipo!=='entrada'); const litros=ab.reduce((s,a)=>s+(+a.litros||0),0), comb=ab.reduce((s,a)=>s+abastCusto(a),0);
   const comH=ab.filter(a=>+a.hor>0), hs=comH.map(a=>+a.hor), i0=comH.findIndex(a=>a.tipo!=='leitura'&&+a.litros>0); const horasHor=(hs.length>1&&i0>=0)?Math.max(0,Math.max(...hs)-(+comH[i0].hor)):0; const horas=horasHor||maqHorasCampo(m);
   // método do tanque cheio: o que entrou DEPOIS do primeiro enchimento é o que foi consumido até a última leitura do horímetro (leituras sem litros só marcam horas)
   const dep=horasHor>0?comH.slice(i0+1):[], litrosMed=dep.reduce((s,a)=>s+(+a.litros||0),0), combMed=dep.reduce((s,a)=>s+abastCusto(a),0);
@@ -8995,7 +9010,7 @@ function loadRecom(){ try{ const d=JSON.parse(localStorage.getItem(RECOM_KEY)); 
 // que só muda quando o conteúdo muda (hash _h); o lote manda o que mudou e o puxar traz o dos outros aparelhos (mais novo vence).
 // Apagadas viram marca em RECOM.lixo (id → _u) para não voltarem do outro celular.
 function recomHash(r){ const o={}; for(const k in r){ if(k!=='_u'&&k!=='_h') o[k]=r[k]; } return sigHash(JSON.stringify(o)); }
-function saveRecom(){ (RECOM.registros||[]).forEach(r=>{ if(!r||typeof r!=='object') return; const h=recomHash(r); if(r._h!==h){ r._h=h; r._u=tsAgora(); } });
+function saveRecom(){ _ovVer++; (RECOM.registros||[]).forEach(r=>{ if(!r||typeof r!=='object') return; const h=recomHash(r); if(r._h!==h){ r._h=h; r._u=tsAgora(); } });
   const lx=RECOM.lixo||{}, corte=Date.now()-90*86400000; for(const id in lx){ if(+lx[id]<corte) delete lx[id]; }   // marcas de exclusão com mais de 90 dias saem
   lsSet(RECOM_KEY, JSON.stringify(RECOM)); _cmCache=null; if(recomServerOk()) loteAgendar('__recom'); }
 let lastRecomSig='';
@@ -12173,7 +12188,7 @@ function morphChildren(op, np){
   for(let i=b.length;i<a.length;i++) a[i].remove();
 }
 function morphInto(el, html){ const t=document.createElement('template'); t.innerHTML=html; morphChildren(el, t.content); }
-function route(opts){ _M=new Map(); _cmCache=null; try{ return _route(opts); } finally{ _M=null; try{ notifAtualiza(); }catch(e){} try{ fixHdAgenda(); }catch(e){} } }   // memória por render (ver memo); custo médio recalcula a cada tela
+function route(opts){ _M=new Map(); _cmCache=null; try{ return _route(opts); } finally{ try{ notifAtualiza(); }catch(e){} _M=null; try{ fixHdAgenda(); }catch(e){} } }   // v430: avisos ainda com a memória da tela   // memória por render (ver memo); custo médio recalcula a cada tela
 /* ================= AVISOS (sino na barra de cima, v253) =================
    Três grupos, calculados no aparelho a partir do que o app já sabe (sem planilha nova):
    · conferir → recomendações com retorno do operador esperando aprovação e operações parciais;
@@ -12208,9 +12223,11 @@ function notifItens(){ const g={conferir:[], semana:[], atraso:[]}; if(!DATA||!O
   g.atraso.sort((a,b)=>a.dd-b.dd); g.semana.sort((a,b)=>a.dd-b.dd); return g; }
 function notifTotal(g){ return g.conferir.length+g.semana.length+g.atraso.length; }
 let _notifSig='';
+let _notifC={ver:-1, t:0, g:null};   // v430: avisos recalculados só quando OV/DATA mudam (ou a cada 30 s)
+function notifItensCache(){ if(_notifC.g && _notifC.ver===_ovVer && Date.now()-_notifC.t<30000) return _notifC.g; const g=notifItens(); _notifC={ver:_ovVer, t:Date.now(), g}; return g; }
 function notifAtualiza(){ const b=document.getElementById('notif-btn'), n=document.getElementById('notif-n'); if(!b||!n) return;
   const emb=document.body.dataset.embed!=null, v=document.body.dataset.view||''; if(emb||v==='login'||v==='inicio'){ b.hidden=true; return; } b.hidden=false;
-  const g=notifItens(), tot=notifTotal(g); n.textContent=tot>99?'99+':String(tot); n.hidden=!tot; b.classList.toggle('tem-atraso', g.atraso.length>0); b.classList.toggle('tem-conferir', g.conferir.length>0);
+  const g=notifItensCache(), tot=notifTotal(g); n.textContent=tot>99?'99+':String(tot); n.hidden=!tot; b.classList.toggle('tem-atraso', g.atraso.length>0); b.classList.toggle('tem-conferir', g.conferir.length>0);
   const sig=`${g.conferir.length}|${g.atraso.length}|${g.semana.length}`; if(sig!==_notifSig){ _notifSig=sig; notifAvisaAparelho(g); } }
 // notificação do navegador (quando ligada): 1 por dia, só se houver algo para conferir ou atrasado
 function notifAvisaAparelho(g){ const c=notifCfg(); if(!c.aparelho||!('Notification' in window)||Notification.permission!=='granted') return;
@@ -13994,7 +14011,8 @@ function addprodPendentes(eds){
     else ref(e.produto); });
   return [...nomes].map(nm=>{ const p=PROD[nm]||{}; return {type:'addprod', empresa:p.empresa||'', classe:p.classe||'', produto:nm, value:+p.preco>0?+(+p.preco).toFixed(2):''}; });
 }
-function applyPulledData(d, raw){
+function applyPulledData(d, raw){ _ovVer++; _ovHold++; try{ return _applyPulledDataInner(d, raw); } finally{ _ovHold--; if(!_ovHold&&_ovDirty){ _ovDirty=false; saveOverrides(); } } }   // v430: até 20 gravações por puxada viram 1
+function _applyPulledDataInner(d, raw){
   DATA=d; dadosDaPlanilha=true; PROD={}; d.produtos.forEach(p=>PROD[p.produto]=p); _mpKey='';   // produtos novos: mergePrecosProdutos refaz
   saveDataCache(d, raw);   // guarda p/ abrir com o dado mais recente na próxima vez
   for(const k in maqByConj) delete maqByConj[k]; buildMaqIndex();
@@ -14750,8 +14768,8 @@ function boot(d){
 // abre JÁ com os últimos dados sincronizados (cache local); se não houver, usa o data.json embutido
 loadLimBase().then(()=>{ try{ if(DATA && /^#\/mapa/.test(location.hash)) route({keepScroll:true}); }catch(e){} });   // contornos publicados com o app
 (function(){
-  const cached=loadDataCache();
-  if(cached && cached.produtos){ boot(cached); return; }
-  fetch('data.json').then(r=>r.json()).then(boot)
+  loadDataCacheAsync().then(cached=>{
+    if(cached && cached.produtos){ dadosDaPlanilha=true; boot(cached); return; }   // v430: a cópia guardada veio da planilha → o envio não precisa puxar antes
+    return fetch('data.json').then(r=>r.json()).then(boot); })
     .catch(e=>{ $('#content').innerHTML=`<div class="empty">Falha ao carregar os dados.<br><small>${esc(e.message)}</small></div>`; });
 })();
