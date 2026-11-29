@@ -40,6 +40,10 @@ arquivo único `planejamento_app.html` para abrir localmente.
 
 ## Telas
 
+Desde a v433 o menu é organizado por papel: **📋 Planejar** (o que vai acontecer, a preço estimado), **📈 Resultados**
+(o que aconteceu, a custo real das notas), **🧑‍🌾 Campo**, **🚜 Máquinas**, **🗂️ Escritório** (notas, estoque,
+financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o módulo; o botão ⇄ troca.
+
 - **Painel** — indicadores: área total, demanda de compras (R$), custo de
   insumos, itens sem preço; custo por cultura, compras por classe, maiores compras.
 - **Talhões** — criar, duplicar (copiando o plano de outro) e excluir talhões;  lista dos 20 talhões; edite **área** e **produtividade** e o
@@ -210,6 +214,19 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Módulos por papel (v433)** — o menu passa a ter 6 módulos de navegação (`MODULOS`): **📋 Planejar** (tudo
+  estimado: Painel, Talhões, Culturas, DRE, Demanda, Cotação, **Preços de referência** e **Cadastrar insumos** —
+  que vieram do antigo módulo Preços —, Máquinas do plano, Catálogo), **📈 Resultados** (novo, tudo real: Resultado
+  por talhão `#/resultados`, **Painel da safra** `#/painelsafra`, **Patrimônio** `#/patrimonio`, **Grãos e vendas**
+  `#/graos`, Relatórios), **🧑‍🌾 Campo**, **🚜 Máquinas**, **🗂️ Escritório** (antes "Administrativo": Notas, Receber,
+  **Estoque — só aqui**, Contratos, Pendências, Financeiro, Cadastros) e **👷 Equipe** (antes "Tarefas"). As
+  **permissões não mudam**: a planilha e o Code.gs continuam com as chaves `planejamento`, `precos`, `campo`,
+  `admin`, `tarefas`, `maquinas` (`PERMS`); o app traduz com `MOD_PERMS` (quem tem `planejamento` ou `precos`
+  entra em Planejar; Resultados abre com `planejamento`) e `TELA_PERMS` (telas compartilhadas/herdadas; `telaPerms`).
+  `podeTela` confere por permissão e a lista de telas marcáveis em Usuários vem de `permTelas(p)` (uma caixa por
+  permissão, com `PERM_INFO`; "Preços" libera só Preços, Cadastrar insumos e Catálogo dentro de Planejar). Quem só
+  tinha Preços continua entrando direto na tela Preços. `currentModule` traduz `precos` salvo no aparelho para
+  Planejar. `painelSafraBody` não repete mais o Patrimônio (tem tela própria).
 - **Preço real onde é realizado (v432)** — regra: o módulo Preços dá o **preço estimado** (PORTIFÓLIO · VALOR,
   `precoDe`) para tudo que é plano (talhão, DRE, Demanda, Cotação); o **preço real** é o da entrada da nota no
   estoque (`custoMedioDe`/`custoMedioInfo`, custo médio ponderado das NF-e) para tudo que já aconteceu. Fechados

@@ -86,6 +86,7 @@ body[data-view="inicio"] .content{max-width:none;padding:0}
 .entry-card.ec-admin:hover{border-color:#6a5acd}
 .entry-card.ec-tarefas:hover{border-color:#c0645a}
 .entry-card.ec-maquinas:hover{border-color:#8a6d3b}
+.entry-card.ec-result:hover{border-color:#2e7d32}
 /* ---- Tarefas: Quadro (kanban) ---- */
 .kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
 .kanban-col{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:80px}
@@ -2752,6 +2753,9 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v433: atalhos do módulo Resultados na tabela por talhão · descrição da permissão em Usuários */
+.res-atalhos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.usu-modh small{font-weight:400;font-size:11px}
 /* v432: recebimento sem XML — coluna do valor unitário da nota (custo real) */
 .rec-sx-row{grid-template-columns:1fr 80px 34px 100px 34px}
 .rec-sx-row input.cell{width:100%;min-width:0;box-sizing:border-box}
@@ -3327,11 +3331,21 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
       </div>
     </div>
     <nav id="nav">
+      <!-- v433: módulos por papel — Planejar (estimado) · Resultados (real) · Campo · Máquinas · Escritório · Equipe.
+           data-mod = módulos de navegação em que o item aparece · data-mais = dobrado no botão ⋯ Mais (celular) naquele módulo -->
       <a href="#/dashboard" data-view="dashboard" data-mod="planejamento"><span class="ico">📊</span><span class="lbl">Painel</span><span class="lbl-s">Painel</span></a>
       <a href="#/talhoes" data-view="talhoes" data-mod="planejamento"><span class="ico">🗺️</span><span class="lbl">Talhões</span><span class="lbl-s">Talhões</span></a>
-      <a href="#/empreendimentos" data-view="empreendimentos" data-mod="planejamento"><span class="ico">🌾</span><span class="lbl">Empreendimentos</span><span class="lbl-s">Culturas</span></a>
-      <a href="#/compras" data-view="compras" data-mod="planejamento"><span class="ico">🛒</span><span class="lbl">Demanda</span><span class="lbl-s">Demanda</span></a>
-      <a href="#/estoque" data-view="estoque" data-mod="planejamento"><span class="ico">📦</span><span class="lbl">Estoque</span><span class="lbl-s">Estoque</span></a>
+      <a href="#/empreendimentos" data-view="empreendimentos" data-mod="planejamento"><span class="ico">🌾</span><span class="lbl">Culturas</span><span class="lbl-s">Culturas</span></a>
+      <a href="#/dre" data-view="dre" data-mod="planejamento"><span class="ico">💰</span><span class="lbl">DRE Orçada</span><span class="lbl-s">DRE</span></a>
+      <a href="#/compras" data-view="compras" data-mod="planejamento"><span class="ico">🛒</span><span class="lbl">Demanda de compras</span><span class="lbl-s">Demanda</span></a>
+      <a href="#/cotacao" data-view="cotacao" data-mod="planejamento" data-mais="planejamento"><span class="ico">🏷️</span><span class="lbl">Cotação</span><span class="lbl-s">Cotação</span></a>
+      <a href="#/precos" data-view="precos" data-mod="planejamento"><span class="ico">💲</span><span class="lbl">Preços de referência</span><span class="lbl-s">Preços</span></a>
+      <a href="#/insumos" data-view="insumos" data-mod="planejamento" data-mais="planejamento"><span class="ico">➕</span><span class="lbl">Cadastrar insumos</span><span class="lbl-s">Insumos</span></a>
+      <a href="#/maquinas" data-view="maquinas" data-mod="planejamento" data-mais="planejamento"><span class="ico">🚜</span><span class="lbl">Máquinas do plano</span><span class="lbl-s">Máquinas</span></a>
+      <a href="#/resultados" data-view="resultados" data-mod="resultados"><span class="ico">📈</span><span class="lbl">Resultado por talhão</span><span class="lbl-s">Result.</span></a>
+      <a href="#/painelsafra" data-view="painelsafra" data-mod="resultados"><span class="ico">🌾</span><span class="lbl">Painel da safra</span><span class="lbl-s">Painel</span></a>
+      <a href="#/patrimonio" data-view="patrimonio" data-mod="resultados"><span class="ico">🏛️</span><span class="lbl">Patrimônio</span><span class="lbl-s">Patrim.</span></a>
+      <a href="#/graos" data-view="graos" data-mod="resultados"><span class="ico">⚖️</span><span class="lbl">Grãos e vendas</span><span class="lbl-s">Grãos</span></a>
       <a href="#/entradas" data-view="entradas" data-mod="admin"><span class="ico">📥</span><span class="lbl">Notas</span><span class="lbl-s">Notas</span></a>
       <a href="#/receber" data-view="receber" data-mod="admin"><span class="ico">📷</span><span class="lbl">Receber nota</span><span class="lbl-s">Receber</span></a>
       <a href="#/estoque" data-view="estoque" data-mod="admin"><span class="ico">📦</span><span class="lbl">Estoque</span><span class="lbl-s">Estoque</span></a>
@@ -3349,12 +3363,6 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
       <a href="#/manutencao" data-view="manutencao" data-mod="maquinas"><span class="ico">🔧</span><span class="lbl">Manutenção</span><span class="lbl-s">Manut.</span></a>
       <a href="#/maquinas" data-view="maquinas" data-mod="maquinas" data-mais="maquinas"><span class="ico">⚙️</span><span class="lbl">Conjuntos e custo</span><span class="lbl-s">Conjuntos</span></a>
       <a href="#/maqcad" data-view="maqcad" data-mod="maquinas" data-mais="maquinas"><span class="ico">🗂️</span><span class="lbl">Cadastro</span><span class="lbl-s">Cadastro</span></a>
-      <a href="#/cotacao" data-view="cotacao" data-mod="planejamento"><span class="ico">🏷️</span><span class="lbl">Cotação</span><span class="lbl-s">Cotação</span></a>
-      <a href="#/precos" data-view="precos" data-mod="precos"><span class="ico">💲</span><span class="lbl">Preços</span><span class="lbl-s">Preços</span></a>
-      <a href="#/insumos" data-view="insumos" data-mod="precos"><span class="ico">➕</span><span class="lbl">Cadastrar insumos</span><span class="lbl-s">Insumos</span></a>
-      <a href="#/maquinas" data-view="maquinas" data-mod="planejamento"><span class="ico">🚜</span><span class="lbl">Máquinas</span><span class="lbl-s">Máquinas</span></a>
-      <a href="#/dre" data-view="dre" data-mod="planejamento"><span class="ico">💰</span><span class="lbl">DRE Orçada</span><span class="lbl-s">DRE</span></a>
-      <a href="#/resultados" data-view="resultados" data-mod="planejamento"><span class="ico">📈</span><span class="lbl">Resultados</span><span class="lbl-s">Result.</span></a>
       <a href="#/campopainel" data-view="campopainel" data-mod="campo"><span class="ico">📋</span><span class="lbl">Painel de Campo</span><span class="lbl-s">Painel</span></a>
       <a href="#/timeline" data-view="timeline" data-mod="campo"><span class="ico">📈</span><span class="lbl">Timeline</span><span class="lbl-s">Timeline</span></a>
       <a href="#/campo" data-view="campo" data-mod="campo"><span class="ico">🧑‍🌾</span><span class="lbl">Operação de Campo</span><span class="lbl-s">Campo</span></a>
@@ -3366,11 +3374,11 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
       <a href="#/afericao" data-view="afericao" data-mod="campo" data-mais="campo"><span class="ico">🧮</span><span class="lbl">Aferição</span><span class="lbl-s">Aferir</span></a>
       <a href="#/recomendacao" data-view="recomendacao" data-mod="campo" data-mais="campo"><span class="ico">💊</span><span class="lbl">Recomendação</span><span class="lbl-s">Recom.</span></a>
       <a href="#/misturas" data-view="misturas" data-mod="campo" data-mais="campo"><span class="ico">⚗️</span><span class="lbl">Misturas</span><span class="lbl-s">Mistur.</span></a>
-      <a href="#/catalogo" data-view="catalogo" data-mod="precos campo" data-mais="campo"><span class="ico">🏛️</span><span class="lbl">Catálogo MAPA</span><span class="lbl-s">MAPA</span></a>
-      <a href="#/relatorios" data-view="relatorios" data-mod="campo" data-mais="campo"><span class="ico">📄</span><span class="lbl">Relatórios</span><span class="lbl-s">Relat.</span></a>
+      <a href="#/catalogo" data-view="catalogo" data-mod="planejamento campo" data-mais="planejamento campo"><span class="ico">🏛️</span><span class="lbl">Catálogo MAPA</span><span class="lbl-s">MAPA</span></a>
+      <a href="#/relatorios" data-view="relatorios" data-mod="resultados campo" data-mais="campo"><span class="ico">📄</span><span class="lbl">Relatórios</span><span class="lbl-s">Relat.</span></a>
       <a href="#/mais" class="nav-mais" data-act="navMais" data-mod="campo" hidden><span class="ico">⋯</span><span class="lbl">Mais</span><span class="lbl-s">Mais</span></a>
-      <a href="#/sync" data-view="sync" data-mod="planejamento campo" data-mais="campo"><span class="ico">🔄</span><span class="lbl">Sincronizar</span><span class="lbl-s">Sync</span></a>
-      <a href="#/usuarios" data-view="usuarios" data-mod="planejamento campo precos admin tarefas"><span class="ico">👥</span><span class="lbl">Usuários</span><span class="lbl-s">Usuários</span></a>
+      <a href="#/sync" data-view="sync" data-mod="planejamento resultados campo" data-mais="planejamento campo"><span class="ico">🔄</span><span class="lbl">Sincronizar</span><span class="lbl-s">Sync</span></a>
+      <a href="#/usuarios" data-view="usuarios" data-mod="planejamento resultados campo admin tarefas"><span class="ico">👥</span><span class="lbl">Usuários</span><span class="lbl-s">Usuários</span></a>
     </nav>
     <div class="sidebar-foot">
       <button id="btn-export" class="btn btn-ghost btn-sm" title="Exportar dados (JSON)">⬇ Exportar</button>
@@ -3424,7 +3432,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-432';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-433';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3863,14 +3871,18 @@ function sigHash(str){ let h=0x811c9dc5; for(let i=0;i<str.length;i++){ h^=str.c
 function saveDataCache(d, raw){ const s=raw||JSON.stringify(d); idbSet(DATA_KEY, s).then(()=>{ try{ localStorage.removeItem(DATA_KEY); }catch(e){} }).catch(()=>lsSet(DATA_KEY, s)); }   // v430: IndexedDB (não trava a tela nem enche o localStorage)
 function loadDataCache(){ try{ const s=localStorage.getItem(DATA_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
 function loadDataCacheAsync(){ return idbGet(DATA_KEY).then(s=>{ if(s){ try{ return JSON.parse(s); }catch(e){} } return loadDataCache(); }).catch(()=>loadDataCache()); }
-const MOD_KEY = 'planejamento_modulo';   // 'planejamento' | 'campo' | 'precos' | 'admin' (qual módulo está ativo)
-// a qual módulo cada tela pertence ('both' = aparece nos dois)
-const VIEW_MOD = { inicio:'both', contagem:'both', dashboard:'planejamento', talhoes:'planejamento', talhao:'planejamento',   // v362: contagem física (filha do Estoque)
-  empreendimentos:'planejamento', compras:'planejamento', estoque:'both', cotacao:'planejamento', precos:'precos', insumos:'precos',   // v320: cadastro de insumos
+const MOD_KEY = 'planejamento_modulo';   // módulo de navegação ativo: 'planejamento' | 'resultados' | 'campo' | 'admin' | 'tarefas' | 'maquinas' (v433)
+// v433: MÓDULOS DE NAVEGAÇÃO (o que a pessoa vê no menu) × PERMISSÕES (o que fica gravado em USUÁRIOS APP e o Code.gs confere).
+// As chaves de permissão NÃO mudam ('planejamento','campo','precos','admin','tarefas','maquinas'); o que muda é como o app agrupa as telas:
+//   Planejar (planejamento) = tudo estimado, e absorve as telas do antigo módulo Preços · Resultados (novo, mesma permissão de planejamento) = tudo real
+//   Escritório (admin) · Campo · Máquinas · Equipe (tarefas). Estoque passa a morar só no Escritório.
+// a qual módulo de navegação cada tela pertence ('both' = mais de um; a permissão vem de TELA_PERMS)
+const VIEW_MOD = { inicio:'both', contagem:'admin', dashboard:'planejamento', talhoes:'planejamento', talhao:'planejamento',   // v362: contagem física (filha do Estoque)
+  empreendimentos:'planejamento', compras:'planejamento', estoque:'admin', cotacao:'planejamento', precos:'planejamento', insumos:'planejamento',   // v320: cadastro de insumos · v433: Preços dentro de Planejar
   entradas:'admin', fluxocaixa:'admin', financeiro:'admin', cadastros:'admin', contratos:'admin', receber:'admin', pendencias:'admin',
   tarefas:'tarefas', agenda:'tarefas', calendario:'tarefas', cronograma:'tarefas', equipe:'tarefas',
-  maquinas:'both', dre:'planejamento', resultados:'planejamento', campopainel:'campo', timeline:'campo', relatorios:'campo', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
-  login:'both', conta:'both', usuarios:'both', frota:'maquinas', abastecimento:'maquinas', manutencao:'maquinas', maqcad:'maquinas', checklist:'maquinas' };   // v295 · v340: checklist
+  maquinas:'both', dre:'planejamento', resultados:'resultados', painelsafra:'resultados', patrimonio:'resultados', graos:'resultados', campopainel:'campo', timeline:'campo', relatorios:'both', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
+  login:'both', conta:'both', usuarios:'both', frota:'maquinas', abastecimento:'maquinas', manutencao:'maquinas', maqcad:'maquinas', checklist:'maquinas' };   // v295 · v340: checklist · v433: resultados/painelsafra/patrimonio/graos
 /* ================= LOGIN / ACESSO (perfil ADMIN × OPERADOR, módulos e telas liberados) =================
    A sessão (chave assinada pela planilha) fica no aparelho; vai em TODO pedido à planilha (?s=…).
    A planilha é quem filtra os dados e recusa gravações fora da permissão — aqui só escondemos o que não é seu. */
@@ -3879,8 +3891,15 @@ const SESS_KEY='planejamento_sessao', LOGIN_EXIG_KEY='planejamento_login_exigido
 // Sem menus; só Receber nota / Pendências (+ entrar, conta e configurar). Não mexe no módulo salvo do app normal.
 const EMBED=(()=>{ try{ return new URLSearchParams(location.search).get('embed')||''; }catch(e){ return ''; } })();
 const EMBED_TELAS=['receber','pendencias','login','conta','sync'];
-const MODULOS=['planejamento','campo','precos','admin','tarefas','maquinas'];   // v295: 🚜 Máquinas
-const TELA_PAI={talhao:'talhoes', ocorrencia:'monitoramento', produtividade:'stand', experimento:'mapa', contratos:'entradas', pendencias:'entradas', contagem:'estoque'}, TELAS_LIVRES=['inicio','sync','login','conta'], TELA_MODS={estoque:['planejamento','admin'], contagem:['planejamento','admin'], catalogo:['precos','campo'], maquinas:['planejamento','maquinas']};   // v362: contagem = mesma permissão do Estoque   // v297: Máquinas (conjuntos) também no módulo Máquinas   // Receber nota saiu do Campo: é só do Administrativo · Estoque: Planejamento E Administrativo (mesma tela)
+const MODULOS=['planejamento','resultados','campo','maquinas','admin','tarefas'];   // v433: módulos de navegação (Preços virou telas de Planejar; Resultados virou módulo)
+const PERMS=['planejamento','precos','campo','admin','tarefas','maquinas'];   // chaves de permissão da planilha (USUÁRIOS APP · MODULOS_APP do Code.gs) — não mudam
+const MOD_PERMS={planejamento:['planejamento','precos'], resultados:['planejamento'], campo:['campo'], admin:['admin'], tarefas:['tarefas'], maquinas:['maquinas']};   // quais permissões abrem cada módulo de navegação
+// permissões que liberam cada tela quando não é simplesmente a do módulo (telas compartilhadas ou herdadas)
+const TELA_PERMS={estoque:['admin','planejamento'], contagem:['admin','planejamento'], precos:['precos','planejamento'], insumos:['precos','planejamento'], catalogo:['precos','campo','planejamento'], maquinas:['planejamento','maquinas'], relatorios:['campo','planejamento'],
+  resultados:['planejamento'], painelsafra:['planejamento'], patrimonio:['planejamento'], graos:['planejamento']};   // v297: Máquinas (conjuntos) também no módulo Máquinas · Receber nota é só do Escritório · v433: Estoque continua aberto a quem tem planejamento (link da Demanda), mas mora no Escritório
+const TELA_PAI={talhao:'talhoes', ocorrencia:'monitoramento', produtividade:'stand', experimento:'mapa', contratos:'entradas', pendencias:'entradas', contagem:'estoque'}, TELAS_LIVRES=['inicio','sync','login','conta'];
+function permDoMod(m){ return m==='resultados'?'planejamento':(m==='both'?'planejamento':m); }   // permissão "dona" de um módulo de navegação
+function telaPerms(v){ v=TELA_PAI[v]||v; return TELA_PERMS[v]||[permDoMod(VIEW_MOD[v]||'planejamento')]; }
 function sessao(){ try{ return JSON.parse(localStorage.getItem(SESS_KEY)||'null'); }catch(e){ return null; } }
 function sessSalva(x){ try{ if(x) localStorage.setItem(SESS_KEY, JSON.stringify(x)); else localStorage.removeItem(SESS_KEY); }catch(e){} }
 function sessToken(){ const x=sessao(); return (x&&x.token)||''; }
@@ -3890,29 +3909,36 @@ function setLoginExigido(b){ lsSet(LOGIN_EXIG_KEY, b?'1':'0') }
 function ehAdmin(){ const u=sessUsuario(); return !!(u&&u.perfil==='ADMIN'); }
 function usuProdutor(){ const u=sessUsuario(); return String((u&&u.produtor)||'').replace(/\D/g,''); }   // v348: CPF/CNPJ do produtor ligado ao usuário (Usuários → Produtor deste usuário)
 function nfeSoMeu(){ const p=usuProdutor(); return (p && sessUsuario() && !ehAdmin())?p:''; }   // v348: operador ligado a um produtor vê só as notas desse CPF
-function podeModulo(m){ const u=sessUsuario(); return !u || u.perfil==='ADMIN' || (u.modulos||[]).includes(m); }
+function podeModulo(m){ const u=sessUsuario(); if(!u || u.perfil==='ADMIN') return true; const mods=u.modulos||[]; return (MOD_PERMS[m]||[m]).some(p=>mods.includes(p)); }   // v433: módulo de navegação ← permissões
 // telas de um módulo = itens do menu daquele módulo (sem Sincronizar/Usuários)
 const _navTelasC={};   // v430: o menu é fixo — lê o DOM uma vez por módulo
 function navTelas(m){ if(_navTelasC[m]) return _navTelasC[m]; const r=_navTelasCalc(m); if(r.length) _navTelasC[m]=r; return r; }
-function _navTelasCalc(m){ return Array.from(document.querySelectorAll('#nav a[data-view]')).filter(a=>(a.dataset.mod||'').split(' ').includes(m) && !['sync','usuarios'].includes(a.dataset.view))
+function _navTelasCalc(m){ const vis=new Set(); return Array.from(document.querySelectorAll('#nav a[data-view]')).filter(a=>(a.dataset.mod||'').split(' ').includes(m) && !['sync','usuarios'].includes(a.dataset.view) && !vis.has(a.dataset.view) && vis.add(a.dataset.view))
   .map(a=>({v:a.dataset.view, nome:(a.querySelector('.lbl')||a).textContent.trim()})); }
+// v433: telas que uma PERMISSÃO governa (é a lista que o admin marca em Usuários): todas as telas do menu cuja permissão inclui p
+let _permTelasC={};
+function permTelas(p){ if(_permTelasC[p]) return _permTelasC[p]; const vis=new Set(), r=Array.from(document.querySelectorAll('#nav a[data-view]')).filter(a=>!['sync','usuarios'].includes(a.dataset.view) && !vis.has(a.dataset.view) && vis.add(a.dataset.view) && telaPerms(a.dataset.view).includes(p))
+  .map(a=>({v:a.dataset.view, nome:(a.querySelector('.lbl')||a).textContent.trim()})); if(r.length) _permTelasC[p]=r; return r; }
 function podeTela(v){
   if(TELAS_LIVRES.includes(v)) return true;
   const u=sessUsuario(); if(v==='usuarios') return !!(u&&u.perfil==='ADMIN'); if(v==='cadastros') return !u || u.perfil==='ADMIN';   // v308: Cadastros é só do administrador (sem login exigido, continua aberto)
   if(!u || u.perfil==='ADMIN') return true;
-  v=TELA_PAI[v]||v; const vm=VIEW_MOD[v]; const mods=u.modulos||[], t=u.telas||[];
-  const daTela=(vm==='both'?(TELA_MODS[v]||[]):[vm]).filter(m=>mods.includes(m)); if(!daTela.length) return false;
-  // por módulo: nenhuma tela marcada daquele módulo = todas liberadas
-  return daTela.some(m=>{ const doMod=navTelas(m).map(x=>x.v); return !doMod.some(x=>t.includes(x)) || t.includes(v); });
+  v=TELA_PAI[v]||v; const mods=u.modulos||[], t=u.telas||[];
+  const minhas=telaPerms(v).filter(p=>mods.includes(p)); if(!minhas.length) return false;
+  // por permissão: nenhuma tela marcada daquela permissão = todas liberadas
+  return minhas.some(p=>{ const doPerm=permTelas(p).map(x=>x.v); return !doPerm.some(x=>t.includes(x)) || t.includes(v); });
 }
 // card do Início: quem tem só algumas telas liberadas vê o nome DELAS
 function acessoItensCard(m, itens){ const u=sessUsuario(); if(!u||u.perfil==='ADMIN') return itens;
   const tl=navTelas(m), lib=tl.filter(x=>podeTela(x.v)); return lib.length && lib.length<tl.length ? lib.map(x=>x.nome) : itens; }
 function homeDoModulo(m){ const h=moduleHome(m); if(podeTela(h.replace('#/',''))) return h; const t=navTelas(m).find(x=>podeTela(x.v)); return t?'#/'+t.v:'#/inicio'; }
-function currentModule(){ let m=localStorage.getItem(MOD_KEY); m=(m==='campo'||m==='precos'||m==='admin'||m==='tarefas'||m==='maquinas')?m:'planejamento';
+function currentModule(){ let m=localStorage.getItem(MOD_KEY); m=MODULOS.includes(m)?m:'planejamento';   // v433: 'precos' salvo de versões antigas cai em Planejar
   if(!podeModulo(m)){ const x=MODULOS.find(podeModulo); if(x) m=x; } return m; }
-function moduleHome(m){ return m==='campo'?'#/campopainel':(m==='precos'?'#/precos':(m==='admin'?'#/entradas':(m==='tarefas'?'#/calendario':(m==='maquinas'?'#/frota':'#/dashboard')))); }
-const MOD_INFO = { planejamento:{ico:'📋',nome:'Planejamento'}, campo:{ico:'🧑‍🌾',nome:'Campo'}, precos:{ico:'💲',nome:'Preços'}, admin:{ico:'🗂️',nome:'Administrativo'}, tarefas:{ico:'👷',nome:'Tarefas'}, maquinas:{ico:'🚜',nome:'Máquinas'} };
+const MOD_HOME={planejamento:'#/dashboard', resultados:'#/resultados', campo:'#/campopainel', admin:'#/entradas', tarefas:'#/calendario', maquinas:'#/frota'};
+function moduleHome(m){ return MOD_HOME[m]||'#/dashboard'; }
+const MOD_INFO = { planejamento:{ico:'📋',nome:'Planejar'}, resultados:{ico:'📈',nome:'Resultados'}, campo:{ico:'🧑‍🌾',nome:'Campo'}, admin:{ico:'🗂️',nome:'Escritório'}, tarefas:{ico:'👷',nome:'Equipe'}, maquinas:{ico:'🚜',nome:'Máquinas'} };   // v433: módulos de navegação
+// v433: como cada PERMISSÃO aparece para o administrador (Usuários · Minha conta)
+const PERM_INFO = { planejamento:{ico:'📋',nome:'Planejar',desc:'inclui o módulo Resultados'}, precos:{ico:'💲',nome:'Preços',desc:'só as telas Preços de referência, Cadastrar insumos e Catálogo (dentro de Planejar)'}, campo:{ico:'🧑‍🌾',nome:'Campo',desc:''}, admin:{ico:'🗂️',nome:'Escritório',desc:'notas, estoque, financeiro e cadastros'}, tarefas:{ico:'👷',nome:'Equipe',desc:'calendário, quadro e cronograma'}, maquinas:{ico:'🚜',nome:'Máquinas',desc:''} };
 function applyModule(){
   const m=currentModule();
   document.querySelectorAll('#nav a[data-view]').forEach(a=>{ const mods=(a.dataset.mod||'').split(' '); a.hidden=!mods.includes(m) || !podeTela(a.dataset.view||'');
@@ -5152,7 +5178,7 @@ function comprasPorNotaHtml(regs){
 function filterComprasReg(){ const q=_crNorm(cmpBusca); document.querySelectorAll('#cr-list .cr-item').forEach(d=>{ d.hidden=!!q && !(d.getAttribute('data-busca')||'').includes(q); }); }
 document.addEventListener('change',e=>{ const t=e.target; if(!USU_EDIT) return;
   if(t.dataset && (t.dataset.usumod || t.dataset.usuperfil)){ usuLeForm();
-    if(t.dataset.usumod){ const m=t.dataset.usumod, ms=new Set(USU_EDIT.modulos||[]); if(t.checked) ms.add(m); else ms.delete(m); USU_EDIT.modulos=MODULOS.filter(x=>ms.has(x)); }
+    if(t.dataset.usumod){ const m=t.dataset.usumod, ms=new Set(USU_EDIT.modulos||[]); if(t.checked) ms.add(m); else ms.delete(m); USU_EDIT.modulos=PERMS.filter(x=>ms.has(x)); }
     setTimeout(()=>route({keepScroll:true}),0); } });
 document.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.target.id==='lg-pin'||e.target.id==='lg-login')){ e.preventDefault(); lgEntrar(); } });
 document.addEventListener('input',e=>{ if(e.target.id!=='cr-busca') return; cmpBusca=e.target.value; filterComprasReg(); });
@@ -8505,7 +8531,7 @@ V.cotacao = function(){
     </div></div>
   <div class="toolbar"><div class="search"><input id="q-cot" placeholder="Buscar produto, classe ou fornecedor…"></div>
     <span class="badge badge-muted">${order.length} fornecedor(es) · ${brl0(totalGeral)}${filtroTxt?` · filtro: ${filtroTxt}`:''} · preço ref. = planilha (PORTIFÓLIO), vinda do módulo Preços após <b>Publicar preços</b></span>
-    ${nDif?`<span class="badge cot-dif-badge" title="O módulo Preços tem outro valor para estes produtos. Publique os preços e sincronize; se continuar diferente, a célula VALOR do PORTIFÓLIO foi digitada por cima da fórmula (rode ligarPrecos no Apps Script).">⚠️ ${nDif} preço(s) diferente(s) do módulo Preços</span>${podeModulo('precos')?`<button class="btn btn-outline btn-sm" data-act="pickmod" data-mod="precos">$ Abrir Preços</button>`:''}`:''}
+    ${nDif?`<span class="badge cot-dif-badge" title="O módulo Preços tem outro valor para estes produtos. Publique os preços e sincronize; se continuar diferente, a célula VALOR do PORTIFÓLIO foi digitada por cima da fórmula (rode ligarPrecos no Apps Script).">⚠️ ${nDif} preço(s) diferente(s) do módulo Preços</span>${podeTela('precos')?`<button class="btn btn-outline btn-sm" data-go="#/precos">$ Abrir Preços</button>`:''}`:''}
     <div class="spacer"></div>
     <button class="btn btn-outline btn-sm" id="btn-cot-pdf">🖨 PDF (filtro)</button>
     <button class="btn btn-outline btn-sm" id="btn-cot-csv">⬇ CSV</button></div>
@@ -9686,7 +9712,6 @@ function painelSafraBody(RC){ const rows=simRows(RC), S=RES_UI.sim; if(!rows.len
     <div class="ps-leg"><span><i style="background:#2f6f7e"></i>Receita</span><span><i style="background:#e0a23a"></i>Custos e despesas</span><span><i style="background:#2e7d32"></i>Lucro</span></div>
     ${bars}
     ${safraComparativoHtml(RC, rows)}
-    ${patrimonioHtml(RC)}
     <p class="mut ps-nota">Receita = colhido × preço (informados na tabela abaixo; sem informação, o orçado). Custos = insumos + máquinas + arrendamento + estrutura + impostos e financeiro (premissas da DRE). R$/sc e ponto de equilíbrio só para culturas em sacas de 60 kg.</p>`; }
 // ===== v426: PATRIMÔNIO — balanço (ativo/passivo circulante e não circulante, patrimônio líquido), indicadores e velocímetro de
 // endividamento no Painel da safra. Caixa, a receber e a pagar vêm do Financeiro; estoque de insumos do Estoque (saldo × preço);
@@ -9801,17 +9826,25 @@ V.resultados = function(){
       <td class="num c-more" data-th="Margem orçada">${sgn(r.margOrc)}</td>
       <td class="num" data-th="Margem real">${sgn(r.margReal)}</td>
       <td class="num c-more" data-th="Desvio"><b style="color:${r.desvio>=0?'var(--green)':'var(--red)'}">${r.desvio>=0?'+':''}${brl0(r.desvio)}</b></td></tr>`).join('');
+  // v433: módulo Resultados — esta tela é a tabela por talhão; Painel da safra, Patrimônio e Grãos e vendas têm tela própria
+  const atalhos=`<div class="res-atalhos">${podeTela('painelsafra')?`<a class="btn btn-outline btn-sm" data-go="#/painelsafra">🌾 Painel da safra</a>`:''}${podeTela('patrimonio')?`<a class="btn btn-outline btn-sm" data-go="#/patrimonio">🏛️ Patrimônio</a>`:''}${podeTela('graos')?`<a class="btn btn-outline btn-sm" data-go="#/graos">⚖️ Grãos e vendas</a>`:''}</div>`;
   return `
-  ${painelSafraHtml(RC)}
   <div class="toolbar"><div class="search"><input id="q-res" placeholder="Buscar talhão ou cultura…" autocomplete="off"></div>
     <div class="spacer"></div><span class="badge badge-muted">Informe <b>Colhido/ha</b> e <b>Preço</b> de cada talhão. Impostos, estrutura, financeiro e máquina usam as premissas da <a class="link" data-go="#/dre">DRE</a>.</span></div>
-  ${vendasPainelHtml()}
+  ${atalhos}
   <div class="panel"><div class="panel-head"><h2>Resultado por talhão — Planejado × Realizado</h2><span class="sub">receita − custos = margem</span></div>
     <div class="table-wrap"><table id="res-tbl"><thead><tr><th>Talhão</th><th class="num">Área</th><th class="num">Colhido/ha</th><th class="num c-more">Preço</th><th class="num c-more">Receita</th><th class="num c-more">Insumos</th><th class="num c-more">Máquinas</th><th class="num c-more">Margem orç.</th><th class="num">Margem real</th><th class="num c-more">Desvio</th></tr></thead>
       <tbody>${body}</tbody>
       <tfoot class="tfoot"><tr><td>TOTAL</td><td class="num">${num(tArea)}</td><td></td><td class="c-more"></td><td class="num c-more">${brl0(tRecR)}</td><td class="num c-more">${brl0(tInsR)}</td><td class="num c-more" title="Planejado: ${brl0(tMaqO)}">${brl0(tMaqR)}</td><td class="num c-more">${sgn(tMargO)}</td><td class="num">${sgn(tMargR)}</td><td class="num c-more"><b style="color:${tMargR-tMargO>=0?'var(--green)':'var(--red)'}">${tMargR-tMargO>=0?'+':''}${brl0(tMargR-tMargO)}</b></td></tr></tfoot></table></div></div>
   <p class="mut" style="font-size:11px;text-align:center;margin:10px 0 4px">Margem = Receita − impostos − insumos − máquina − arrendamento − estrutura − financeiro. Insumos <b>realizados</b> vêm das operações concluídas (baixa por volume real, ao custo médio pago nas notas); as não concluídas contam pelo planejado (dose × custo médio do estoque; preço de referência só para produto que ainda não teve nota). <b>Máquinas</b>: operação com início/fim no Campo e máquina com custo-hora real (módulo Máquinas) conta horas × custo-hora real; as outras, o planejado. Enquanto não informar o colhido, usa a produtividade orçada.</p>`;
 };
+// ===== v433: telas do módulo Resultados (antes tudo numa página só em Resultados) =====
+V.painelsafra = function(){ const RC=resultadosCalc(); if(!RC.rows.length) return `<div class="empty">Sem talhões para analisar.</div>`;
+  return painelSafraHtml(RC)+`<p class="mut" style="font-size:11px;text-align:center;margin:6px 0 4px">Colhido/ha e preço de cada talhão são informados em <a class="link" data-go="#/resultados">Resultado por talhão</a>. Balanço e indicadores em <a class="link" data-go="#/patrimonio">Patrimônio</a>.</p>`; };
+V.patrimonio = function(){ const RC=resultadosCalc();
+  return `<div class="panel ps-panel"><div class="ps-body">${patrimonioHtml(RC)}</div></div>
+  <p class="mut" style="font-size:11px;text-align:center;margin:6px 0 4px">Caixa e títulos vêm do Financeiro; estoque de insumos a custo médio das notas; grãos, máquinas, terra e benfeitorias dos Bens e do Cadastro de máquinas. EBITDA e capacidade de pagamento usam o resultado da safra (<a class="link" data-go="#/painelsafra">Painel da safra</a>). Cadastre terra, benfeitorias, veículos e dívidas fora do Financeiro em <b>🏛️ Bens</b>.</p>`; };
+V.graos = function(){ const h=vendasPainelHtml(); return h||`<div class="empty">Ainda sem vendas, contratos ou cargas da balança. As vendas vêm das NF-e de saída conferidas em Notas; contratos e cargas, da balança (Pesagem).</div>`; };
 function filterResultados(){
   const q=(($('#q-res')&&$('#q-res').value)||'').toLowerCase().trim();
   document.querySelectorAll('#res-tbl tbody tr').forEach(tr=>{ const s=tr.getAttribute('data-search')||''; tr.style.display=(!q||s.includes(q))?'':'none'; });
@@ -10113,18 +10146,18 @@ V.inicio = function(){
       <div><div class="entry-title">Planejamento de Safra</div><div class="entry-sub">Safra 2026/2027 · favbalança</div></div></div>
     <h1 class="entry-h">Como você vai usar agora?</h1>
     <div class="entry-cards">
-      ${card('planejamento','📋','Planejamento','Monte e ajuste o plano da safra.',
-        ['Painel','Talhões','Empreendimentos','Demanda de Compras','Estoque','Cotação','Máquinas','DRE','Resultados'],'ec-plan')}
+      ${card('planejamento','📋','Planejar','O que vai acontecer: plano da safra a preço estimado.',
+        ['Painel · Talhões · Culturas','DRE orçada','Demanda de compras · Cotação','Preços de referência · Cadastrar insumos','Máquinas do plano'],'ec-plan')}
+      ${card('resultados','📈','Resultados','O que aconteceu: números reais, pelo custo das notas.',
+        ['Resultado por talhão (real × orçado)','Painel da safra · simulador · comparativo','Patrimônio e indicadores · Bens','Grãos e vendas','Relatórios'],'ec-result')}
       ${card('campo','🧑‍🌾','Campo','Execute e registre as operações na lavoura.',
         ['Operação de Campo','Monitoramento (GPS)','Recomendação de aplicação','Realizado por insumo'],'ec-campo')}
-      ${card('precos','💲','Preços','Componha e mantenha os preços dos insumos.',
-        ['Portfólio do ano','Preços de referência','Composição à vista e a prazo','Histórico por safra'],'ec-precos')}
-      ${card('admin','🗂️','Administrativo',(()=>{ try{ const R=finOk()?finResumo(''):null; return R&&(R.nV||R.n7)?`Controle financeiro e de compras. <b style="color:var(--red)">${R.nV?R.nV+' título(s) vencido(s)':''}${R.nV&&R.n7-R.nV?' · ':''}${R.n7-R.nV>0?(R.n7-R.nV)+' vence(m) em 7 dias':''}</b>`:'Controle financeiro e de compras.'; }catch(e){ return 'Controle financeiro e de compras.'; } })(),
-        ['Compras (entradas de estoque)','Financeiro (títulos a pagar)','Cadastros (produtores, imóveis, contas)'],'ec-admin')}
-      ${card('tarefas','👷','Tarefas','Organize a equipe e as tarefas da safra.',
-        ['Quadro (estilo Trello)','Cronograma (Gantt)','Equipe / operadores'],'ec-tarefas')}
       ${card('maquinas','🚜','Máquinas','Abastecimento, manutenção e custo-hora da frota.',
         ['Abastecimento com horímetro (QR Code)','Plano de preventivas que avisa','Ordens de serviço','Custo-hora real × planejado','Conjuntos e custo por passada'],'ec-maquinas')}
+      ${card('admin','🗂️','Escritório',(()=>{ try{ const R=finOk()?finResumo(''):null; return R&&(R.nV||R.n7)?`Notas, estoque, financeiro e cadastros. <b style="color:var(--red)">${R.nV?R.nV+' título(s) vencido(s)':''}${R.nV&&R.n7-R.nV?' · ':''}${R.n7-R.nV>0?(R.n7-R.nV)+' vence(m) em 7 dias':''}</b>`:'Notas, estoque, financeiro e cadastros.'; }catch(e){ return 'Notas, estoque, financeiro e cadastros.'; } })(),
+        ['Notas · Receber nota · Contratos · Pendências','Estoque (custo real das notas)','Financeiro (títulos, banco, fechamento)','Cadastros (produtores, imóveis, contas)'],'ec-admin')}
+      ${card('tarefas','👷','Equipe','Organize a equipe e as tarefas da safra.',
+        ['Calendário','Quadro (estilo Trello)','Cronograma (Gantt)','Equipe / operadores'],'ec-tarefas')}
     </div>
     <p class="entry-foot">Depois é só usar o botão <b>⇄ Trocar módulo</b> no topo. <span class="mut">v${APP_VERSION}</span></p>
     ${sessUsuario()?`<p class="entry-foot">👤 <b>${esc(sessUsuario().nome)}</b> · <a class="link" data-go="#/conta">minha conta / sair</a>${ehAdmin()?' · <a class="link" data-go="#/usuarios">👥 usuários</a>':''}</p>`:(syncUrl()?`<p class="entry-foot"><a class="link" data-go="#/login">🔐 Entrar com login</a></p>`:'')}
@@ -10188,10 +10221,10 @@ async function lgEntrar(){
 V.conta=function(){
   const u=sessUsuario();
   if(!u) return `<div class="panel"><div class="panel-head"><h2>Minha conta</h2></div><div style="padding:14px">Você não entrou com login. <a class="link" data-go="#/login">Entrar</a></div></div>`;
-  const mods=u.perfil==='ADMIN'?MODULOS:(u.modulos||[]);
+  const mods=(u.perfil==='ADMIN'?PERMS:(u.modulos||[])).filter(m=>PERM_INFO[m]);
   return `<div class="panel"><div class="panel-head"><h2>👤 ${esc(u.nome||u.login)}</h2><span class="sub">login <b>${esc(u.login)}</b> · ${u.perfil==='ADMIN'?'Administrador':'Operador'}</span></div>
-    <div style="padding:12px 14px"><div class="mut" style="font-size:12px;margin-bottom:6px">Módulos liberados</div>
-      <div class="usu-chips">${mods.map(m=>`<span class="usu-chip">${MOD_INFO[m].ico} ${esc(MOD_INFO[m].nome)}</span>`).join('')||'<span class="mut">nenhum</span>'}</div>
+    <div style="padding:12px 14px"><div class="mut" style="font-size:12px;margin-bottom:6px">Permissões liberadas</div>
+      <div class="usu-chips">${mods.map(m=>`<span class="usu-chip">${PERM_INFO[m].ico} ${esc(PERM_INFO[m].nome)}</span>`).join('')||'<span class="mut">nenhum</span>'}</div>
       ${u.perfil!=='ADMIN'&&(u.telas||[]).length?`<div class="mut" style="font-size:12px;margin:10px 0 4px">Telas: ${esc((u.telas||[]).map(v=>TITLES[v]||v).join(', '))}</div>`:''}</div></div>
   <div class="panel"><div class="panel-head"><h2>Trocar meu PIN</h2></div>
     <div class="app-grid" style="padding:12px 14px">
@@ -10224,10 +10257,10 @@ async function usuCarregar(){
   if(/#\/usuarios/.test(location.hash)) route({keepScroll:true});
 }
 function usuForm(){ const e=USU_EDIT, novo=!e.loginAntigo;
-  const mods=MODULOS.map(m=>{ const on=(e.modulos||[]).includes(m), tl=navTelas(m);
-    return `<div class="usu-mod ${on?'on':''}"><label class="usu-modh"><input type="checkbox" data-usumod="${m}"${on?' checked':''}${e.perfil==='ADMIN'?' disabled':''}> ${MOD_INFO[m].ico} <b>${esc(MOD_INFO[m].nome)}</b></label>
+  const mods=PERMS.map(m=>{ const on=(e.modulos||[]).includes(m), tl=permTelas(m), I=PERM_INFO[m];   // v433: uma caixa por PERMISSÃO (chave da planilha); telas = as que essa permissão governa
+    return `<div class="usu-mod ${on?'on':''}"><label class="usu-modh"><input type="checkbox" data-usumod="${m}"${on?' checked':''}${e.perfil==='ADMIN'?' disabled':''}> ${I.ico} <b>${esc(I.nome)}</b>${I.desc?` <small class="mut">· ${esc(I.desc)}</small>`:''}</label>
       ${on&&e.perfil!=='ADMIN'?`<div class="usu-telas">${tl.map(t=>`<label><input type="checkbox" data-usutela="${t.v}"${(e.telas||[]).includes(t.v)?' checked':''}> ${esc(t.nome)}</label>`).join('')}
-        <div class="mut usu-dica">Nenhuma marcada = <b>todas</b> as telas de ${esc(MOD_INFO[m].nome)}.</div></div>`:''}</div>`; }).join('');
+        <div class="mut usu-dica">Nenhuma marcada = <b>todas</b> as telas de ${esc(I.nome)}.</div></div>`:''}</div>`; }).join('');
   return `<div class="panel usu-form"><div class="panel-head"><h2>${novo?'Novo usuário':'Editar '+esc(e.nome||e.login)}</h2><div class="spacer"></div><button class="btn btn-ghost btn-sm" data-act="usuCancelar">Cancelar</button></div>
     <div class="app-grid" style="padding:12px 14px">
       <label>Nome<input id="usu-nome" class="txt" value="${esc(e.nome||'')}" placeholder="ex.: João da Silva"></label>
@@ -10252,7 +10285,7 @@ V.usuarios=function(){
   const avisoLogin=(!loginExigido()&&USU_LISTA.length)?`<div class="nfe-aviso warn" style="margin:0 0 10px">🔓 <b>EXIGIR LOGIN está em NÃO</b> na aba CONFIG APP da planilha: quem tiver a URL do app entra sem senha (o Financeiro e os cadastros já ficam escondidos para quem não entrou, mas o resto do app abre). Com usuários cadastrados, mude para <b>SIM</b>.</div>`:'';   // v311
   const rows=USU_LISTA.map(u=>{ const mods=u.perfil==='ADMIN'?['todos']:(u.modulos||[]);
     return `<div class="usu-row${u.ativo?'':' off'}"><div class="usu-quem"><b>${esc(u.nome||u.login)}</b><small>${esc(u.login)} · ${u.perfil==='ADMIN'?'<span class="uc-adm">ADMIN</span>':'operador'}${u.ativo?'':' · <span class="usu-off">desativado</span>'}</small></div>
-      <div class="usu-chips">${mods.map(m=>m==='todos'?'<span class="usu-chip">tudo</span>':`<span class="usu-chip">${MOD_INFO[m].ico} ${esc(MOD_INFO[m].nome)}</span>`).join('')||'<span class="mut">nada liberado</span>'}
+      <div class="usu-chips">${mods.map(m=>m==='todos'?'<span class="usu-chip">tudo</span>':(PERM_INFO[m]?`<span class="usu-chip">${PERM_INFO[m].ico} ${esc(PERM_INFO[m].nome)}</span>`:'')).join('')||'<span class="mut">nada liberado</span>'}
         ${u.perfil!=='ADMIN'&&(u.telas||[]).length?`<span class="usu-chip t">${u.telas.length} tela(s)</span>`:''}${u.produtor?`<span class="usu-chip p" title="vê só as notas deste produtor">👤 ${esc((DATA&&DATA.financeiro)?nfeProdutorTxt(u.produtor).nome:nfeDocFmt(u.produtor))}</span>`:''}</div>
       <div class="usu-ult mut">${u.ultimo?'último acesso '+esc(u.ultimo):'nunca entrou'}</div>
       <button class="btn btn-outline btn-sm" data-act="usuEditar" data-login="${esc(u.login)}">Editar</button></div>`; }).join('');
@@ -15594,11 +15627,11 @@ V.sync = function(){
 };
 
 /* ================= ROUTER ================= */
-const TITLES={contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
+const TITLES={painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
 // ---- redesenho PARCIAL: na MESMA tela (edição, sincronização) troca só o que mudou ----
 // Antes: cada número editado jogava fora a tela inteira (Estoque ~6.900 elementos ≈ 2 s num celular médio)
 // e o próximo campo perdia o foco. Telas com mapa/câmera continuam com o redesenho completo.
-const MORPH_VIEWS=new Set(['misturas','estoque','talhao','talhoes','campo','compras','cotacao','dashboard','dre','resultados','maquinas','empreendimentos','recomendacao','precos','sync','entradas','afericao','stand','ocorrencia','produtividade']);
+const MORPH_VIEWS=new Set(['misturas','estoque','talhao','talhoes','campo','compras','cotacao','dashboard','dre','resultados','painelsafra','patrimonio','maquinas','empreendimentos','recomendacao','precos','sync','entradas','afericao','stand','ocorrencia','produtividade']);
 let _lastArg=null;
 function morphSyncField(o, nw){
   if(o===document.activeElement) return;                       // não mexe no campo em que a pessoa está
