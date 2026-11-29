@@ -2,9 +2,19 @@
 """Gera app/planejamento_app.html: versão autocontida (HTML+CSS+JS+dados em 1 arquivo),
 que abre direto no navegador sem servidor. Uso: python3 scripts/build_singlefile.py
 """
-import os
+import os, re
 A = "app"
-html = open(os.path.join(A, "index.html"), encoding="utf-8").read()
+# v430: index.html carrega styles.css?v=<APP_VERSION> e app.js?v=<APP_VERSION> — aqui o número é alinhado com o app.js
+_js0 = open(os.path.join(A, "app.js"), encoding="utf-8").read()
+_m = re.search(r"APP_VERSION\s*=\s*'([^']+)'", _js0)
+APP_VER = _m.group(1) if _m else ""
+_idx_path = os.path.join(A, "index.html")
+_idx = open(_idx_path, encoding="utf-8").read()
+_idx2 = re.sub(r'(styles\.css|app\.js)\?v=[^"\']+', lambda mm: f"{mm.group(1)}?v={APP_VER}", _idx)
+if _idx2 != _idx:
+    open(_idx_path, "w", encoding="utf-8").write(_idx2)
+    print(f"OK -> {_idx_path} (?v={APP_VER})")
+html = _idx2
 css  = open(os.path.join(A, "styles.css"), encoding="utf-8").read()
 js   = open(os.path.join(A, "app.js"), encoding="utf-8").read()
 data = open(os.path.join(A, "data.json"), encoding="utf-8").read()
@@ -20,8 +30,8 @@ assert LIM_FETCH in js, "app.js: carregador de limites.json não encontrado"
 js = js.replace(LIM_FETCH, "Promise.resolve(window.__LIMITES__||{})")
 js = "window.__LIMITES__=" + lim + ";\n" + js
 
-CSS_LOADER = """<script>document.write('<link rel="stylesheet" href="styles.css?t=' + Date.now() + '">');</script>"""
-JS_LOADER  = """<script>document.write('<script src="app.js?t=' + Date.now() + '"><\\/script>');</script>"""
+CSS_LOADER = f'<link rel="stylesheet" href="styles.css?v={APP_VER}">'
+JS_LOADER  = f'<script src="app.js?v={APP_VER}"></script>'
 assert CSS_LOADER in html and JS_LOADER in html, "index.html: carregadores de CSS/JS não encontrados"
 html = html.replace(CSS_LOADER, f"<style>\n{css}\n</style>")
 html = html.replace(JS_LOADER, f"<script>\n{js}\n</script>")

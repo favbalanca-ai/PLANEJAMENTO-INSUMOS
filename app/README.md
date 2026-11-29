@@ -210,6 +210,19 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Revisão de velocidade, fase 2 (v430)** — (1) **Cache por versão e app offline**: `index.html` carrega
+  `styles.css?v=<APP_VERSION>` e `app.js?v=<APP_VERSION>` (o `scripts/build_singlefile.py` alinha o número); o
+  `sw.js` (`cache-v71`) guarda cópia: página, `version.json`, `data.json` e `limites.json` rede-primeiro com cópia
+  de reserva; JS/CSS versionados cópia-primeiro (versão nova = endereço novo, baixado uma vez); catálogos `agrofit/`
+  e imagens cópia-primeiro com atualização por trás. Sem internet o app abre do cache. (2) **Memória de cálculo por
+  tela** (`memo` em `_M`): `estoqueEntradas`/`estoqueSaidas` por local, `maqTodas` (devolve cópia), `tanqueSaldo`,
+  `maqCustos` por máquina, `finMovimentos`, `finBaixasDe` por índice de título, `navTelas` por módulo. (3) **Avisos**
+  (`notifAtualiza`) rodam antes de zerar `_M` e usam `notifItensCache` (refaz só quando `_ovVer` muda — bump em
+  `saveOverrides`, `saveRecom` e na puxada — ou a cada 30 s). (4) **Puxada grava uma vez**: `applyPulledData` segura
+  `saveOverrides` (`_ovHold`) e grava no fim. (5) **Dados da planilha no IndexedDB** (`saveDataCache`/
+  `loadDataCacheAsync`, com `localStorage` de reserva); ao abrir pela cópia, `dadosDaPlanilha=true` (o envio não
+  puxa de novo antes). (6) Simulador redesenha no próximo quadro com memória; contagem física grava 0,5 s após a
+  última tecla (`_contSaveT`).
 - **Revisão de erros, fase 1 (v429)** — (1) **Contratos** sem NF-e configurada entrava num ciclo infinito de
   redesenho (a rota pedia a lista, recebia `null` e redesenhava) e congelava o app; agora só redesenha quando a lista
   chega (`_ctrCarregando`). (2) **Fechamento do Financeiro** quebrava: `pend` (lançamentos do extrato pendentes no
