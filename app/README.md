@@ -210,6 +210,18 @@ arquivo único `planejamento_app.html` para abrir localmente.
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Revisão de erros, fase 1 (v429)** — (1) **Contratos** sem NF-e configurada entrava num ciclo infinito de
+  redesenho (a rota pedia a lista, recebia `null` e redesenhava) e congelava o app; agora só redesenha quando a lista
+  chega (`_ctrCarregando`). (2) **Fechamento do Financeiro** quebrava: `pend` (lançamentos do extrato pendentes no
+  período) não existia em `fechChecklist`. (3) **Data de hoje em UTC**: 19 usos de `toISOString().slice(0,10)` viraram
+  `_hojeISO()` (depois das 21h gravava o dia seguinte em operação concluída, chuva, monitoramento, tarefas).
+  (4) **Números pt-BR**: `numv` (preços de referência: "1.250,00" virava 1,25), `vozLer`, `invNum` e o cadastro de
+  insumos (tiravam todos os pontos: "1234.5" virava 12345) agora usam `numBR`. (5) **Pull**: todos os `*ApplyPulled`
+  calculam "havia coisa local pendente?" **antes** de mesclar o que chegou (antes, toda puxada com novidade virava
+  pendente, reenviava o eco e mostrava "1 alteração" falsa). (6) **Pendências**: `_pendingInfo` percorre todos os
+  `LOTE_TIPOS` (máquinas, OS, contagens, transferências, recomendações, misturas, bens…); `loteEnviar` devolve à fila
+  o que falhou e, sem rede, tenta de novo em 30 s. (7) `syncPull` devolve `false` quando ocupado/sem URL (o portão
+  mostrava "Sincronizado" sem puxar); `lsSet` nos `setItem` que ainda estavam sem proteção.
 - **Painel da ficha da máquina (v428)** — a ficha (`maqFichaOpen`) abre com `maqFichaPainelHtml`: cartão de
   **patrimônio** (`maqPatrimonio`: data e valor de aquisição, residual, vida útil em anos e/ou horas, depreciação por
   ano e acumulada — linear por anos desde a aquisição quando há `vidaAnos`; senão pelas horas usadas sobre `vidaH` —,

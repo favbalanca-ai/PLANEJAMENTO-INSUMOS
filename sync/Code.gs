@@ -28,6 +28,7 @@ function N(v){
   if (typeof v === 'number') return isFinite(v) ? Math.round(v * 1e4) / 1e4 : 0;
   var s = String(v == null ? '' : v).trim(); if (!s) return 0;
   if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');   // vírgula = decimal; ponto = milhar
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');   // v429: "1.500" (só pontos de milhar) = 1500, não 1,5
   var n = parseFloat(s); return isFinite(n) ? Math.round(n * 1e4) / 1e4 : 0;
 }
 
@@ -502,12 +503,12 @@ function bulaIa_(p){
   if (!d){ var c2 = chamada(systemCurto, 4000); if (!c2.d) return { erro:c1.erro + ' (tentei de novo só com a ficha: ' + c2.erro + ')' }; d = c2.d; aviso = 'Bula extensa: a IA preencheu a ficha e as doses das principais culturas, sem a lista de alvos (' + c1.erro + ').'; }
   else if (d._cortada) aviso = 'Bula extensa: a lista de culturas/alvos pode ter ficado incompleta.';
   var r = _bulaIaSaneia_(d, produto); if (r.erro) return r; if (aviso) r.aviso = aviso;
-  try { var ex = {}; ex[r.extra.key] = r.extra; writeMapApp(CATEXTRA_SHEET, ex); } catch (e) { r.aviso = (r.aviso ? r.aviso + ' · ' : '') + 'catálogo extra não gravado: ' + e; }
+  try { var ex = {}; ex[r.extra.key] = r.extra; var lkx = LockService.getScriptLock(); if (!lkx.tryLock(8000)) throw new Error('planilha ocupada'); try { writeMapApp(CATEXTRA_SHEET, ex); } finally { lkx.releaseLock(); } } catch (e) { r.aviso = (r.aviso ? r.aviso + ' · ' : '') + 'catálogo extra não gravado: ' + e; }   // v429: grava com a trava (o resto da leitura da bula roda fora dela)
   return r;
 }
 // só aceita o que faz sentido; monta a ficha (campos de BULA_CAMPOS do app) e o registro do catálogo (formato do produtos.json)
 function _bulaIaSaneia_(d, produto){ d = d && typeof d === 'object' ? d : {};
-  var num = function(v){ if (typeof v === 'number') return isFinite(v) ? v : 0; var s = S(v).replace(/\./g, '').replace(',', '.').replace(/[^\d.\-]/g, ''); var n = parseFloat(s); return isFinite(n) ? n : 0; };
+  var num = function(v){ return _numIa_(S(v).replace(/[^\d.,\-]/g, '')); };   // v429: "0.5" é meio, não cinco (ponto decimal do prompt)
   var ings = (Array.isArray(d.ingredientes) ? d.ingredientes : []).map(function(x){ x = x || {}; return { nome:S(x.nome).slice(0, 80), grupo:S(x.grupo_quimico).slice(0, 60), conc:S(x.conc).slice(0, 30) }; }).filter(function(x){ return x.nome; });
   if (!ings.length) return { erro:'a IA não encontrou o ingrediente ativo na bula' };
   var culturas = (Array.isArray(d.culturas) ? d.culturas : []).map(function(c){ c = c || {}; return { cultura:S(c.cultura).slice(0, 60), alvos:(Array.isArray(c.alvos) ? c.alvos : []).map(function(a){ if (typeof a === 'string') return [S(a).slice(0, 80), '']; a = a || {}; return [S(a.alvo).slice(0, 80), S(a.nome_cientifico).slice(0, 80)]; }).filter(function(a){ return a[0]; }),   // v382: alvo pode vir só como texto
@@ -2368,7 +2369,8 @@ function nfeIaClassificar_(chave, forcar){
   var ia; try { var j = JSON.parse(body), texto = ((j.content || []).map(function(c){ return c.text || ''; }).join('')).replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim(); ia = JSON.parse(texto.slice(texto.indexOf('{'), texto.lastIndexOf('}') + 1)); }
   catch (e) { return { ok:false, erro:'IA respondeu fora do formato' }; }
   ia = iaSaneia_(ia, itens, prods); ia.em = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm'); ia.modelo = IA_MODELO;
-  _setCells_(t, row, { 'IA':JSON.stringify(ia).slice(0, 45000), 'IA EM':new Date() });
+  var row2 = _nfeLinha_(t, chave);   // v429: a linha pode ter mudado enquanto a IA respondia
+  if (row2) _setCells_(t, row2, { 'IA':JSON.stringify(ia).slice(0, 45000), 'IA EM':new Date() }); else ia.naoGravou = 1;
   return { ok:true, ia:ia };
 }
 // só aceita o que existe: produto entre os do portfólio, destino/tipo da lista, números válidos
@@ -2823,7 +2825,7 @@ function applyEditsBatch(edits, out){
     var t = ed.type;
     if (t === 'addtalhao') novos.push(ed);
     else if (t === 'deltalhao') remove.push(ed);
-    else if (t === 'estoque' || t === 'preco' || t === 'pedido' || t === 'custoIni' || t === 'addprod') port.push(ed);
+    else if ((t === 'estoque' && !ed.talhao) || t === 'preco' || t === 'pedido' || t === 'custoIni' || t === 'addprod') port.push(ed);   // v429: estoque COM talhão é a coluna ESTOQUE da ÁREA PLANTIO (regra de baixo)
     else if (t === 'area' || t === 'produtividade' || t === 'empreendimento' || t === 'emp_safrinha' || t === 'prod_safrinha' || t === 'estoque') area.push(ed);   // v360: estoque de baixa
     else if (ed.talhao) { (byTalhao[ed.talhao] = byTalhao[ed.talhao] || []).push(ed); }
     else { out.fail++; if (out.msgs.length < 10) out.msgs.push('tipo/sem talhão: ' + t); }
@@ -3284,7 +3286,7 @@ function cachePutK_(pfx, str, ttl){
 function cacheGen_(k){ try { return CacheService.getScriptCache().get(k) || ''; } catch (e) { return ''; } }
 function cacheNovaGen_(keys){ try { var o = {}, g = String(Date.now()) + Math.random(); keys.forEach(function(k){ o[k] = g; }); CacheService.getScriptCache().putAll(o, 21600); } catch (e) {} }
 // que chaves do pacote APP cada gravação (payload __x) muda. Fora da lista = todas (seguro). [] = nenhuma (login, fotos, link curto…)
-var NFE_KEYS_ = ['nfe_resumo','nfe_estados','movimentacao','compras_app','depara_nfe','financeiro','manutencao','vendas'];   // financeiro: classificar/cancelar nota mexe nos títulos
+var NFE_KEYS_ = ['nfe_resumo','nfe_estados','movimentacao','compras_app','depara_nfe','financeiro','manutencao','vendas','abast_app'];   // v429: diesel da nota mexe no tanque   // financeiro: classificar/cancelar nota mexe nos títulos
 var SEM_TRAVA_ = { __campoFoto:1, __bulaArquivo:1, __bulaBaixar:1, __nfeFoto:1, __finArquivo:1, __bancoIa:1, __bulaIa:1, __misturaIa:1 };   // só Drive/UrlFetch: não precisam da trava de gravação · v351: leitura da bula (rede) · v357: parecer da mistura
 var APP_INVALIDA_ = { __login:[], __trocarPin:[], __usuarios:[], __recomLink:[], __campoFoto:[], __bulaArquivo:[], __bulaBaixar:[], __nfeFoto:[], __bulaIa:['catalogo_extra'], __vozIa:[], __vozAudio:[], __assistenteIa:[], __misturaIa:[],
   __retorno:['retornos'], __entradas:['movimentacao','compras_app'], __entrada:['movimentacao','compras_app'], __saida:['movimentacao'],
@@ -3293,7 +3295,7 @@ var APP_INVALIDA_ = { __login:[], __trocarPin:[], __usuarios:[], __recomLink:[],
   __afericao:['afericoes_app'], __ocorrencia:['ocorrencias_app'], __monit:['monit_app'], __mistura:['misturas_app'], __bula:['bulas_app'], __produtividade:['produtividade_app'],
   __recom:['recom_app'], __stand:['stand_app'], __limites:['limites_app'], __experimentos:['experimentos_app'], __opplan:['opplan_app'], __conjunto:['conjuntos_app'], __titulo:['financeiro'], __cadFin:['financeiro','pesagem'], __baixa:['financeiro'], __finArquivo:[], __concilia:['financeiro'], __bancoIa:[], __fechamento:['financeiro'], __maqCad:['maquinas_app'], __abastecimento:['abast_app'], __osMaq:['os_app'], __checklist:['checklist_app'], __safraFecho:['safras_app'], __bens:['bens_app'], __transferencia:['movimentacao','transferencias_app'], __movAvulso:['movimentacao','movimentos_app'], __contagem:['movimentacao','contagens_app'] };   // v361 · v362
 function _gaKeys_(keys){ return keys.map(function(k){ return 'ga_' + k; }); }
-function cacheClear(){ cacheNovaGen_(['gb_'].concat(_gaKeys_(APP_TODAS_))); try { var c = CacheService.getScriptCache(); c.removeAll(['pb_meta','pb_ts','pa_meta','pd_meta','lg_cfg','lg_usu'].concat(APP_TODAS_.map(function(k){ return 'pa_' + k + '_meta'; }), APP_TODAS_.map(function(k){ return 'pa_' + k + '_ts'; }))); } catch (e) {} }
+function cacheClear(){ cacheNovaGen_(['gb_'].concat(_gaKeys_(APP_TODAS_))); try { var c = CacheService.getScriptCache(); c.removeAll(['pb_meta','pb_ts','pa_meta','pd_meta','lg_cfg','lg_usu','lg_nusu'].concat(APP_TODAS_.map(function(k){ return 'pa_' + k + '_meta'; }), APP_TODAS_.map(function(k){ return 'pa_' + k + '_ts'; }))); } catch (e) {} }
 function cacheClearAppKeys_(keys){ keys = keys || APP_TODAS_; if (!keys.length) return; cacheNovaGen_(_gaKeys_(keys)); try { CacheService.getScriptCache().removeAll(keys.map(function(k){ return 'pa_' + k + '_meta'; }).concat(keys.map(function(k){ return 'pa_' + k + '_ts'; }))); } catch (e) {} }
 // hash LEVE para a checagem "?h=1": MD5 dos carimbos das partes do cache (+ quem está logado), sem montar o pacote nem
 // calcular MD5 de 1 MB. Parte sem carimbo (vencida/invalidada) → '' = "frio": o app faz o puxar completo direto.
@@ -3647,8 +3649,11 @@ function gravaUm_(payload, acc, cfg, out){
       var exr = writeMapApp('EXPERIMENTOS APP', payload.__experimentos); out.ok = exr.rows;
     } else if (payload && payload.__opplan){          // ordem + nomes das operações (merge por chave)
       var opl = writeMapApp('PLANO OPS APP', payload.__opplan); out.ok = opl.rows;
-    } else {
+    } else if (Array.isArray(payload)) {
       applyEditsBatch(payload, out); base = true;   // edições de campo (dose, estoque, área…): mexem na BASE
+    } else {
+      var kd = Object.keys(payload || {}).filter(function(k){ return k.indexOf('__') === 0; });
+      out.fail = 1; out.msgs.push('tipo desconhecido: ' + (kd.length ? kd.join(', ') : 'payload sem __tipo') + ' — atualize o app ou o Code.gs');   // v429
     }
   } catch(err){ out.fail++; out.msgs.push('erro na planilha: ' + err); }   // v323: conta como falha — antes o app achava que tinha gravado e descartava o pendente
   if (_MAP_ERROS_.length){ out.msgs = out.msgs.concat(_MAP_ERROS_); _MAP_ERROS_ = []; }   // registro grande demais: avisa, o resto foi gravado
