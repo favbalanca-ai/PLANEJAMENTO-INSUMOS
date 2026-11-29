@@ -597,15 +597,28 @@ function assistenteIa_(p){ p = p || {};
     'Termine SEMPRE com uma linha "Fonte: <tela do app>" dizendo de que parte do resumo tirou (ex.: Financeiro → Títulos; Resultados → Painel da safra; Estoque; Campo → Avisos; Máquinas → Frota; Chuva). ' +
     'Se a informação não estiver no resumo, diga que o app não tem esse dado aqui e sugira em qual tela olhar. Nunca invente números nem faça contas que o resumo não sustente; se somar, mostre as parcelas.';
   var messages = []; hist.forEach(function(h){ if (h && h.q && h.a){ messages.push({ role:'user', content:S(h.q).slice(0, 500) }); messages.push({ role:'assistant', content:S(h.a).slice(0, 1500) }); } });
-  messages.push({ role:'user', content:'RESUMO (JSON):\n' + rs + '\n\nPERGUNTA: ' + perg });
-  var payload = { model:IA_MODELO, max_tokens:700, system:system, messages:messages };
-  var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
-  catch (e) { return { erro:'IA sem resposta: ' + e }; }
-  var code = resp.getResponseCode(), body = resp.getContentText();
-  if (code !== 200) return { erro:'IA recusou (HTTP ' + code + '): ' + body.slice(0, 160) };
-  var texto = ''; try { var j = JSON.parse(body); texto = (j.content || []).map(function(c){ return c.text || ''; }).join('').trim(); } catch (e) { return { erro:'IA respondeu fora do formato' }; }
-  if (!texto) return { erro:'IA respondeu vazio' };
-  return { resposta:texto.slice(0, 3000), modelo:IA_MODELO }; }
+  // v431b: se a IA voltar sem texto, tenta de novo com o resumo enxuto (listas cortadas em 6 itens) e guarda o motivo (stop_reason) para o log
+  var tentativa = function(rsX, maxTok){
+    var msgs = messages.concat([{ role:'user', content:'RESUMO (JSON):\n' + rsX + '\n\nPERGUNTA: ' + perg }]);
+    var payload = { model:IA_MODELO, max_tokens:maxTok, system:system, messages:msgs };
+    var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
+    catch (e) { return { erro:'IA sem resposta: ' + e }; }
+    var code = resp.getResponseCode(), body = resp.getContentText();
+    if (code !== 200) return { erro:'IA recusou (HTTP ' + code + '): ' + body.slice(0, 160) };
+    var j; try { j = JSON.parse(body); } catch (e) { return { erro:'IA respondeu fora do formato' }; }
+    var blocos = Array.isArray(j.content) ? j.content : [], texto = blocos.filter(function(c){ return !c.type || c.type === 'text'; }).map(function(c){ return c.text || ''; }).join('').trim();
+    if (texto) return { resposta:texto.slice(0, 3000), modelo:IA_MODELO, stop:S(j.stop_reason) };
+    var diag = 'stop=' + S(j.stop_reason) + ' blocos=' + (blocos.map(function(c){ return c.type; }).join(',') || 'nenhum') + ' tokens=' + ((j.usage && j.usage.input_tokens) || '?') + '/' + ((j.usage && j.usage.output_tokens) || '?') + ' tam=' + rsX.length;
+    return { erro:(j.stop_reason === 'refusal' ? 'a IA recusou responder (filtro de segurança) · ' : 'IA respondeu vazio · ') + diag, vazio:true }; };
+  var r1 = tentativa(rs, 1000); if (!r1.erro) return r1;
+  if (!r1.vazio) return r1;
+  var compacto = ''; try { compacto = JSON.stringify(_astCompacta_(p.resumo || {}, 0)); } catch (e) { compacto = '{}'; }
+  var r2 = tentativa(compacto.slice(0, 30000), 1000); if (!r2.erro) { r2.compacto = 1; return r2; }
+  return { erro:r2.erro + ' (1ª tentativa: ' + r1.erro + ')' }; }
+// listas cortadas em 6 itens, textos em 160 letras, até 5 níveis — para a 2ª tentativa do Assistente
+function _astCompacta_(o, prof){ if (prof > 5) return null; if (Array.isArray(o)) return o.slice(0, 6).map(function(x){ return _astCompacta_(x, prof + 1); });
+  if (o && typeof o === 'object'){ var out = {}, n = 0; for (var k in o){ if (n++ > 40) break; out[k] = _astCompacta_(o[k], prof + 1); } return out; }
+  if (typeof o === 'string') return o.slice(0, 160); return o; }
 // payload __misturaIa: { id, cultura, alvo, calda, adjuvante, produtos:[{produto, ativo, classe, formulacao, tipo, ph, conc, grupo, obs, dose, un}], regras:[...], historico }.
 // Devolve { parecer:{ risco, resumo, pares:[{a,b,risco,motivo,fazer}], ordem:[produtos], ph, avisos:[], modelo } }. Nada é gravado na planilha:
 // o app guarda o parecer na recomendação (e o risco vai para a aba MISTURAS APP quando a aplicação é aprovada).
