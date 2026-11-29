@@ -2753,6 +2753,20 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v436: Insumos dos próximos dias — calendário com janela sombreada, agenda e tabela por produto */
+.cal-cell.px-jan{background:#f3f9f4}
+.cal-ev.px-ev{background:#e4f2e5;border-left-color:var(--green)}.cal-ev.px-ev.late{background:#fdecec;border-left-color:var(--red);color:#c0392b}.cal-ev.px-fora{opacity:.55}
+.cal-ev.px-ev small{color:var(--muted);font-weight:400}
+.px-ag{display:flex;flex-direction:column}
+.px-ag-row{display:grid;grid-template-columns:56px 1fr 16px;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);color:inherit;text-decoration:none;cursor:pointer}
+.px-ag-row:hover{background:var(--bg)}.px-ag-row.late .px-ag-d b{color:var(--red)}
+.px-ag-d{display:flex;flex-direction:column;line-height:1.15}.px-ag-d b{font-size:14px}.px-ag-d small{font-size:10.5px;color:var(--muted)}
+.px-ag-t{display:flex;flex-direction:column;min-width:0;line-height:1.3}.px-ag-t small{font-size:11.5px;color:var(--muted)}.px-ag-t .px-ag-i{color:var(--ink);white-space:normal}
+.px-tbl tr.px-falta td.c-full b{color:var(--red)}
+.pill-wait{background:#fbf1d6;color:#8a6500}
+.px-card{display:block;text-decoration:none;color:inherit;cursor:pointer}.px-card:hover{border-color:var(--teal)}
+.px-leg{font-size:11px;text-align:center;margin:8px 10px 10px}
+.kpi.warn .k-value{color:var(--red)}
 /* v435: Comparativo da safra — cartões Planejamento × Realizado, barra por indicador e tabela de 3 colunas */
 .cp-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
 .cp-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
@@ -3333,6 +3347,8 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .mf-mes{font-size:10.5px}
   .mf-dia{font-size:9.5px}
   .mf-txt b{font-size:10.5px}
+  .px-ag-d b{font-size:11.5px}
+  .px-ag-t small{font-size:9.5px}
   .cp-card h4{font-size:11.5px}
   .cp-cel b{font-size:14px}
   .cp-comp-h h4{font-size:11.5px}
@@ -3361,6 +3377,7 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
       <a href="#/empreendimentos" data-view="empreendimentos" data-mod="planejamento"><span class="ico">🌾</span><span class="lbl">Culturas</span><span class="lbl-s">Culturas</span></a>
       <a href="#/dre" data-view="dre" data-mod="planejamento"><span class="ico">💰</span><span class="lbl">DRE Orçada</span><span class="lbl-s">DRE</span></a>
       <a href="#/compras" data-view="compras" data-mod="planejamento"><span class="ico">🛒</span><span class="lbl">Demanda de compras</span><span class="lbl-s">Demanda</span></a>
+      <a href="#/proximos" data-view="proximos" data-mod="planejamento campo" data-mais="planejamento campo"><span class="ico">📆</span><span class="lbl">Insumos dos próximos dias</span><span class="lbl-s">Próximos</span></a>
       <a href="#/cotacao" data-view="cotacao" data-mod="planejamento" data-mais="planejamento"><span class="ico">🏷️</span><span class="lbl">Cotação</span><span class="lbl-s">Cotação</span></a>
       <a href="#/precos" data-view="precos" data-mod="planejamento"><span class="ico">💲</span><span class="lbl">Preços de referência</span><span class="lbl-s">Preços</span></a>
       <a href="#/insumos" data-view="insumos" data-mod="planejamento" data-mais="planejamento"><span class="ico">➕</span><span class="lbl">Cadastrar insumos</span><span class="lbl-s">Insumos</span></a>
@@ -3456,7 +3473,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-435';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-436';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3902,7 +3919,7 @@ const MOD_KEY = 'planejamento_modulo';   // módulo de navegação ativo: 'plane
 //   Escritório (admin) · Campo · Máquinas · Equipe (tarefas). Estoque passa a morar só no Escritório.
 // a qual módulo de navegação cada tela pertence ('both' = mais de um; a permissão vem de TELA_PERMS)
 const VIEW_MOD = { inicio:'both', contagem:'admin', dashboard:'planejamento', talhoes:'planejamento', talhao:'planejamento',   // v362: contagem física (filha do Estoque)
-  empreendimentos:'planejamento', compras:'planejamento', estoque:'admin', cotacao:'planejamento', precos:'planejamento', insumos:'planejamento',   // v320: cadastro de insumos · v433: Preços dentro de Planejar
+  empreendimentos:'planejamento', compras:'planejamento', proximos:'both', estoque:'admin', cotacao:'planejamento', precos:'planejamento', insumos:'planejamento',   // v320: cadastro de insumos · v433: Preços dentro de Planejar
   entradas:'admin', fluxocaixa:'admin', financeiro:'admin', cadastros:'admin', contratos:'admin', receber:'admin', pendencias:'admin',
   tarefas:'tarefas', agenda:'tarefas', calendario:'tarefas', cronograma:'tarefas', equipe:'tarefas',
   maquinas:'both', dre:'planejamento', resultados:'resultados', painelsafra:'resultados', patrimonio:'resultados', graos:'resultados', comparativo:'resultados', campopainel:'campo', timeline:'campo', relatorios:'both', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
@@ -3919,7 +3936,7 @@ const MODULOS=['planejamento','resultados','campo','maquinas','admin','tarefas']
 const PERMS=['planejamento','precos','campo','admin','tarefas','maquinas'];   // chaves de permissão da planilha (USUÁRIOS APP · MODULOS_APP do Code.gs) — não mudam
 const MOD_PERMS={planejamento:['planejamento','precos'], resultados:['planejamento'], campo:['campo'], admin:['admin'], tarefas:['tarefas'], maquinas:['maquinas']};   // quais permissões abrem cada módulo de navegação
 // permissões que liberam cada tela quando não é simplesmente a do módulo (telas compartilhadas ou herdadas)
-const TELA_PERMS={estoque:['admin','planejamento'], contagem:['admin','planejamento'], precos:['precos','planejamento'], insumos:['precos','planejamento'], catalogo:['precos','campo','planejamento'], maquinas:['planejamento','maquinas'], relatorios:['campo','planejamento'],
+const TELA_PERMS={estoque:['admin','planejamento'], contagem:['admin','planejamento'], proximos:['planejamento','campo'], precos:['precos','planejamento'], insumos:['precos','planejamento'], catalogo:['precos','campo','planejamento'], maquinas:['planejamento','maquinas'], relatorios:['campo','planejamento'],
   resultados:['planejamento'], painelsafra:['planejamento'], patrimonio:['planejamento'], graos:['planejamento'], comparativo:['planejamento']};   // v297: Máquinas (conjuntos) também no módulo Máquinas · Receber nota é só do Escritório · v433: Estoque continua aberto a quem tem planejamento (link da Demanda), mas mora no Escritório
 const TELA_PAI={talhao:'talhoes', ocorrencia:'monitoramento', produtividade:'stand', experimento:'mapa', contratos:'entradas', pendencias:'entradas', contagem:'estoque'}, TELAS_LIVRES=['inicio','sync','login','conta'];
 function permDoMod(m){ return m==='resultados'?'planejamento':(m==='both'?'planejamento':m); }   // permissão "dona" de um módulo de navegação
@@ -8431,6 +8448,48 @@ function comprasFiltradas(base){
   base=base||calcCompras(comprasEmpSel.size?comprasEmpSel:null, comprasTalSel.size?comprasTalSel:null);
   return base.filter(r=>(!comprasClsSel.size||comprasClsSel.has(classeKey(r.classe))) && (!comprasSoComprar||r.comprar>0));
 }
+// ===== v436: INSUMOS DOS PRÓXIMOS DIAS — o que as operações previstas (data = plantio previsto + DAE) vão consumir nos
+// próximos 15/30/60 dias, confrontado com o saldo da fazenda, em pedido, a caminho (NF-e a entregar + em trânsito) e o que
+// já está prometido em recomendações pendentes. Calendário do mês com as operações por dia + tabela por produto. =====
+const PROX_UI={dias:30, mes:''};
+function proxMes(){ if(!PROX_UI.mes) PROX_UI.mes=_hojeISO().slice(0,7); return PROX_UI.mes; }
+// eventos = operações não encerradas com data prevista até o fim da janela (atrasadas entram, marcadas); itens = dose × área que falta fazer
+function proxEventos(dias){ const hoje=_hojeISO(), fim=_diaAdd(hoje, dias), hj=new Date(hoje+'T00:00:00'), out=[];
+  fazTalhoes().forEach(t=>{ campoOpsDoTalhao(t).forEach(o=>{ const r=realOf(o.key); if(opEncerrada(r)) return; const dp=opDataPlan(t.id,o.tagoi,o.op.dap); if(!dp || dp>fim) return;
+    let area=opAreaDe(t,r); try{ area=Math.max(0, area-(opAreaFeita(r)||0)); }catch(e){}
+    const itens=o.items.filter(it=>it.produto && +it.dose>0 && !/^M[ÁA]QUINA/i.test(String((PROD[it.produto]||{}).classe||''))).map(it=>({produto:it.produto, qtd:(+it.dose||0)*area, un:(PROD[it.produto]||{}).un||it.un||''})).filter(x=>x.qtd>0);
+    if(!itens.length) return; const dd=Math.round((new Date(dp+'T00:00:00')-hj)/86400000);
+    out.push({data:dp, dd, atras:dd<0 && !(r&&r.status==='andamento'), and:!!(r&&r.status==='andamento'), t, talNome:tNome(t), op:o.op.nome||('Operação '+(o.oi+1)), seq:o.seq, key:o.key, area, itens}); }); });
+  return out.sort((a,b)=>a.data.localeCompare(b.data)||a.talNome.localeCompare(b.talNome,'pt')); }
+function proxCalc(dias){ const ev=proxEventos(dias), por={};
+  ev.forEach(e=>e.itens.forEach(it=>{ const x=por[it.produto]||(por[it.produto]={produto:it.produto, classe:(PROD[it.produto]||{}).classe||'', un:it.un, nec:0, nOps:0, prox:null}); x.nec+=it.qtd; x.nOps++; if(!x.prox||e.data<x.prox.data) x.prox=e; }));
+  const rows=Object.values(por).map(x=>{ const ne=nfeEstadosDe(x.produto), saldo=saldoEstoqueDe(x.produto,''), ped=pedidoDe(x.produto)||0, caminho=(ne.aEntregar||0)+(ne.emTransito||0); let comp=0; try{ comp=recomComprometido(x.produto)||0; }catch(e){}
+    const falta=Math.max(0, x.nec+comp-saldo-ped-caminho), faltaFaz=Math.max(0, x.nec-Math.max(0,saldo-comp)), preco=precoDe(x.produto)||0;
+    return Object.assign(x, {saldo, ped, caminho, aEntregar:ne.aEntregar||0, emTransito:ne.emTransito||0, comp, falta, faltaFaz, valorFalta:falta*preco, st:falta>0?'falta':(faltaFaz>0?'caminho':'ok')}); })
+    .sort((a,b)=>(b.falta-a.falta)||(b.faltaFaz-a.faltaFaz)||(b.nec*(precoDe(b.produto)||0))-(a.nec*(precoDe(a.produto)||0)));
+  return {ev, rows, dias, nProd:rows.length, nOk:rows.filter(r=>r.st==='ok').length, nCaminho:rows.filter(r=>r.st==='caminho').length, nFalta:rows.filter(r=>r.st==='falta').length, valorFalta:rows.reduce((s,r)=>s+r.valorFalta,0), nOps:ev.length, nAtras:ev.filter(e=>e.atras).length, semData:fazTalhoes().filter(t=>campoOpsDoTalhao(t).some(o=>!opEncerrada(realOf(o.key)) && !opDataPlan(t.id,o.tagoi,o.op.dap))).length}; }
+V.proximos = function(){ const D=PROX_UI.dias, C=proxCalc(D), hoje=_hojeISO(), fim=_diaAdd(hoje,D);
+  const chip=(d)=>`<button class="chip-f${D===d?' on':''}" data-act="proxDias" data-d="${d}">${d} dias</button>`;
+  const kpi=(cls,l,v,sub)=>`<div class="kpi${cls?' '+cls:''}"><div class="k-label">${l}</div><div class="k-value">${v}</div><div class="k-sub">${sub||''}</div></div>`;
+  const kpis=`<div class="kpi-grid">${kpi('accent','Produtos a utilizar',C.nProd,`${C.nOps} operação(ões) até ${fmtDataBR(fim)}${C.nAtras?` · <span style="color:var(--red)">${C.nAtras} atrasada(s)</span>`:''}`)}${kpi('','Com saldo na fazenda',C.nOk,'saldo cobre o período')}${kpi('','Dependem do que está a caminho',C.nCaminho,'em pedido, a entregar ou em trânsito')}${kpi(C.nFalta?'warn':'','Faltam comprar',C.nFalta,C.nFalta?`${brl0(C.valorFalta)} a preço de referência`:'nada faltando 🎉')}</div>`;
+  // calendário do mês
+  const ym=proxMes(), Y=+ym.split('-')[0], M=+ym.split('-')[1], startDow=new Date(Y,M-1,1).getDay(), gridStart=new Date(Y,M-1,1-startDow), byDay={};
+  proxEventos(400).forEach(e=>{ (byDay[e.data]=byDay[e.data]||[]).push(e); });   // o calendário mostra o ano todo; a janela só destaca
+  const dows=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']; let cells='';
+  for(let i=0;i<42;i++){ const d=new Date(gridStart); d.setDate(gridStart.getDate()+i); const k=d.toISOString().slice(0,10), inMonth=d.getMonth()===M-1, items=byDay[k]||[], naJanela=k>=hoje&&k<=fim;
+    const chips=items.slice(0,3).map(e=>`<div class="cal-ev px-ev${e.atras?' late':''}${naJanela||e.atras?'':' px-fora'}" data-go="#/campo/${encodeURIComponent(e.t.id)}" title="${esc(e.op)} · ${esc(e.talNome)} · ${num(e.area)} ha\n${e.itens.map(it=>`${it.produto} ${fmtDose(it.qtd)} ${it.un}`).join('\n')}">${esc(e.itens[0].produto)}${e.itens.length>1?` +${e.itens.length-1}`:''} <small>· ${esc(e.talNome)}</small></div>`).join('');
+    cells+=`<div class="cal-cell${inMonth?'':' cal-off'}${k===hoje?' cal-today':''}${naJanela&&inMonth?' px-jan':''}"><div class="cal-dn">${d.getDate()}</div>${chips}${items.length>3?`<div class="cal-more">+${items.length-3}</div>`:''}</div>`; }
+  const cal=`<div class="panel"><div class="cal-head" style="padding-top:10px"><button class="icon-btn" data-act="proxPrev" title="Mês anterior">‹</button><div class="cal-title">${_MESES_FULL[M-1]} ${Y}</div><button class="icon-btn" data-act="proxNext" title="Próximo mês">›</button><button class="btn btn-outline btn-sm" data-act="proxHoje" style="margin-left:8px">Hoje</button></div>
+    <div class="cal-wrap"><div class="cal-grid">${dows.map(d=>`<div class="cal-dow">${d}</div>`).join('')}${cells}</div></div>
+    <p class="mut px-leg">Dias sombreados = janela de ${D} dias · verde = operação prevista · vermelho = atrasada · toque na operação para abrir o talhão no Campo.</p></div>`;
+  // agenda (lista) da janela — o que o celular lê melhor que a grade
+  const ag=C.ev.length?`<div class="panel"><div class="panel-head"><h2>Operações até ${fmtDataBR(fim)}</h2><span class="sub">${C.ev.length} operação(ões) · toque para abrir o talhão no Campo</span></div><div class="px-ag">${C.ev.map(e=>`<a class="px-ag-row${e.atras?' late':''}" data-go="#/campo/${encodeURIComponent(e.t.id)}"><span class="px-ag-d"><b>${_dtBRc(e.data).slice(0,5)}</b><small>${e.atras?`${-e.dd} d atrás`:e.dd===0?'hoje':e.dd===1?'amanhã':`em ${e.dd} d`}</small></span><span class="px-ag-t"><b>${esc(e.op)}</b>${e.seq==='safrinha'?' <span class="mut">· 2ª</span>':''}<small>${esc(e.talNome)} · ${num(e.area)} ha${e.and?' · em andamento':''}</small><small class="px-ag-i">${e.itens.map(it=>`${esc(it.produto)} <b>${fmtDose(it.qtd)}</b> ${esc(it.un)}`).join(' · ')}</small></span><span class="na-seta">›</span></a>`).join('')}</div></div>`:`<div class="panel"><p class="mut" style="padding:14px">Nenhuma operação prevista até ${fmtDataBR(fim)}${C.semData?`. ${C.semData} talhão(ões) têm operações sem data: informe o plantio previsto no Campo para elas entrarem aqui`:''}.</p></div>`;
+  const stTxt={ok:'<span class="pill pill-ok">saldo cobre</span>', caminho:'<span class="pill pill-wait">depende do que está a caminho</span>', falta:'<span class="pill pill-buy">comprar</span>'};
+  const tab=C.rows.length?`<div class="panel"><div class="panel-head"><h2>Por produto</h2><span class="sub">necessidade dos próximos ${D} dias × saldo, pedido, a caminho e recomendações pendentes</span>${podeTela('compras')?`<div class="spacer"></div><a class="btn btn-outline btn-sm" data-go="#/compras">🛒 Demanda da safra</a>`:''}</div>
+    <div class="table-wrap"><table class="cards-sm rel-uso-t px-tbl"><thead><tr><th>Produto</th><th class="num">Necessidade</th><th class="num">Saldo</th><th class="num c-more">Em pedido</th><th class="num c-more">A caminho</th><th class="num c-more">Em recomendações</th><th class="num">Falta</th><th>Situação</th><th class="c-more">Próxima</th></tr></thead>
+      <tbody>${C.rows.map(r=>`<tr class="px-${r.st}"><td class="c-full"><b>${esc(r.produto)}</b>${r.classe?` <span class="classe-tag">${esc(r.classe)}</span>`:''}</td><td class="num" data-th="Necessidade"><b>${fmtDose(r.nec)}</b> ${esc(r.un)}<br><small class="mut">${r.nOps} op.</small></td><td class="num" data-th="Saldo"><span class="${r.saldo<r.nec?'est-saldo neg':''}">${fmtDose(r.saldo)}</span></td><td class="num c-more" data-th="Em pedido">${r.ped?fmtDose(r.ped):'·'}</td><td class="num c-more" data-th="A caminho" title="a entregar ${fmtDose(r.aEntregar)} · em trânsito ${fmtDose(r.emTransito)}">${r.caminho?fmtDose(r.caminho):'·'}</td><td class="num c-more" data-th="Em recomendações" title="prometido em recomendações enviadas, ainda não aprovadas">${r.comp?fmtDose(r.comp):'·'}</td><td class="num" data-th="Falta">${r.falta>0?`<b style="color:var(--red)">${fmtDose(r.falta)}</b>`:'·'}</td><td data-th="Situação">${stTxt[r.st]}</td><td class="c-more" data-th="Próxima">${r.prox?`${_dtBRc(r.prox.data).slice(0,5)} · ${esc(r.prox.talNome)}`:'—'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="mut ps-nota">Necessidade = dose × área que falta fazer, nas operações previstas até ${fmtDataBR(fim)} (atrasadas incluídas). Falta = necessidade + recomendações pendentes − saldo − em pedido − a caminho. "Depende do que está a caminho": o saldo de hoje não cobre, mas pedido/NF-e cobrem. Preços da falta a referência (Planejar).</p></div>`:'';
+  return `<div class="toolbar"><div class="classe-filter">${chip(15)}${chip(30)}${chip(60)}</div><div class="spacer"></div><span class="badge badge-muted">Operações previstas pelo plantio previsto + DAE de cada talhão${C.semData?` · <span style="color:var(--amber)">${C.semData} talhão(ões) sem data prevista</span>`:''}</span></div>${kpis}${cal}${ag}${tab}`; };
 V.compras = function(){
   const sel=comprasEmpSel, tsel=comprasTalSel;
   const emps=empList().filter(e=>e&&e!=='—');
@@ -8507,6 +8566,7 @@ V.compras = function(){
   </div>
   <div class="toolbar"><div class="search"><input id="q-compra" placeholder="Buscar produto, classe ou fornecedor…"></div>
     <button class="btn btn-primary btn-sm" id="btn-dem-emp-pdf" title="Relatório em PDF da demanda com os filtros atuais (empreendimento, talhão, classe)">🖨 Relatório PDF${filtro?' (filtro)':''}</button>
+    ${podeTela('proximos')?`<a class="btn btn-outline btn-sm" data-go="#/proximos" title="O que as operações previstas vão consumir nos próximos 15/30/60 dias">📆 Próximos dias</a>`:''}
     <div class="spacer"></div><span class="badge badge-muted">${filtro?'Demanda só do que foi selecionado. ':''}A comprar = máx(0; Demanda − Estoque − Em pedido − A caminho). A caminho = NF-e a entregar + em trânsito + pendências de recebimento. A coluna Estoque mostra o saldo real (inicial + compras − aplicado). Estoque e Em pedido são editados na aba Estoque.</span></div>
   <div id="compras-groups">${groupsHtml||'<div class="empty">Sem itens para as culturas selecionadas.</div>'}</div>
   <div class="compras-total"><span>TOTAL A COMPRAR</span><b>${brl0(totalCompra)}</b></div>`;
@@ -14489,6 +14549,7 @@ V.campopainel = function(){
   <div class="fase-bar"><span class="fase-ico">${F.ico}</span><span class="fase-tx"><b>Fase: ${F.lbl}</b><small class="mut"> · ${FS.manual?'escolhida por você':'automático'}</small></span>${faseSel}</div>
   <div class="kpi-grid">${cards.slice(0,5).join('')}</div>
   <div class="kpi-grid">${cards.slice(5).join('')}</div>
+  ${podeTela('proximos')?(()=>{ try{ const C=proxCalc(15); return `<a class="panel px-card" data-go="#/proximos"><div class="panel-head"><h2>📆 Insumos dos próximos 15 dias</h2><span class="sub">${C.nOps?`${C.nOps} operação(ões) · ${C.nProd} produto(s)${C.nFalta?` · <b style="color:var(--red)">${C.nFalta} faltando</b>`:' · saldo cobre'}`:'nenhuma operação prevista'} →</span></div></a>`; }catch(e){ return ''; } })():''}
   <div class="panel"><div class="panel-head"><h2>Atividade recente</h2><span class="sub"><a class="link" data-go="#/timeline">ver tudo →</a></span></div>
     <div class="tl">${ev.slice(0,8).map(tlRow).join('')||'<p class="mut" style="padding:16px">Nenhum evento ainda. Registre monitoramentos, chuva, stand e recomendações nos atalhos abaixo.</p>'}</div></div>
   <div class="panel"><div class="panel-head"><h2>Registrar</h2></div>
@@ -15693,7 +15754,7 @@ V.sync = function(){
 };
 
 /* ================= ROUTER ================= */
-const TITLES={comparativo:'Comparativo da safra',painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
+const TITLES={proximos:'Insumos dos próximos dias',comparativo:'Comparativo da safra',painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
 // ---- redesenho PARCIAL: na MESMA tela (edição, sincronização) troca só o que mudou ----
 // Antes: cada número editado jogava fora a tela inteira (Estoque ~6.900 elementos ≈ 2 s num celular médio)
 // e o próximo campo perdia o foco. Telas com mapa/câmera continuam com o redesenho completo.
@@ -16738,6 +16799,9 @@ document.addEventListener('click',e=>{
     else if(a.act==='tarImport'){ const n=importarOperacoes(); route(); toast(n?`${n} operação(ões) importada(s) como tarefa`:'Nenhuma operação nova para importar'); }
     else if(a.act==='agToggle'){ const t=TAREFAS.tarefas.find(x=>x.id===a.id); if(t && !t.opKey){ t.status=(t.status==='concluida')?'afazer':'concluida'; t._u=tsAgora(); saveTarefas(); route({keepScroll:true}); } }
     else if(a.act==='calEv'){ const t=TAREFAS.tarefas.find(x=>x.id===a.id); if(t){ if(t.opKey){ location.hash='#/campo'; } else { tarefaDraft={...t}; location.hash='#/tarefas'; } } }
+    else if(a.act==='proxDias'){ PROX_UI.dias=+a.d||30; route({keepScroll:true}); }   // v436
+    else if(a.act==='proxPrev'||a.act==='proxNext'){ const Y=+proxMes().split('-')[0], M=+proxMes().split('-')[1]; const d=new Date(Y,M-1+(a.act==='proxNext'?1:-1),1); PROX_UI.mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); route({keepScroll:true}); }
+    else if(a.act==='proxHoje'){ PROX_UI.mes=''; route({keepScroll:true}); }
     else if(a.act==='calPrev'||a.act==='calNext'){ const Y=+calMesAtual().split('-')[0], M=+calMesAtual().split('-')[1]; const d=new Date(Y,M-1+(a.act==='calNext'?1:-1),1); calMes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); route({keepScroll:true}); }
     else if(a.act==='calHoje'){ calMes=null; route({keepScroll:true}); }
     else if(a.act==='funcAdd'){ const nome=(equipeDraft.nome||'').trim(); if(!nome){ toast('Informe o nome'); return; }

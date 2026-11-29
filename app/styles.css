@@ -2736,6 +2736,20 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v436: Insumos dos próximos dias — calendário com janela sombreada, agenda e tabela por produto */
+.cal-cell.px-jan{background:#f3f9f4}
+.cal-ev.px-ev{background:#e4f2e5;border-left-color:var(--green)}.cal-ev.px-ev.late{background:#fdecec;border-left-color:var(--red);color:#c0392b}.cal-ev.px-fora{opacity:.55}
+.cal-ev.px-ev small{color:var(--muted);font-weight:400}
+.px-ag{display:flex;flex-direction:column}
+.px-ag-row{display:grid;grid-template-columns:56px 1fr 16px;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);color:inherit;text-decoration:none;cursor:pointer}
+.px-ag-row:hover{background:var(--bg)}.px-ag-row.late .px-ag-d b{color:var(--red)}
+.px-ag-d{display:flex;flex-direction:column;line-height:1.15}.px-ag-d b{font-size:14px}.px-ag-d small{font-size:10.5px;color:var(--muted)}
+.px-ag-t{display:flex;flex-direction:column;min-width:0;line-height:1.3}.px-ag-t small{font-size:11.5px;color:var(--muted)}.px-ag-t .px-ag-i{color:var(--ink);white-space:normal}
+.px-tbl tr.px-falta td.c-full b{color:var(--red)}
+.pill-wait{background:#fbf1d6;color:#8a6500}
+.px-card{display:block;text-decoration:none;color:inherit;cursor:pointer}.px-card:hover{border-color:var(--teal)}
+.px-leg{font-size:11px;text-align:center;margin:8px 10px 10px}
+.kpi.warn .k-value{color:var(--red)}
 /* v435: Comparativo da safra — cartões Planejamento × Realizado, barra por indicador e tabela de 3 colunas */
 .cp-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
 .cp-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
@@ -3316,6 +3330,8 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .mf-mes{font-size:10.5px}
   .mf-dia{font-size:9.5px}
   .mf-txt b{font-size:10.5px}
+  .px-ag-d b{font-size:11.5px}
+  .px-ag-t small{font-size:9.5px}
   .cp-card h4{font-size:11.5px}
   .cp-cel b{font-size:14px}
   .cp-comp-h h4{font-size:11.5px}
