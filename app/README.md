@@ -214,6 +214,15 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Insumos dos próximos dias (v436)** — tela `#/proximos` (`V.proximos`; menu de Planejar e do Campo, no ⋯ Mais do
+  celular; atalhos na Demanda e no Painel de Campo). Chips 15/30/60 dias (`PROX_UI.dias`). `proxEventos(dias)` =
+  operações não encerradas com data prevista (`opDataPlan` = plantio previsto + DAE) até o fim da janela, atrasadas
+  incluídas, com dose × área que falta fazer por produto (máquinas de fora). `proxCalc` confronta por produto:
+  necessidade × saldo (`saldoEstoqueDe`), em pedido, a caminho (NF-e a entregar + em trânsito) e prometido em
+  recomendações pendentes (`recomComprometido`); situação *saldo cobre* / *depende do que está a caminho* /
+  *comprar* (falta a preço de referência). Indicadores, calendário do mês (janela sombreada, atrasadas em
+  vermelho, chip abre o talhão no Campo), agenda em lista e tabela por produto. Avisa quantos talhões têm
+  operações sem data prevista.
 - **Comparativo da safra (v435)** — tela nova do módulo Resultados (`#/comparativo`, `V.comparativo`): (1) cartões
   **Planejamento × Realizado** (área, produtividade, produção, ponto de equilíbrio); (2) **barra por indicador**
   (seletor `#cmp-ind` com os 11 indicadores de `CMP_IND`, `RES_UI.cmpInd`) com a diferença em valor e %; (3) **tabela**
