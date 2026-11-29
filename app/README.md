@@ -214,6 +214,14 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Comparativo da safra (v435)** — tela nova do módulo Resultados (`#/comparativo`, `V.comparativo`): (1) cartões
+  **Planejamento × Realizado** (área, produtividade, produção, ponto de equilíbrio); (2) **barra por indicador**
+  (seletor `#cmp-ind` com os 11 indicadores de `CMP_IND`, `RES_UI.cmpInd`) com a diferença em valor e %; (3) **tabela**
+  com Orçado p/ safra · Orçado atual · Realizado · Diferença (`cmpMetricas(rows,'orc'|'real')`, `cmpDif`);
+  (4) **📌 Congelar orçamento da safra** (`orcCongelar`): guarda a foto do plano de hoje em `OV.safraFecho` com
+  `id 'orc:<safra>'` e `tipo:'orcamento'` (mesmo canal `__safraFecho` → aba FECHAMENTOS SAFRA; `safraLista` ignora
+  esse tipo), que vira a coluna "Orçado para a safra"; Recongelar substitui, Apagar remove (`orcApagar`). Sem foto,
+  a diferença usa o orçado atual. O **comparativo entre safras** (v418) saiu do Painel da safra e mora nesta tela.
 - **Abas da planilha em grupos (v434)** — só Code.gs: menu **🌱 Planejamento** na planilha com *Organizar abas*
   (ordena e colore por grupo, sem renomear), *…e esconder as internas do app*, *Mostrar todas* e *Desfazer*. O app
   só sobe `GS_ESPERADO` para `2026.11.29-c` (ver `sync/README.md`).

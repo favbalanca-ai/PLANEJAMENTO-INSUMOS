@@ -2736,6 +2736,23 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v435: Comparativo da safra — cartões Planejamento × Realizado, barra por indicador e tabela de 3 colunas */
+.cp-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+.cp-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.cp-card h4{margin:0 0 8px;font-size:14px;padding-bottom:6px;border-bottom:3px solid var(--line);display:inline-block}
+.cp-card.plan h4{border-color:#3b7dd8}.cp-card.real h4{border-color:var(--green)}
+.cp-cels{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+.cp-cel{display:flex;flex-direction:column;min-width:0}.cp-cel small{font-size:11px;color:var(--muted)}.cp-cel b{font-size:17px;line-height:1.2;white-space:nowrap}.cp-cel span{font-size:11px}
+.cp-comp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);margin-bottom:12px}
+.cp-comp-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.cp-comp-h h4{margin:0;font-size:14px}
+.cp-bar-row{display:grid;grid-template-columns:150px 1fr auto;align-items:center;gap:10px;padding:5px 0;font-size:13px}
+.cp-bar-l{color:var(--muted)}.cp-bar{height:10px;background:#eef2f3;border-radius:6px;overflow:hidden}.cp-bar i{display:block;height:100%;border-radius:6px}
+.cp-bar i.orc{background:#9fb3b8}.cp-bar i.real{background:var(--green)}
+.cp-comp-d{font-size:12.5px;font-weight:700;margin-top:4px}.cp-comp-d.up{color:var(--green)}.cp-comp-d.down{color:var(--red)}
+.cp-tbl td.cp-orc,.cp-tbl th.cp-orc{background:#edf4fb}.cp-tbl td.cp-orc2,.cp-tbl th.cp-orc2{background:#f3f7fb}.cp-tbl td.cp-real,.cp-tbl th.cp-real{background:#e9f5ea}
+.cp-tbl td.cp-dif{font-weight:700;white-space:nowrap}.cp-tbl td.cp-dif.up{color:var(--green)}.cp-tbl td.cp-dif.down{color:var(--red)}
+.cp-cong{font-size:12px}
+@media (max-width:640px){ .cp-bar-row{grid-template-columns:1fr;gap:3px} .cp-bar-row b{justify-self:end} .cp-tbl td.cp-un{display:none} }
 /* v433: atalhos do módulo Resultados na tabela por talhão · descrição da permissão em Usuários */
 .res-atalhos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .usu-modh small{font-weight:400;font-size:11px}
@@ -3299,4 +3316,10 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .mf-mes{font-size:10.5px}
   .mf-dia{font-size:9.5px}
   .mf-txt b{font-size:10.5px}
+  .cp-card h4{font-size:11.5px}
+  .cp-cel b{font-size:14px}
+  .cp-comp-h h4{font-size:11.5px}
+  .cp-bar-row{font-size:10.5px}
+  .cp-comp-d{font-size:10px}
+  .cp-cong{font-size:9.5px}
 }
