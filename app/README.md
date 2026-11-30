@@ -214,6 +214,14 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Safra em tudo pela data (v439)** — sem coluna nova: `tituloSafra(t)` = `safraDeData(emissão || vencimento ||
+  pagamento)`; `safraIntervalo(nome)` e `dentroSafra`. **Financeiro → Títulos**: seletor "Safra" (`FIN_UI.safra`,
+  `#fin-safra`; sem filtro, cada linha mostra a safra ao lado da categoria). **Painel do Financeiro**: chips "Safra
+  2025/2026 · Safra 2026/2027" entram como período (`pnPer='safra:<nome>'`, padrão = safra ativa; 12 meses / ano /
+  tudo continuam). **Painel da safra (realizado)**: títulos pagos só da safra ativa pela emissão; combustível, OS e
+  peças das máquinas só com data dentro da safra ativa (`_maqCustosCalc`, sem data não exclui) — isso vale para a
+  Frota também (custos e horas "da safra"). Vendas já entram pela safra de origem (v438) e baixas de insumos pela
+  safra do plano.
 - **Safras e atividades (v438)** — primeiro passo da divisão de custos por **ano-safra** (julho → junho) e por
   **atividade** (centro de custo: Soja, Milho, Sorgo, Feijão, Laranja, Semente de forragem, Bovinos, Geral). Tudo em
   `OV.ativ` → aba **ATIVIDADES APP** (KEY|JSON, payload `__atividades`, merge por `_u`): `safra:<nome>` {ini, fim},
