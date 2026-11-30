@@ -113,7 +113,7 @@ function readBase_(){
 }
 // Parte APP do pacote: UMA chave por aba. Cada chave tem o seu próprio cache (ver currentJson): uma gravação só
 // invalida as chaves que ela mexe (APP_INVALIDA_), e o próximo puxar relê só essas abas — não as 17.
-var APP_TODAS_ = ['bens_app','safras_app','retornos','recom_app','movimentacao','tarefas_app','realizado_app','result_app','opplan_app','limites_app','experimentos_app','afericoes_app','stand_app',
+var APP_TODAS_ = ['ativ_app','bens_app','safras_app','retornos','recom_app','movimentacao','tarefas_app','realizado_app','result_app','opplan_app','limites_app','experimentos_app','afericoes_app','stand_app',
   'ocorrencias_app','monit_app','produtividade_app','bulas_app','misturas_app','compras_app','depara_nfe','nfe_resumo','nfe_estados','precos_app','equipe_sst','config_app','chuva_est','financeiro','manutencao','vendas','pesagem','maquinas_app','abast_app','os_app','conjuntos_app','checklist_app','catalogo_extra','transferencias_app','movimentos_app','contagens_app'];   // v361: transferências entre fazendas · v362: contagens físicas   // v295: módulo Máquinas · v340: checklist pré-uso · v351: catálogo extra (bulas lidas pela IA)
 var APP_TTL_ = { precos_app:21600, equipe_sst:21600, config_app:21600, chuva_est:3600, pesagem:600, nfe_resumo:900, nfe_estados:900, financeiro:900 };   // v431: NF-e e financeiro 15 min (abas também mexidas por gatilho/à mão)   // pesagem: planilha da balança (Pesagem v2), 10 min   // chuva_est: planilha do Monitor de Irrigação, 1 h   // config_app: aba CONFIG APP (Copernicus etc.), 6 h   // planilhas EXTERNAS (banco de preços, SST): 6 h — __precos limpa tudo na hora
 var APP_LER_ = { retornos:function(){ return readRetornos(); }, movimentacao:function(){ return readMovimentacao(); }, tarefas_app:function(){ return readTarefasApp(); },
@@ -133,12 +133,14 @@ var APP_LER_ = { retornos:function(){ return readRetornos(); }, movimentacao:fun
   transferencias_app:function(){ return readMapApp(TRANSF_SHEET); },   // v361
   safras_app:function(){ return readMapApp(SAFRA_FECHO_SHEET); },   // v418
   bens_app:function(){ return readMapApp(BENS_SHEET); },   // v426
+  ativ_app:function(){ return readMapApp(ATIV_SHEET); },   // v438
   movimentos_app:function(){ return readMapApp(MOVAV_SHEET); },   // v384
   recom_app:function(){ return readMapApp(RECOM_APP_SHEET); },   // v401: recomendações compartilhadas
   contagens_app:function(){ return readMapApp(CONTAGEM_SHEET); },   // v362
   conjuntos_app:function(){ return readMapApp(CONJ_SHEET); } };   // v302: conjuntos montados, edições e conjunto por operação
 var MAQ_APP_SHEET = 'MÁQUINAS APP', ABAST_SHEET = 'ABASTECIMENTOS APP', OS_SHEET = 'OS MÁQUINAS APP';   // v295: módulo Máquinas (KEY|JSON como os experimentos)
-var BENS_SHEET = 'BENS APP';   // v426: bens do patrimônio (terra, benfeitorias, grãos armazenados, veículos, dívidas fora do Financeiro) — KEY|JSON
+var BENS_SHEET = 'BENS APP';
+var ATIV_SHEET = 'ATIVIDADES APP';   // v438: safras (ano, início, fim), atividades (Soja, Laranja, Bovinos…) e safra de origem das vendas — KEY|JSON   // v426: bens do patrimônio (terra, benfeitorias, grãos armazenados, veículos, dívidas fora do Financeiro) — KEY|JSON
 var SAFRA_FECHO_SHEET = 'FECHAMENTOS SAFRA';   // v418: foto dos números de cada safra (KEY|JSON) para o comparativo entre safras
 var TRANSF_SHEET = 'TRANSFERÊNCIAS APP';   // v361: transferências de estoque entre fazendas (KEY|JSON); cada uma vira 2 linhas no razão
 var MOVAV_SHEET = 'MOVIMENTOS APP';   // v384: movimentos avulsos (empréstimo, devolução, venda a terceiro, compra sem nota); cada um vira 1 linha no razão
@@ -3156,16 +3158,16 @@ var MODULOS_APP = ['planejamento','campo','precos','admin','tarefas','maquinas']
 // dados (chaves do doGet) que cada módulo precisa, além dos básicos que sempre vão
 var DADOS_SEMPRE = ['safra','produtos','talhoes','planos','maquinas','abas_faltando'];
 var MOD_DADOS = {
-  planejamento:['bens_app','safras_app','config_app','precos_cultura','precos_app','equipe_sst','retornos','recom_app','movimentacao','tarefas_app','realizado_app','result_app','opplan_app','limites_app','experimentos_app','afericoes_app','stand_app','ocorrencias_app','monit_app','produtividade_app','bulas_app','misturas_app','compras_app','nfe_estados','chuva_est','manutencao','vendas','pesagem','conjuntos_app','catalogo_extra','transferencias_app','movimentos_app','contagens_app'],
+  planejamento:['ativ_app','bens_app','safras_app','config_app','precos_cultura','precos_app','equipe_sst','retornos','recom_app','movimentacao','tarefas_app','realizado_app','result_app','opplan_app','limites_app','experimentos_app','afericoes_app','stand_app','ocorrencias_app','monit_app','produtividade_app','bulas_app','misturas_app','compras_app','nfe_estados','chuva_est','manutencao','vendas','pesagem','conjuntos_app','catalogo_extra','transferencias_app','movimentos_app','contagens_app'],
   campo:['config_app','equipe_sst','retornos','recom_app','movimentacao','tarefas_app','realizado_app','opplan_app','limites_app','experimentos_app','afericoes_app','stand_app','ocorrencias_app','monit_app','produtividade_app','bulas_app','misturas_app','chuva_est','vendas','pesagem','conjuntos_app','checklist_app','catalogo_extra','transferencias_app','movimentos_app','contagens_app'],
   precos:['precos_app','bulas_app','catalogo_extra'],
-  admin:['bens_app','safras_app','compras_app','recom_app','depara_nfe','nfe_resumo','nfe_estados','movimentacao','precos_app','financeiro','manutencao','vendas','pesagem','catalogo_extra','transferencias_app','movimentos_app','contagens_app'],
+  admin:['ativ_app','bens_app','safras_app','compras_app','recom_app','depara_nfe','nfe_resumo','nfe_estados','movimentacao','precos_app','financeiro','manutencao','vendas','pesagem','catalogo_extra','transferencias_app','movimentos_app','contagens_app'],
   tarefas:['tarefas_app','equipe_sst','realizado_app','opplan_app','conjuntos_app'],
   maquinas:['config_app','equipe_sst','realizado_app','manutencao','maquinas_app','abast_app','os_app','conjuntos_app','checklist_app'] };   // v295 · v340: checklist_app
 // quem pode GRAVAR cada tipo (payload __x) — módulos
 var GRAVA_MOD = { __precos:['precos'], __flatPrecos:['precos'], __entradas:['admin'], __entrada:['admin'], __saida:['campo','planejamento'], __titulo:['admin'], __cadFin:['admin'], __baixa:['admin'], __finArquivo:['admin'], __concilia:['admin'], __bancoIa:['admin'], __fechamento:['admin'], __maqCad:['maquinas','planejamento'], __conjunto:['planejamento','maquinas','campo'], __abastecimento:['maquinas','campo'], __osMaq:['maquinas'], __checklist:['maquinas','campo'],
   __tarefas:['tarefas','campo','planejamento'], __realizado:['campo','planejamento','tarefas'], __result:['planejamento'], __opplan:['planejamento','campo'],
-  __limites:['campo','planejamento'], __experimentos:['campo','planejamento'], __afericao:['campo','planejamento'], __stand:['campo','planejamento'], __ocorrencia:['campo','planejamento'], __monit:['campo','planejamento'], __campoFoto:['campo','planejamento','maquinas'], __bula:['precos','planejamento','campo'], __bulaArquivo:['precos','planejamento','campo'], __bulaBaixar:['precos','planejamento','campo'], __bulaIa:['precos','planejamento','campo'], __vozIa:['maquinas','campo','planejamento'], __vozAudio:['maquinas','campo','planejamento'], __assistenteIa:['planejamento','campo','precos','admin','tarefas','maquinas'], __misturaIa:['campo','planejamento','precos'], __safraFecho:['planejamento','admin'], __bens:['planejamento','admin'], __transferencia:['planejamento','campo','admin'], __movAvulso:['planejamento','campo','admin'], __contagem:['planejamento','admin'], __renomearProduto:['admin'], __mistura:['campo','planejamento'], __produtividade:['campo','planejamento'], __nfeClassifica:['admin'], __nfeUpload:['admin'], __nfeDepara:['admin'], __nfeReabrir:['admin'], __nfeProdutor:['admin'],
+  __limites:['campo','planejamento'], __experimentos:['campo','planejamento'], __afericao:['campo','planejamento'], __stand:['campo','planejamento'], __ocorrencia:['campo','planejamento'], __monit:['campo','planejamento'], __campoFoto:['campo','planejamento','maquinas'], __bula:['precos','planejamento','campo'], __bulaArquivo:['precos','planejamento','campo'], __bulaBaixar:['precos','planejamento','campo'], __bulaIa:['precos','planejamento','campo'], __vozIa:['maquinas','campo','planejamento'], __vozAudio:['maquinas','campo','planejamento'], __assistenteIa:['planejamento','campo','precos','admin','tarefas','maquinas'], __misturaIa:['campo','planejamento','precos'], __safraFecho:['planejamento','admin'], __bens:['planejamento','admin'], __atividades:['planejamento','admin'], __transferencia:['planejamento','campo','admin'], __movAvulso:['planejamento','campo','admin'], __contagem:['planejamento','admin'], __renomearProduto:['admin'], __mistura:['campo','planejamento'], __produtividade:['campo','planejamento'], __nfeClassifica:['admin'], __nfeUpload:['admin'], __nfeDepara:['admin'], __nfeReabrir:['admin'], __nfeProdutor:['admin'],
   __recebimento:['admin'], __pendencia:['admin'], __nfeFoto:['admin'], __nfeVenda:['admin'], __recomLink:['campo','planejamento'], __recom:['campo','planejamento','admin'] };   // v401   // Receber nota é só do Administrativo
 // edições de campo (lista) — por tipo; o que não está aqui é só do Planejamento
 var EDIT_MOD = { estoque:['admin','planejamento'], pedido:['admin','planejamento'], custoIni:['admin','planejamento'], preco:['precos','planejamento'], addprod:['precos','planejamento'],
@@ -3328,7 +3330,7 @@ var APP_INVALIDA_ = { __login:[], __trocarPin:[], __usuarios:[], __recomLink:[],
   __tarefas:['tarefas_app'], __realizado:['realizado_app'], __result:['result_app'], __nfeDepara:['depara_nfe'],
   __nfeClassifica:NFE_KEYS_, __nfeUpload:NFE_KEYS_, __recebimento:NFE_KEYS_, __pendencia:NFE_KEYS_, __nfeReabrir:NFE_KEYS_, __nfeProdutor:NFE_KEYS_, __nfeVenda:NFE_KEYS_,
   __afericao:['afericoes_app'], __ocorrencia:['ocorrencias_app'], __monit:['monit_app'], __mistura:['misturas_app'], __bula:['bulas_app'], __produtividade:['produtividade_app'],
-  __recom:['recom_app'], __stand:['stand_app'], __limites:['limites_app'], __experimentos:['experimentos_app'], __opplan:['opplan_app'], __conjunto:['conjuntos_app'], __titulo:['financeiro'], __cadFin:['financeiro','pesagem'], __baixa:['financeiro'], __finArquivo:[], __concilia:['financeiro'], __bancoIa:[], __fechamento:['financeiro'], __maqCad:['maquinas_app'], __abastecimento:['abast_app'], __osMaq:['os_app'], __checklist:['checklist_app'], __safraFecho:['safras_app'], __bens:['bens_app'], __transferencia:['movimentacao','transferencias_app'], __movAvulso:['movimentacao','movimentos_app'], __contagem:['movimentacao','contagens_app'] };   // v361 · v362
+  __recom:['recom_app'], __stand:['stand_app'], __limites:['limites_app'], __experimentos:['experimentos_app'], __opplan:['opplan_app'], __conjunto:['conjuntos_app'], __titulo:['financeiro'], __cadFin:['financeiro','pesagem'], __baixa:['financeiro'], __finArquivo:[], __concilia:['financeiro'], __bancoIa:[], __fechamento:['financeiro'], __maqCad:['maquinas_app'], __abastecimento:['abast_app'], __osMaq:['os_app'], __checklist:['checklist_app'], __safraFecho:['safras_app'], __bens:['bens_app'], __atividades:['ativ_app'], __transferencia:['movimentacao','transferencias_app'], __movAvulso:['movimentacao','movimentos_app'], __contagem:['movimentacao','contagens_app'] };   // v361 · v362
 function _gaKeys_(keys){ return keys.map(function(k){ return 'ga_' + k; }); }
 function cacheClear(){ cacheNovaGen_(['gb_'].concat(_gaKeys_(APP_TODAS_))); try { var c = CacheService.getScriptCache(); c.removeAll(['pb_meta','pb_ts','pa_meta','pd_meta','lg_cfg','lg_usu','lg_nusu'].concat(APP_TODAS_.map(function(k){ return 'pa_' + k + '_meta'; }), APP_TODAS_.map(function(k){ return 'pa_' + k + '_ts'; }))); } catch (e) {} }
 function cacheClearAppKeys_(keys){ keys = keys || APP_TODAS_; if (!keys.length) return; cacheNovaGen_(_gaKeys_(keys)); try { CacheService.getScriptCache().removeAll(keys.map(function(k){ return 'pa_' + k + '_meta'; }).concat(keys.map(function(k){ return 'pa_' + k + '_ts'; }))); } catch (e) {} }
@@ -3350,7 +3352,7 @@ function cacheClearApp_(){ cacheClearAppKeys_(APP_TODAS_); }
 // v431: aba editada à mão → só as chaves do cache que dependem dela. Aba fora da lista (talhões, PORTIFÓLIO, ÁREA PLANTIO,
 // DRE, CUSTO OPERAÇÃO, USUÁRIOS…) continua limpando base + app inteiros, como antes.
 var EDIT_ABA_KEYS_ = (function(){ var m = {}; var add = function(nome, keys){ if (nome) m[String(nome).toUpperCase()] = keys; };
-  add(BENS_SHEET, ['bens_app']); add(SAFRA_FECHO_SHEET, ['safras_app']); add(RETORNOS_SHEET, ['retornos']); add(MOV_SHEET, ['movimentacao']);
+  add(BENS_SHEET, ['bens_app']); add(ATIV_SHEET, ['ativ_app']); add(SAFRA_FECHO_SHEET, ['safras_app']); add(RETORNOS_SHEET, ['retornos']); add(MOV_SHEET, ['movimentacao']);
   add(TAREFAS_SHEET_APP, ['tarefas_app']); add(EQUIPE_SHEET, ['equipe_sst']); add(REALIZADO_SHEET_APP, ['realizado_app']); add('RESULTADO APP', ['result_app']);
   add('PLANO OPS APP', ['opplan_app']); add('LIMITES APP', ['limites_app']); add('EXPERIMENTOS APP', ['experimentos_app']);
   add(AFER_SHEET, ['afericoes_app']); add(STAND_SHEET, ['stand_app']); add(OCOR_SHEET, ['ocorrencias_app']); add(MONIT_SHEET, ['monit_app']);
@@ -3370,7 +3372,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.11.29-c';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.11.30-a';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3657,6 +3659,8 @@ function gravaUm_(payload, acc, cfg, out){
       else { out.fail = 1; out.msgs.push('bula: ' + ((bi && bi.erro) || 'não li')); }
     } else if (payload && payload.__recom){   // v401: recomendações compartilhadas — mapa id → registro (merge por _u; del = apagada)
       var rc1 = writeMapApp(RECOM_APP_SHEET, payload.__recom); out.ok = rc1.rows;
+    } else if (payload && payload.__atividades){   // v438: safras, atividades e safra de origem das vendas — mapa id → registro (merge por _u; del = apagado)
+      var at1 = writeMapApp(ATIV_SHEET, payload.__atividades); out.ok = at1.rows;
     } else if (payload && payload.__bens){         // v426: bens do patrimônio — mapa id → {id, nome, tipo, valor, data, obs, del, _u}
       var bn1 = writeMapApp(BENS_SHEET, payload.__bens); out.ok = bn1.rows;
     } else if (payload && payload.__safraFecho){   // v418: fechamentos de safra (foto dos números) — mapa id → registro (merge por _u; del = apagado)
@@ -3818,11 +3822,11 @@ var ABAS_GRUPOS_ = [
   { nome:'Financeiro',      cor:'#4caf50', abas:['PRODUTORES', 'IMÓVEIS RURAIS', 'CONTRAPARTES', 'CONTAS BANCÁRIAS', 'TÍTULOS', 'BAIXAS', 'EXTRATO BANCO', 'DE-PARA BANCO', 'FECHAMENTOS'] },
   { nome:'Campo',           cor:'#4a90d9', abas:['REALIZADO APP', 'RECOMENDAÇÕES APP', 'RECOM LINKS', 'RETORNOS APP', 'PLANO OPS APP', 'MONITORAMENTO APP', 'OCORRENCIAS APP', 'STAND APP', 'AFERICOES APP', 'PRODUTIVIDADE APP', 'MISTURAS APP', 'BULAS APP', 'LIMITES APP', 'EXPERIMENTOS APP', 'RESULTADO APP'] },
   { nome:'Máquinas',        cor:'#8d8d8d', abas:['MÁQUINAS APP', 'ABASTECIMENTOS APP', 'OS MÁQUINAS APP', 'CHECKLIST APP', 'CONJUNTOS APP', 'MANUTENÇÃO MÁQUINAS'] },
-  { nome:'Gestão e app',    cor:'#9b6bd1', abas:['TAREFAS APP', 'EQUIPE APP', 'USUÁRIOS APP', 'CONFIG APP', 'FECHAMENTOS SAFRA', 'BENS APP', 'PREÇOS APP', 'CATÁLOGO EXTRA', 'AUDITORIA APP'] }
+  { nome:'Gestão e app',    cor:'#9b6bd1', abas:['TAREFAS APP', 'EQUIPE APP', 'USUÁRIOS APP', 'CONFIG APP', 'FECHAMENTOS SAFRA', 'BENS APP', 'ATIVIDADES APP', 'PREÇOS APP', 'CATÁLOGO EXTRA', 'AUDITORIA APP'] }
 ];
 // abas internas (KEY|JSON escritas pelo app) que podem ficar escondidas sem atrapalhar ninguém — o Code.gs continua lendo e gravando nelas
 var ABAS_INTERNAS_ = ['REALIZADO APP', 'RECOMENDAÇÕES APP', 'RECOM LINKS', 'RETORNOS APP', 'PLANO OPS APP', 'MONITORAMENTO APP', 'OCORRENCIAS APP', 'STAND APP', 'AFERICOES APP', 'PRODUTIVIDADE APP', 'MISTURAS APP', 'BULAS APP', 'LIMITES APP', 'EXPERIMENTOS APP', 'RESULTADO APP',
-  'MÁQUINAS APP', 'ABASTECIMENTOS APP', 'OS MÁQUINAS APP', 'CHECKLIST APP', 'CONJUNTOS APP', 'TAREFAS APP', 'EQUIPE APP', 'FECHAMENTOS SAFRA', 'BENS APP', 'PREÇOS APP', 'CATÁLOGO EXTRA', 'COMPRAS APP', 'CONTAGENS APP', 'TRANSFERÊNCIAS APP', 'MOVIMENTOS APP', 'DE-PARA NFE', 'DE-PARA BANCO'];
+  'MÁQUINAS APP', 'ABASTECIMENTOS APP', 'OS MÁQUINAS APP', 'CHECKLIST APP', 'CONJUNTOS APP', 'TAREFAS APP', 'EQUIPE APP', 'FECHAMENTOS SAFRA', 'BENS APP', 'ATIVIDADES APP', 'PREÇOS APP', 'CATÁLOGO EXTRA', 'COMPRAS APP', 'CONTAGENS APP', 'TRANSFERÊNCIAS APP', 'MOVIMENTOS APP', 'DE-PARA NFE', 'DE-PARA BANCO'];
 var ABAS_ANTES_PROP_ = 'ABAS_ANTES';
 // ids das abas de talhão: coluna A da ÁREA PLANTIO (TL*/NV*), como o readBase_; sem ÁREA PLANTIO, o prefixo do nome
 function abasTalhao_(){ var ids = {}; try { var A = sh('ÁREA PLANTIO'); if (A && A.getLastRow() > 1) A.getRange(2, 1, A.getLastRow() - 1, 1).getValues().forEach(function(r){ var id = S(r[0]), up = id.toUpperCase(); if (up.indexOf('TL') === 0 || up.indexOf('NV') === 0) ids[up] = 1; }); } catch (e) {}
