@@ -2736,6 +2736,10 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v440: Resultado por atividade */
+.at-tbl tr.at-geral td{background:#fbf6ea}
+.at-tbl th:first-child,.at-tbl td:first-child{min-width:240px}.at-tbl td:first-child small{display:block;line-height:1.3}
+.at-tbl tfoot td{font-weight:700;border-top:2px solid var(--line)}
 /* v438: safras e atividades (Cadastros) · vendas por safra de origem */
 .sa-sec{padding:10px 14px;border-top:1px solid var(--line)}.sa-sec>b{display:block;margin-bottom:2px}
 .sa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:6px 0;border-bottom:1px dashed var(--line)}.sa-row>b{min-width:110px}.sa-row label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}.sa-row .txt{max-width:220px}.sa-row .cell{width:140px}
