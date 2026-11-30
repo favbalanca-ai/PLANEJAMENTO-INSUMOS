@@ -214,6 +214,14 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Resultado por atividade (v440)** — tela `#/atividades` (`V.atividades`, módulo Resultados, no ⋯ Mais do
+  celular; atalho em Resultado por talhão). `atividadesCalc()`: linhas do `resultadosCalc` somadas por
+  `atividadeDaCultura` (área, receita, insumos, máquinas, arrendamento + estrutura, impostos/financeiro, margem,
+  real com o orçado entre parênteses, R$/ha, margem %), vendas da safra ativa por atividade (`vendaSafra`), bloco
+  **Geral** = títulos PAGAR pagos da safra ativa sem talhão (pela emissão, fora `FIN_CAT_FORA`) por categoria, e o
+  chip **Ratear o Geral pela área** (`RES_UI.ativRateio`) que distribui esse total entre as culturas na proporção da
+  área ("Margem após rateio"). Atividades sem talhão (Laranja, Semente, Bovinos…) aparecem só com a receita das
+  notas. Barras R$/ha por atividade (`svgBarrasTal`).
 - **Safra em tudo pela data (v439)** — sem coluna nova: `tituloSafra(t)` = `safraDeData(emissão || vencimento ||
   pagamento)`; `safraIntervalo(nome)` e `dentroSafra`. **Financeiro → Títulos**: seletor "Safra" (`FIN_UI.safra`,
   `#fin-safra`; sem filtro, cada linha mostra a safra ao lado da categoria). **Painel do Financeiro**: chips "Safra
