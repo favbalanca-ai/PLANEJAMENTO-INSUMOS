@@ -214,6 +214,20 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Safras e atividades (v438)** — primeiro passo da divisão de custos por **ano-safra** (julho → junho) e por
+  **atividade** (centro de custo: Soja, Milho, Sorgo, Feijão, Laranja, Semente de forragem, Bovinos, Geral). Tudo em
+  `OV.ativ` → aba **ATIVIDADES APP** (KEY|JSON, payload `__atividades`, merge por `_u`): `safra:<nome>` {ini, fim},
+  `ativ:<slug>` {nome, grupo, ativo}, `venda:<chave>` {safra}. Helpers: `safrasLista` (cadastradas + nomes do módulo
+  Preços, datas padrão pelo nome), `safraDeData`, `safraAnterior`, `atividadesLista` (cadastradas + `ATIV_PADRAO`),
+  `atividadeDaCultura`. **Safra de origem das vendas**: `vendaSafraAuto(v)` (na safra da data da venda, antes da 1ª
+  colheita da cultura registrada no Campo — `colheitaIniCultura` — ou, sem colheita, no 2º semestre, o grão é da
+  safra anterior; 2ª safra colhida em 2026 = 2025/2026), `vendaSafra(v)` (correção manual > automática),
+  `vendaSafraSet`. **`vendasDe(emp, seq, safra)`** passa a filtrar pela safra de origem (padrão: safra ativa; `null`
+  = todas) — o preço real das vendas em Resultados deixa de misturar grão da safra passada. **Grãos e vendas**: tabela
+  agrupada por safra de origem (vendas de safras anteriores apagadas), bloco "Safra de origem de cada nota" com
+  seletor por nota, e "+ N da safra anterior" na Posição dos grãos. **Cadastros** ganha o painel "📅 Safras e
+  atividades" (`safrasAtividadesHtml`: datas das safras, nova safra, atividades com grupo e em uso). Próximos
+  passos: títulos com SAFRA e ATIVIDADE (v439) e Resultado por atividade (v440).
 - **Orçado × realizado por mês (v437)** — tela `#/orcamento` (`V.orcamento`, módulo Resultados; no celular,
   Relatórios e Sincronizar de Resultados vão para o ⋯ Mais). `orcMesCalc()` monta dois mapas mês → conta → R$:
   **orçado** = insumos (dose × área × preço de referência, conta "Insumos · classe") e máquinas (custo-hora

@@ -2753,6 +2753,12 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v438: safras e atividades (Cadastros) · vendas por safra de origem */
+.sa-sec{padding:10px 14px;border-top:1px solid var(--line)}.sa-sec>b{display:block;margin-bottom:2px}
+.sa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:6px 0;border-bottom:1px dashed var(--line)}.sa-row>b{min-width:110px}.sa-row label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}.sa-row .txt{max-width:220px}.sa-row .cell{width:140px}
+.sa-new{display:flex;gap:8px;align-items:center;padding-top:8px}
+.vd-origem{padding:0 14px 8px}.vd-origem summary{cursor:pointer;padding:6px 0;font-size:13px}.vd-origem .table-wrap{margin-top:6px}.vd-origem .sel{max-width:100%;min-width:0}
+tr.vd-ant td{opacity:.72}
 /* v437: Orçado × realizado por mês */
 .om-dif{font-weight:700;white-space:nowrap}.om-dif.up{color:var(--green)}.om-dif.down{color:var(--red)}
 .om-tbl tfoot td{font-weight:700;border-top:2px solid var(--line)}
@@ -3351,6 +3357,8 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .mf-mes{font-size:10.5px}
   .mf-dia{font-size:9.5px}
   .mf-txt b{font-size:10.5px}
+  .sa-row label{font-size:9.5px}
+  .vd-origem summary{font-size:10.5px}
   .px-ag-d b{font-size:11.5px}
   .px-ag-t small{font-size:9.5px}
   .cp-card h4{font-size:11.5px}
@@ -3478,7 +3486,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-437';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-438';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -5230,7 +5238,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.target.id==='l
 document.addEventListener('input',e=>{ if(e.target.id!=='cr-busca') return; cmpBusca=e.target.value; filterComprasReg(); });
 document.addEventListener('input',e=>{ if(e.target.id!=='recom-q') return; RECOM_UI.q=e.target.value; recomAplicaBusca(); });
 document.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.ast==='texto'&&ASSIST){ ASSIST.texto=e.target.value; e.target.style.height='auto'; e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'; return; } const k=e.target.dataset&&e.target.dataset.voz; if(!k||!VOZ) return; if(k==='texto'){ VOZ.texto=e.target.value; const b=document.querySelector('[data-act="vozEntender"]'); if(b) b.disabled=!VOZ.texto.trim(); return; } vozLer(); const pv=document.querySelector('.voz-prev'); if(pv) pv.textContent=vozTextoPadrao(VOZ.c); if(k==='origem'||k==='maq') vozRender(); });   // v421
-document.addEventListener('change',e=>{ if(e.target.id==='cmp-ind'){ RES_UI.cmpInd=e.target.value; route({keepScroll:true}); return; } if(e.target.id==='orc-conta'){ ORC_UI.conta=e.target.value; route({keepScroll:true}); return; } if(e.target.id!=='ps-cmp-sel') return; RES_UI.cmp=e.target.value; route({keepScroll:true}); });   // v418: safra de referência do comparativo · v435: indicador da barra
+document.addEventListener('change',e=>{ if(e.target.dataset&&e.target.dataset.vsafra){ vendaSafraSet(e.target.dataset.vsafra, e.target.value); route({keepScroll:true}); return; } if(e.target.id==='cmp-ind'){ RES_UI.cmpInd=e.target.value; route({keepScroll:true}); return; } if(e.target.id==='orc-conta'){ ORC_UI.conta=e.target.value; route({keepScroll:true}); return; } if(e.target.id!=='ps-cmp-sel') return; RES_UI.cmp=e.target.value; route({keepScroll:true}); });   // v418: safra de referência do comparativo · v435: indicador da barra
 // v417: controles do simulador — atualiza o valor, sincroniza o par (barra ↔ caixa) e redesenha só o corpo do painel (sem perder o foco)
 document.addEventListener('input',e=>{ const el=e.target, k=el.dataset&&el.dataset.sim; if(!k) return; const S=RES_UI.sim; let v=parseFloat(String(el.value).replace(',','.')); if(!isFinite(v)) return; S[k]=v;
   document.querySelectorAll(`[data-sim="${k}"]`).forEach(o=>{ if(o===el) return; o.value=o.dataset.simtxt?String(v).replace('.',','):v; });
@@ -5465,7 +5473,39 @@ async function nfeVendaOk(){ const imp=nfeImport; if(!imp||!imp.venda) return; c
     nfeImport=null; route(); toast(`Venda registrada: ${nf2.format(valor/60>0?V.itens.reduce((s,i)=>s+i.sacas,0):0)} sc · ${brl(valor)}${comp.length?' · adiantamento compensado':''}`); setTimeout(()=>syncPull({auto:true, force:true, silentToast:true}), 600);
   }catch(e){ toast('Sem conexão com a planilha — tente de novo'); } }
 // vendas por cultura/safra (aba VENDAS): kg, sacas, valor, preço médio por saca
-function vendasDe(emp, seq){ const k=culturaKey(emp); const L=((DATA&&DATA.vendas)||[]).filter(v=>(!emp||culturaKey(v.cultura)===k)&&(!seq||!v.safra||v.safra===seq)); /* v289: por cultura; venda sem safra vale para as duas */ const kg=L.reduce((s,v)=>s+(+v.kg||0),0), valor=L.reduce((s,v)=>s+(+v.valor||0),0), sc=kg/60; return {n:L.length, kg, sc, t:kg/1000, valor, precoSc:sc>0?valor/sc:0, precoT:kg>0?valor/kg*1000:0}; }
+// ===== v438: SAFRAS E ATIVIDADES — ano-safra (julho → junho) e centro de custo. Registros em OV.ativ (aba ATIVIDADES APP, KEY|JSON):
+//   'safra:<nome>' {tipo:'safra', nome, ini, fim} · 'ativ:<slug>' {tipo:'ativ', nome, grupo, ativo} · 'venda:<chave>' {tipo:'venda', safra} (safra de origem corrigida à mão)
+const ATIV_GRUPOS={graos:'Grãos (talhões)', perene:'Perene (pomar)', semente:'Sementes', pecuaria:'Pecuária', geral:'Geral da fazenda'};
+const ATIV_PADRAO=[{nome:'Soja',grupo:'graos'},{nome:'Milho',grupo:'graos'},{nome:'Sorgo',grupo:'graos'},{nome:'Feijão',grupo:'graos'},{nome:'Laranja',grupo:'perene'},{nome:'Semente de forragem',grupo:'semente'},{nome:'Bovinos',grupo:'pecuaria'},{nome:'Geral',grupo:'geral'}];
+function ativSlug(nome){ return String(nome||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+function ativRegs(tipo){ return Object.values((OV&&OV.ativ)||{}).filter(x=>x&&!x.del&&(!tipo||x.tipo===tipo)); }
+function ativGravar(x){ OV.ativ=OV.ativ||{}; x._u=tsAgora(); OV.ativ[x.id]=x; saveOverrides(); loteAgendar('__atividades'); }
+function ativApagar(id){ const x=OV.ativ&&OV.ativ[id]; if(!x) return; x.del=true; x._u=tsAgora(); saveOverrides(); loteAgendar('__atividades'); }
+// atividades = cadastradas + padrão ainda não cadastradas (padrão pode ser desativada cadastrando com ativo=false)
+function atividadesLista(soAtivas){ const regs=ativRegs('ativ'), ids=new Set(regs.map(x=>x.id)); const L=regs.concat(ATIV_PADRAO.filter(a=>!ids.has('ativ:'+ativSlug(a.nome))).map(a=>({id:'ativ:'+ativSlug(a.nome), tipo:'ativ', nome:a.nome, grupo:a.grupo, ativo:true, padrao:true})));
+  return L.filter(x=>!soAtivas||x.ativo!==false).sort((a,b)=>String(ATIV_GRUPOS[a.grupo]||'z').localeCompare(String(ATIV_GRUPOS[b.grupo]||'z'))||String(a.nome).localeCompare(String(b.nome),'pt')); }
+// atividade de uma cultura do talhão (pelo nome: 'FA-SOJA SEQUEIRO-26/27' → Soja)
+function atividadeDaCultura(emp){ const k=String(culturaKey(emp)||emp||'').toUpperCase(); const L=atividadesLista(true); return L.find(a=>k.includes(ativSlug(a.nome).toUpperCase().replace(/-/g,' ').split(' ')[0]))||L.find(a=>a.grupo==='geral')||null; }
+// safras: cadastradas + nomes do módulo Preços; datas padrão julho → junho a partir do nome '2026/2027'
+function safraDatasPadrao(nome){ const m=String(nome||'').match(/(\d{4})\s*\/\s*(\d{2,4})/); if(!m) return null; const y1=+m[1], y2=m[2].length===2?Math.floor(y1/100)*100+(+m[2]):+m[2]; return {ini:`${y1}-07-01`, fim:`${y2}-06-30`}; }
+function safrasLista(){ const regs=ativRegs('safra'), porNome={}; regs.forEach(x=>{ porNome[x.nome]=x; });
+  const nomes=new Set(regs.map(x=>x.nome)); Object.keys((PRECOS&&PRECOS.safras)||{}).forEach(n=>nomes.add(n)); nomes.add(safraNomeAtual()); nomes.add(safraAnterior(safraNomeAtual()));
+  return [...nomes].filter(n=>n&&n!=='Safra atual').map(n=>{ const r=porNome[n], d=safraDatasPadrao(n)||{ini:'',fim:''}; return r?Object.assign({}, d, r):{id:'safra:'+n, tipo:'safra', nome:n, ini:d.ini, fim:d.fim, padrao:true}; }).sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt',{numeric:true})); }
+function safraAnterior(nome){ const m=String(nome||'').match(/(\d{4})\s*\/\s*(\d{2,4})/); if(!m) return ''; const y1=+m[1]; return `${y1-1}/${y1}`; }
+function safraSeguinte(nome){ const m=String(nome||'').match(/(\d{4})\s*\/\s*(\d{2,4})/); if(!m) return ''; const y1=+m[1]; return `${y1+1}/${y1+2}`; }
+// safra pela data: cadastro (início/fim) ou a regra julho → junho
+function safraDeData(iso){ const d=String(iso||'').slice(0,10); if(!d) return ''; const r=safrasLista().find(s=>s.ini&&s.fim&&d>=s.ini&&d<=s.fim); if(r) return r.nome; const y=+d.slice(0,4), m=+d.slice(5,7); return m>=7?`${y}/${y+1}`:`${y-1}/${y}`; }
+// 1ª colheita registrada da cultura na safra atual (operação "colheita" concluída no Campo) — '' se ainda não colheu
+function colheitaIniCultura(ck){ return memo('colhIni|'+ck, ()=>{ let min=''; talhoesAll().forEach(t=>{ if(culturaKey(empDe(t))!==ck && culturaKey(empSafDe(t))!==ck) return; opsDoTalhao(t).forEach(o=>{ if(!/colheita/i.test((o.op&&o.op.nome)||'')) return; const r=realOf(o.key); if(!r||r.status!=='concluido'||!_isISO(r.data)) return; const ck2=culturaKey(o.seq==='safrinha'?empSafDe(t):empDe(t)); if(ck2!==ck) return; const d=String(r.data).slice(0,10); if(!min||d<min) min=d; }); }); return min; }); }
+// safra de ORIGEM do grão vendido: correção manual > regra: na safra S da data da venda, antes da 1ª colheita da cultura (ou, sem
+// colheita registrada, no 2º semestre) o grão é da safra anterior; depois (ou no 1º semestre sem registro) é da própria S.
+function vendaSafraAuto(v){ const d=String(v.data||'').slice(0,10); if(!d) return safraAnterior(safraNomeAtual()); const S=safraDeData(d), ck=culturaKey(v.cultura)||'';
+  if(S===safraNomeAtual()){ const ci=ck?colheitaIniCultura(ck):''; if(ci) return d>=ci?S:safraAnterior(S); }
+  return (+d.slice(5,7)>=7)?safraAnterior(S):S; }
+function vendaSafra(v){ const o=OV&&OV.ativ&&OV.ativ['venda:'+(v.chave||'')]; return (o&&!o.del&&o.safra)?o.safra:vendaSafraAuto(v); }
+function vendaSafraSet(chave, safra){ if(!chave) return; const auto=vendaSafraAuto(((DATA&&DATA.vendas)||[]).find(v=>v.chave===chave)||{}); const id='venda:'+chave;
+  if(!safra||safra===auto){ if(OV.ativ&&OV.ativ[id]&&!OV.ativ[id].del) ativApagar(id); } else ativGravar({id, tipo:'venda', chave, safra}); }
+function vendasDe(emp, seq, safra){ const k=culturaKey(emp), sf=safra===undefined?safraNomeAtual():safra; const L=((DATA&&DATA.vendas)||[]).filter(v=>(!emp||culturaKey(v.cultura)===k)&&(!seq||!v.safra||v.safra===seq)&&(!sf||vendaSafra(v)===sf));   /* v438: só vendas do grão DESTA safra (safra de origem); safra=null = todas · v289: por cultura; venda sem safra vale para as duas */ const kg=L.reduce((s,v)=>s+(+v.kg||0),0), valor=L.reduce((s,v)=>s+(+v.valor||0),0), sc=kg/60; return {n:L.length, kg, sc, t:kg/1000, valor, precoSc:sc>0?valor/sc:0, precoT:kg>0?valor/kg*1000:0}; }
 // ===== v279: BALANÇA (Pesagem v2) — contratos de venda, cargas e NFAs lidos da planilha da balança (só leitura) =====
 function PES(){ const p=(DATA&&DATA.pesagem)||{}; return {cfg:Object.assign({link:'',depara:{}}, p.cfg||{}), contratos:p.contratos||[], cargas:p.cargas||[], nfas:p.nfas||[], estoque:p.estoque||[], erro:p.erro||'', aviso:p.aviso||'', nome:p.nome||'', link:p.link||'', em:p.em||''}; }
 function pesOk(){ return !!(DATA&&DATA.pesagem); }
@@ -8035,8 +8075,22 @@ V.cadastros=function(){
     </div><div class="bulk-add" style="padding:10px 14px"><button class="btn btn-primary btn-sm" data-act="pesSalvar">💾 Salvar</button></div></div>`; })()}
   <div class="panel"><div class="panel-head"><h2>🧾 Contador</h2><span class="sub">um só para todos os produtores · vai no encerramento (registro 9999) do Livro Caixa</span></div>
     ${form('contador', `<label>Nome${inp('nome',it.nome,'')}</label><label>CPF/CNPJ${inp('doc',it.doc,'só números','inputmode="numeric"')}</label><label>CRC${inp('crc',it.crc,'registro no CRC')}</label><label>E-mail${inp('email',it.email,'')}</label><label>Telefone${inp('fone',it.fone,'DDD + número','inputmode="numeric"')}</label>`)}
-    <div class="cad-list"><div class="cad-row"><div><b>${esc(CT.nome||'— não informado —')}</b><small>${esc(CT.doc||'')}${CT.crc?' · CRC '+esc(CT.crc):''}</small></div><div class="mut">${esc(CT.email||'')}${CT.fone?' · '+esc(CT.fone):''}</div><button class="icon-btn" data-act="cadEditar" data-tipo="contador" data-id="x" title="Editar">✎</button></div></div></div>`;
+    <div class="cad-list"><div class="cad-row"><div><b>${esc(CT.nome||'— não informado —')}</b><small>${esc(CT.doc||'')}${CT.crc?' · CRC '+esc(CT.crc):''}</small></div><div class="mut">${esc(CT.email||'')}${CT.fone?' · '+esc(CT.fone):''}</div><button class="icon-btn" data-act="cadEditar" data-tipo="contador" data-id="x" title="Editar">✎</button></div></div></div>
+  ${safrasAtividadesHtml()}`;
 };
+// v438: cadastro de safras (ano, início, fim) e atividades (centro de custo) — grava em ATIVIDADES APP
+function safrasAtividadesHtml(){ const S=safrasLista(), A=atividadesLista(false), atual=safraNomeAtual();
+  const sRows=S.map(s=>`<div class="sa-row" data-said="${esc(s.id)}"><b>${esc(s.nome)}${s.nome===atual?' <span class="pill pill-ok">ativa</span>':''}</b><label>início<input type="date" class="cell" data-sa="ini" value="${esc(s.ini||'')}"></label><label>fim<input type="date" class="cell" data-sa="fim" value="${esc(s.fim||'')}"></label><span class="mut">${s.padrao?'padrão julho → junho':'cadastrada'}</span><button class="btn btn-outline btn-sm" data-act="safraSalvar" data-id="${esc(s.id)}" data-nome="${esc(s.nome)}">Salvar</button></div>`).join('');
+  const aRows=A.map(a=>`<div class="sa-row" data-atid="${esc(a.id)}"><input class="txt" data-sa="nome" value="${esc(a.nome)}"${a.padrao?'':''}><select class="sel" data-sa="grupo">${Object.keys(ATIV_GRUPOS).map(k=>`<option value="${k}"${a.grupo===k?' selected':''}>${esc(ATIV_GRUPOS[k])}</option>`).join('')}</select><label class="mut"><input type="checkbox" data-sa="ativo"${a.ativo!==false?' checked':''}> em uso</label><button class="btn btn-outline btn-sm" data-act="ativSalvar" data-id="${esc(a.id)}">Salvar</button>${a.padrao?'':`<button class="icon-btn del" data-act="ativExcluir" data-id="${esc(a.id)}" title="Apagar">🗑</button>`}</div>`).join('');
+  return `<div class="panel"><div class="panel-head"><h2>📅 Safras e atividades</h2><span class="sub">o ano-safra vai de julho a junho · as atividades são os centros de custo (culturas, pomar, sementes, gado, geral)</span></div>
+    <div class="sa-sec"><b>Safras</b><div class="mut" style="font-size:12px;margin-bottom:6px">Lançamento com data recebe a safra pela data. Grão vendido recebe a safra da colheita (regra automática em Grãos e vendas).</div>${sRows}<div class="sa-new"><input class="txt" id="sa-nova" placeholder="nova safra, ex.: 2027/2028" style="max-width:180px"><button class="btn btn-outline btn-sm" data-act="safraNova">+ safra</button></div></div>
+    <div class="sa-sec"><b>Atividades</b><div class="mut" style="font-size:12px;margin-bottom:6px">Culturas dos talhões viram atividade sozinhas (Soja, Milho, Sorgo, Feijão). Laranja, Semente de forragem e Bovinos recebem custos e receitas pelos títulos do Financeiro (próxima versão).</div>${aRows}<div class="sa-new"><input class="txt" id="sa-nova-ativ" placeholder="nova atividade" style="max-width:220px"><button class="btn btn-outline btn-sm" data-act="ativNova">+ atividade</button></div></div></div>`; }
+function safraSalvarRow(id, nome){ const row=document.querySelector(`.sa-row[data-said="${CSS.escape(id)}"]`); if(!row) return; const g=k=>(row.querySelector(`[data-sa="${k}"]`)||{}).value||''; const ini=g('ini'), fim=g('fim'); if(ini&&fim&&fim<ini){ toast('O fim tem que ser depois do início'); return; }
+  ativGravar({id, tipo:'safra', nome, ini, fim}); toast(`Safra ${nome} salva`); route({keepScroll:true}); }
+function safraNova(){ const nome=((document.getElementById('sa-nova')||{}).value||'').trim(); const d=safraDatasPadrao(nome); if(!d){ toast('Escreva a safra como 2027/2028'); return; } if(ativRegs('safra').some(s=>s.nome===nome)){ toast('Essa safra já existe'); return; } ativGravar({id:'safra:'+nome, tipo:'safra', nome, ini:d.ini, fim:d.fim}); toast(`Safra ${nome} criada`); route({keepScroll:true}); }
+function ativSalvarRow(id){ const row=document.querySelector(`.sa-row[data-atid="${CSS.escape(id)}"]`); if(!row) return; const nome=((row.querySelector('[data-sa="nome"]')||{}).value||'').trim(), grupo=(row.querySelector('[data-sa="grupo"]')||{}).value||'geral', ativo=!!(row.querySelector('[data-sa="ativo"]')||{}).checked; if(!nome){ toast('Dê um nome à atividade'); return; }
+  ativGravar({id, tipo:'ativ', nome, grupo, ativo}); toast(`Atividade ${nome} salva`); route({keepScroll:true}); }
+function ativNova(){ const nome=((document.getElementById('sa-nova-ativ')||{}).value||'').trim(); if(!nome){ toast('Dê um nome à atividade'); return; } const id='ativ:'+ativSlug(nome); if(OV.ativ&&OV.ativ[id]&&!OV.ativ[id].del){ toast('Essa atividade já existe'); return; } ativGravar({id, tipo:'ativ', nome, grupo:'geral', ativo:true}); toast(`Atividade ${nome} criada`); route({keepScroll:true}); }
 const CAD_KEY={produtor:'cpf', imovel:'codigo', conta:'codigo', contraparte:'id', contador:'x'};
 function cadLista(tipo){ const F=FIN(); return tipo==='produtor'?F.produtores:(tipo==='imovel'?F.imoveis:(tipo==='contraparte'?F.contrapartes:F.contas)); }
 async function cadPost(tipo, item, msgOk){ const url=syncUrl(); if(!url) return false;
@@ -8818,7 +8872,11 @@ function safraSig(){ return sigHash(JSON.stringify((OV&&OV.safraFecho)||{})); }
 function safraServerOk(){ return !!(DATA && DATA.safras_app && typeof DATA.safras_app==='object'); }
 function safraApplyPulled(m){ return _mapApplyPulled('safraFecho', m, safraSig, ()=>lastSafraSig, v=>{ lastSafraSig=v; }, '__safraFecho'); }
 // v426: bens do patrimônio (aba BENS APP, KEY|JSON) — {id, nome, tipo, valor, data, obs, del, _u}
-let lastBensSig='';
+let lastBensSig='', lastAtivSig='';
+// v438: safras e atividades (ATIVIDADES APP)
+function ativSig(){ return sigHash(JSON.stringify((OV&&OV.ativ)||{})); }
+function ativServerOk(){ return !!(DATA && DATA.ativ_app && typeof DATA.ativ_app==='object'); }
+function ativApplyPulled(m){ return _mapApplyPulled('ativ', m, ativSig, ()=>lastAtivSig, v=>{ lastAtivSig=v; }, '__atividades'); }
 function bensSig(){ return sigHash(JSON.stringify((OV&&OV.bens)||{})); }
 function bensServerOk(){ return !!(DATA && DATA.bens_app && typeof DATA.bens_app==='object'); }
 function bensApplyPulled(m){ return _mapApplyPulled('bens', m, bensSig, ()=>lastBensSig, v=>{ lastBensSig=v; }, '__bens'); }
@@ -9619,7 +9677,7 @@ function graosPosicao(){ let RC; try{ RC=resultadosCalc(); }catch(e){ RC={rows:[
   rows.forEach(r=>{ if(r.unit!=='sc') return; const x=G(culturaKey(r.emp)||r.emp||'—'); x.areaHa+=r.area; if(r.temReal){ x.areaColhida+=r.area; x.colhidoRes+=r.prodHaReal*r.area; } else { let e=r.t&&estim[r.t.id]; try{ if(e&&r.cv&&r.cv.seq&&talSafraAtual(r.t)!==r.cv.seq) e=0; }catch(err){}   /* a estimativa é da safra que o talhão está cultivando agora */ x.emProducao+=(e||r.prodHaOrc||0)*r.area; x.nProd++; if(e) x.nEstim++; } });
   if(pesOk()){ try{ pesEstoque().forEach(e=>{ const x=G(e.emp); x.colhidoBal+=e.colhido; x.vendidoBal+=e.vendido; }); }catch(e){}
     PES().contratos.forEach(c=>{ const x=G(pesCulturaDe(c.produto)||'—'), ps=pesPrecoSc(c), sc=(+c.total||0)/60; x.nContr++; x.contratado+=sc; x.entregue+=(+c.entregue||0)/60; x.saldoContr+=Math.max(0,+c.saldo||0)/60; if(ps>0){ x.kgContr+=+c.total||0; x.vContr+=sc*ps; } else x.aFixar+=Math.max(0,+c.saldo||0)/60||sc; }); }
-  ((DATA&&DATA.vendas)||[]).slice().sort((a,b)=>String(a.data||'').localeCompare(String(b.data||''))).forEach(v=>{ const x=G(culturaKey(v.cultura)||'—'); x.faturadoSc+=(+v.kg||0)/60; x.faturadoRS+=+v.valor||0; if(+v.kg>0&&+v.valor>0){ x.ultPreco=(+v.valor)/(+v.kg)*60; x.ultData=String(v.data||'').slice(0,10); } });
+  const sfAt=safraNomeAtual(); ((DATA&&DATA.vendas)||[]).slice().sort((a,b)=>String(a.data||'').localeCompare(String(b.data||''))).forEach(v=>{ const x=G(culturaKey(v.cultura)||'—'); if(vendaSafra(v)!==sfAt){ x.faturadoAntSc=(x.faturadoAntSc||0)+(+v.kg||0)/60; x.faturadoAntRS=(x.faturadoAntRS||0)+(+v.valor||0); return; } x.faturadoSc+=(+v.kg||0)/60; x.faturadoRS+=+v.valor||0; if(+v.kg>0&&+v.valor>0){ x.ultPreco=(+v.valor)/(+v.kg)*60; x.ultData=String(v.data||'').slice(0,10); } });   // v438: vendas do grão da safra anterior ficam fora do 'vendido' desta safra
   return Object.values(g).map(x=>{ const bal=x.colhidoBal>0; x.colhido=bal?x.colhidoBal:x.colhidoRes; x.fonteColhido=bal?'balança':'resultados'; const saiu=bal?x.vendidoBal:Math.max(x.entregue,x.faturadoSc); x.emEstoque=Math.max(0,x.colhido-saiu); x.reservado=x.saldoContr; x.disponivel=x.emEstoque-x.reservado;
     x.precoContr=x.kgContr>0?x.vContr/(x.kgContr/60):0; let po=0; try{ po=precoCulturaKey(x.emp)||0; }catch(e){} x.preco=x.ultPreco||x.precoContr||po; x.fontePreco=x.ultPreco?'última nota':x.precoContr?'contrato':po?'orçado':''; x.vendido=Math.max(x.contratado,x.faturadoSc); x.valorEstoque=x.emEstoque*x.preco; x.valorDisp=Math.max(0,x.disponivel)*x.preco; return x; })
     .filter(x=>x.areaHa>0||x.colhido>0||x.contratado>0||x.faturadoSc>0).sort((a,b)=>(b.emEstoque+b.emProducao)-(a.emEstoque+a.emProducao)); }
@@ -9630,17 +9688,24 @@ function graosPosicaoHtml(compacto){ const L=graosPosicao(); if(!L.length) retur
       <td class="num" data-th="Disponível">${x.disponivel<-0.5?`<span class="gp-neg" title="contratos prometem mais do que há em estoque">faltam ${n0(-x.disponivel)}</span>`:`<b>${n0(x.disponivel)}</b>`}${x.valorDisp?`<br><small class="mut">${brl0(x.valorDisp)}</small>`:''}</td>
       <td class="num" data-th="Em produção">${x.emProducao?n0(x.emProducao):'·'}${x.nProd?`<br><small class="mut">${x.nEstim?`${x.nEstim}/${x.nProd} com estimativa`:'orçado'}</small>`:''}</td>
       <td class="num c-more" data-th="A fixar">${x.aFixar?n0(x.aFixar):'·'}</td>
-      <td class="num" data-th="Vendido">${x.vendido?n0(x.vendido):'·'}${x.nContr||x.faturadoSc?`<br><small class="mut">${x.nContr?`${x.nContr} contrato(s)`:''}${x.faturadoSc?`${x.nContr?' · ':''}faturado ${n0(x.faturadoSc)}`:''}</small>`:''}</td>
+      <td class="num" data-th="Vendido">${x.vendido?n0(x.vendido):'·'}${x.nContr||x.faturadoSc?`<br><small class="mut">${x.nContr?`${x.nContr} contrato(s)`:''}${x.faturadoSc?`${x.nContr?' · ':''}faturado ${n0(x.faturadoSc)}`:''}</small>`:''}${x.faturadoAntSc?`<br><small class="mut" title="grão colhido na safra anterior, vendido nesta: não entra na receita desta safra">+ ${n0(x.faturadoAntSc)} da safra anterior</small>`:''}</td>
       <td class="num" data-th="Último preço">${x.preco?brl(x.preco):'—'}${x.fontePreco?`<br><small class="mut">${esc(x.fontePreco)}${x.ultData?' '+_dtBRc(x.ultData):''}</small>`:''}</td></tr>`).join('');
   const tot=`<tr><td>Total</td><td class="num"><b>${n0(T(x=>x.emEstoque))}</b></td><td class="num">${n0(T(x=>x.reservado))}</td><td class="num"><b>${n0(T(x=>x.disponivel))}</b></td><td class="num">${n0(T(x=>x.emProducao))}</td><td class="num c-more">${n0(T(x=>x.aFixar))}</td><td class="num">${n0(T(x=>x.vendido))}</td><td></td></tr>`;
   return `<div class="panel gp-panel"><div class="panel-head"><h2>🌾 Posição dos grãos</h2><span class="sub">sacas de 60 kg · ${temBal?'estoque pela balança':'estoque = colhido informado em Resultados − entregue/faturado'} · reservado = saldo dos contratos · em produção = ${nEst?`estimativa de produtividade em ${nEst}/${nProd} talhões, orçado nos demais`:'produtividade orçada dos talhões sem colhido'}</span>${compacto?'<div class="spacer"></div><a class="link" data-go="#/resultados">Resultados ›</a>':''}</div>
     <div class="table-wrap"><table class="cards-sm rel-uso-t gp-t"><thead><tr><th>Cultura</th><th class="num">Em estoque</th><th class="num">Reservado</th><th class="num">Disponível</th><th class="num">Em produção</th><th class="num c-more">A fixar</th><th class="num">Vendido</th><th class="num">Último preço</th></tr></thead><tbody>${rows}</tbody><tfoot>${tot}</tfoot></table></div>
     ${compacto?'':'<p class="mut ps-nota">Disponível = em estoque − reservado (negativo quando os contratos prometem mais do que há colhido). A fixar = saldo dos contratos sem preço. Vendido = sacas contratadas (ou faturadas, se maior). Último preço: última nota de venda; sem nota, o preço médio contratado; sem contrato, o orçado da cultura.</p>'}</div>`; }
 function vendasPainelHtml(){ const L=(DATA&&DATA.vendas)||[], RC=pesOk()?pesResumo():[], EG=pesEstoqueHtml(), GP=graosPosicaoHtml(false); if(!L.length&&!RC.length&&!EG&&!GP) return GP;
-  const g={}; L.forEach(v=>{ const ck=culturaKey(v.cultura)||'—', k=ck+'|'+(v.safra||''); const x=g[k]||(g[k]={emp:ck, seq:v.safra||'', kg:0, valor:0, n:0, notas:new Set()}); x.kg+=+v.kg||0; x.valor+=+v.valor||0; x.n++; x.notas.add(v.chave); });
-  const rows=Object.values(g).sort((a,b)=>b.valor-a.valor).map(x=>{ const sc=x.kg/60, E=empsDaCultura(x.emp); return `<tr><td class="c-full"><b>${esc(CULT_NOME[x.emp]||'— sem cultura —')}</b>${x.seq==='safrinha'?' <span class="mut">· 2ª</span>':x.seq===''?' <span class="mut">· as duas</span>':''}${E.length?`<br><small class="mut">vale para ${esc(E.join(', '))}</small>`:''}</td><td class="num" data-th="Notas">${x.notas.size}</td><td class="num" data-th="kg">${nf0.format(x.kg)}</td><td class="num" data-th="Sacas 60 kg">${nf2.format(sc)}</td><td class="num c-more" data-th="Toneladas">${nf2.format(x.kg/1000)}</td><td class="num" data-th="R$/sc">${sc>0?brl(x.valor/sc):'—'}</td><td class="num" data-th="Valor"><b>${brl0(x.valor)}</b></td></tr>`; }).join('');
+  const sfAt=safraNomeAtual(), g={}; L.forEach(v=>{ const ck=culturaKey(v.cultura)||'—', so=vendaSafra(v), k=so+'|'+ck+'|'+(v.safra||''); const x=g[k]||(g[k]={so, emp:ck, seq:v.safra||'', kg:0, valor:0, n:0, notas:new Set()}); x.kg+=+v.kg||0; x.valor+=+v.valor||0; x.n++; x.notas.add(v.chave); });   // v438: agrupado pela safra de ORIGEM do grão
+  const rows=Object.values(g).sort((a,b)=>String(b.so).localeCompare(String(a.so),'pt',{numeric:true})||b.valor-a.valor).map(x=>{ const sc=x.kg/60, E=empsDaCultura(x.emp); return `<tr class="${x.so===sfAt?'':'vd-ant'}"><td class="c-full"><span class="pill ${x.so===sfAt?'pill-ok':'cm-ref'}" title="safra de origem do grão">${esc(x.so)}</span> <b>${esc(CULT_NOME[x.emp]||'— sem cultura —')}</b>${x.seq==='safrinha'?' <span class="mut">· 2ª</span>':x.seq===''?' <span class="mut">· as duas</span>':''}${E.length?`<br><small class="mut">vale para ${esc(E.join(', '))}</small>`:''}</td><td class="num" data-th="Notas">${x.notas.size}</td><td class="num" data-th="kg">${nf0.format(x.kg)}</td><td class="num" data-th="Sacas 60 kg">${nf2.format(sc)}</td><td class="num c-more" data-th="Toneladas">${nf2.format(x.kg/1000)}</td><td class="num" data-th="R$/sc">${sc>0?brl(x.valor/sc):'—'}</td><td class="num" data-th="Valor"><b>${brl0(x.valor)}</b></td></tr>`; }).join('');
+  const safras=safrasLista().map(s=>s.nome), porNota={}; L.forEach(v=>{ const x=porNota[v.chave]||(porNota[v.chave]={chave:v.chave, data:String(v.data||'').slice(0,10), comprador:v.comprador||'', cultura:v.cultura||'', kg:0, valor:0}); x.kg+=+v.kg||0; x.valor+=+v.valor||0; });
+  const notas=Object.values(porNota).sort((a,b)=>b.data.localeCompare(a.data)); const vAt=L.filter(v=>vendaSafra(v)===sfAt).reduce((s,v)=>s+(+v.valor||0),0), vAnt=L.reduce((s,v)=>s+(+v.valor||0),0)-vAt;
+  const origem=notas.length?`<details class="vd-origem"><summary><b>Safra de origem de cada nota</b> <span class="mut">· ${notas.length} nota(s) · desta safra ${brl0(vAt)} · de safras anteriores ${brl0(vAnt)} · toque para conferir ou corrigir</span></summary>
+    <div class="table-wrap"><table class="cards-sm rel-uso-t"><thead><tr><th>Data</th><th>Comprador</th><th>Cultura</th><th class="num">kg</th><th class="num">Valor</th><th>Safra de origem</th></tr></thead><tbody>${notas.map(n=>{ const v=L.find(x=>x.chave===n.chave)||{}, so=vendaSafra(v), auto=vendaSafraAuto(v), man=OV.ativ&&OV.ativ['venda:'+n.chave]&&!OV.ativ['venda:'+n.chave].del; const ops=[...new Set(safras.concat([so,auto]))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt',{numeric:true}));
+      return `<tr><td class="num" data-th="Data">${n.data?_dtBRc(n.data):'—'}</td><td class="c-full"><b>${esc(n.comprador||'—')}</b></td><td data-th="Cultura">${esc(cultNome(culturaKey(n.cultura))||n.cultura||'—')}</td><td class="num" data-th="kg">${nf0.format(n.kg)}</td><td class="num" data-th="Valor">${brl0(n.valor)}</td><td data-th="Safra de origem"><select class="sel" data-vsafra="${esc(n.chave)}" title="${man?'corrigida à mão (automática seria '+esc(auto)+')':'automática: '+esc(auto)}">${ops.map(o=>`<option value="${esc(o)}"${o===so?' selected':''}>${esc(o)}${o===auto?' (automática)':''}</option>`).join('')}</select>${man?' <span class="pill cm-ref" title="corrigida à mão">✎</span>':''}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="mut ps-nota">Regra automática: na safra da data da venda, antes da 1ª colheita da cultura registrada no Campo (ou, sem colheita registrada, no 2º semestre) o grão é da safra anterior; depois, da própria safra. 2ª safra colhida em 2026 conta como 2025/2026. A correção à mão vai para a planilha (ATIVIDADES APP) e vale em todos os aparelhos.</p></details>`:'';
   const kg=L.reduce((s,v)=>s+(+v.kg||0),0), valor=L.reduce((s,v)=>s+(+v.valor||0),0);
-  return GP+`<div class="panel" id="vendas"><div class="panel-head"><h2>🌾 Vendas da safra</h2><span class="sub">notas de venda confirmadas em Compras → Conferir venda · ${nf0.format(kg)} kg = ${nf2.format(kg/60)} sc · ${brl0(valor)} · o preço médio vira o preço real da cultura (pode sobrescrever por talhão)</span></div>
+  return GP+`<div class="panel" id="vendas"><div class="panel-head"><h2>🌾 Vendas por safra de origem</h2><span class="sub">notas de venda confirmadas em Notas → Conferir venda · ${nf0.format(kg)} kg = ${nf2.format(kg/60)} sc · ${brl0(valor)} · só as vendas do grão da safra ${esc(sfAt)} entram na receita real desta safra; as de safras anteriores ficam apagadas</span></div>
+    ${origem}
     ${L.length?`<div class="table-wrap"><table class="cards-sm rel-uso-t"><thead><tr><th>Cultura</th><th class="num">Notas</th><th class="num">kg</th><th class="num">Sacas 60 kg</th><th class="num c-more">Toneladas</th><th class="num">R$/sc</th><th class="num">Valor</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mut" style="padding:0 14px 8px">Nenhuma nota de venda conferida ainda.</p>'}
     ${RC.length?`<div class="panel-head" style="padding-top:6px"><h2 style="font-size:15px">⚖️ Contratos de venda (balança)</h2><span class="sub">preço contratado é só referência; o preço real continua vindo das notas conferidas</span></div>
     <div class="table-wrap"><table class="cards-sm rel-uso-t"><thead><tr><th>Cultura</th><th class="num">Contratos</th><th class="num">Contratado sc</th><th class="num">Entregue sc</th><th class="num">Saldo sc</th><th class="num">R$/sc contratado</th><th class="num">Valor</th></tr></thead><tbody>${RC.sort((a,b)=>b.valor-a.valor).map(x=>`<tr><td class="c-full"><b>${esc(cultNome(x.emp))}</b></td><td class="num" data-th="Contratos">${x.n}</td><td class="num" data-th="Contratado sc">${nf0.format(x.kg/60)}</td><td class="num" data-th="Entregue sc">${nf0.format(x.entregue/60)}</td><td class="num" data-th="Saldo sc">${nf0.format(x.saldo/60)}</td><td class="num" data-th="R$/sc contratado">${x.precoSc?brl(x.precoSc):'—'}</td><td class="num" data-th="Valor"><b>${brl0(x.valor)}</b></td></tr>`).join('')}</tbody></table></div>`:''}${EG}</div>`; }
@@ -16616,6 +16681,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='vozTipo'){ if(VOZ&&VOZ.c){ vozLer(); VOZ.c.tipo=a.k; if(a.k==='os'&&!VOZ.c.desc) VOZ.c.desc=VOZ.texto; vozRender(); } return; }
     else if(a.act==='vozGravar'){ vozGravar(!!a.wa); return; }
     else if(a.act==='vozQr'){ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ e.preventDefault(); vozQrAbrir(); } return; } else if(a.act==='vozMaqLimpar'){ if(VOZ){ VOZ.maqPre=''; vozRender(); } return; }   // v422: sem câmera ao vivo o <label> abre a foto
+    else if(a.act==='safraSalvar'){ safraSalvarRow(a.id, a.nome); return; } else if(a.act==='safraNova'){ safraNova(); return; } else if(a.act==='ativSalvar'){ ativSalvarRow(a.id); return; } else if(a.act==='ativNova'){ ativNova(); return; } else if(a.act==='ativExcluir'){ if(ask('Apagar esta atividade?')){ ativApagar(a.id); route({keepScroll:true}); } return; }   // v438
     else if(a.act==='orcModo'){ ORC_UI.modo=a.m==='acumulado'?'acumulado':'mensal'; route({keepScroll:true}); return; }   // v437
     else if(a.act==='orcCongelar'){ orcCongelar(); return; } else if(a.act==='orcApagar'){ orcApagar(); return; }   // v435
     else if(a.act==='safraFechar'){ safraFechar(); return; } else if(a.act==='safraManual'){ safraManualOpen(a.id||''); return; } else if(a.act==='safraExcluir'){ safraExcluir(a.id); return; }   // v418
@@ -17418,6 +17484,7 @@ const LOTE_TIPOS={
   __transferencia:{ lbl:'Transferências de estoque', ok:()=>transfServerOk(), dados:()=>(OV.transf||{}), sig:()=>transfSig(), last:()=>lastTransfSig, set:v=>{ lastTransfSig=v; } },   // v361
   __safraFecho:{ lbl:'Fechamentos de safra', ok:()=>safraServerOk(), dados:()=>(OV.safraFecho||{}), sig:()=>safraSig(), last:()=>lastSafraSig, set:v=>{ lastSafraSig=v; } },   // v418
   __bens:{ lbl:'Bens (patrimônio)', ok:()=>bensServerOk(), dados:()=>(OV.bens||{}), sig:()=>bensSig(), last:()=>lastBensSig, set:v=>{ lastBensSig=v; } },   // v426
+  __atividades:{ lbl:'Safras e atividades', ok:()=>ativServerOk(), dados:()=>(OV.ativ||{}), sig:()=>ativSig(), last:()=>lastAtivSig, set:v=>{ lastAtivSig=v; } },   // v438
   __movAvulso:   { lbl:'Movimentos avulsos de estoque', ok:()=>movAvServerOk(), dados:()=>(OV.movAv||{}), sig:()=>movAvSig(), last:()=>lastMovAvSig, set:v=>{ lastMovAvSig=v; } },   // v384
   __recom:       { lbl:'Recomendações', ok:()=>recomServerOk(),   dados:()=>recomMap(),          sig:()=>recomSig(),     last:()=>lastRecomSig,     set:v=>{ lastRecomSig=v; } },   // v401
   __contagem:    { lbl:'Contagens físicas', ok:()=>contServerOk(), dados:()=>(OV.contagem||{}), sig:()=>contSig(), last:()=>lastContSig, set:v=>{ lastContSig=v; } },   // v362
@@ -17485,7 +17552,7 @@ function syncLog(msg){ const el=$('#sync-log'); if(el){ const d=document.createE
    Guarda as últimas 300 no aparelho. Tela Sincronizar → "Log detalhado" (filtro "só problemas" e botão Copiar). ---- */
 const SYNC_LOG_KEY='planejamento_sync_log';
 const SYNC_TIPO={__entradas:'Compras',__entrada:'Compra',__saida:'Baixa de estoque',__tarefas:'Tarefas',__realizado:'Execução das operações',
-  __result:'Resultados',__limites:'Limites (mapa)',__experimentos:'Experimentos',__maqCad:'Máquinas',__transferencia:'Transferências de estoque entre fazendas',__safraFecho:'Fechamentos de safra',__bens:'Bens (patrimônio)',__movAvulso:'Movimentos avulsos de estoque',__recom:'Recomendações',__contagem:'Contagem física (inventário)',__conjunto:'Conjuntos',__abastecimento:'Abastecimentos',__osMaq:'Ordens de serviço',__checklist:'Checklist pré-uso',__afericao:'Aferições',__stand:'Contagem de stand',__ocorrencia:'Ocorrências',__monit:'Monitoramento',__campoFoto:'Foto do campo',__produtividade:'Estimativa de produtividade',__opplan:'Ordem das operações',__nfeDepara:'De-para NF-e',__nfeClassifica:'NF-e: classificar',
+  __result:'Resultados',__limites:'Limites (mapa)',__experimentos:'Experimentos',__maqCad:'Máquinas',__transferencia:'Transferências de estoque entre fazendas',__safraFecho:'Fechamentos de safra',__bens:'Bens (patrimônio)',__atividades:'Safras e atividades',__movAvulso:'Movimentos avulsos de estoque',__recom:'Recomendações',__contagem:'Contagem física (inventário)',__conjunto:'Conjuntos',__abastecimento:'Abastecimentos',__osMaq:'Ordens de serviço',__checklist:'Checklist pré-uso',__afericao:'Aferições',__stand:'Contagem de stand',__ocorrencia:'Ocorrências',__monit:'Monitoramento',__campoFoto:'Foto do campo',__produtividade:'Estimativa de produtividade',__opplan:'Ordem das operações',__nfeDepara:'De-para NF-e',__nfeClassifica:'NF-e: classificar',
   __nfeUpload:'NF-e: enviar XML',__recebimento:'NF-e: recebimento',__pendencia:'NF-e: pendência',__nfeFoto:'NF-e: foto',__nfeReabrir:'NF-e: reabrir',
   __nfeProdutor:'NF-e: cadastrar produtor',__precos:'Preços',__flatPrecos:'Publicar preços',__retorno:'Retorno do operador',
   __bula:'Bulas',__bulaArquivo:'Bula: PDF',__bulaBaixar:'Bula: baixar pelo link',__bulaIa:'Bula: ler com a IA',__misturaIa:'Mistura: parecer da IA',__vozIa:'Lançamento por voz: entender com a IA',__vozAudio:'Áudio do WhatsApp: transcrever com a IA',__assistenteIa:'Assistente: pergunta com os números do app',__mistura:'Misturas',__lote:'Lote (vários tipos)',__recomLink:'Link curto da recomendação'};
@@ -17698,6 +17765,7 @@ function _applyPulledDataInner(d, raw){
   try{ transfApplyPulled(d.transferencias_app); }catch(e){}   // v361: transferências entre fazendas
   try{ safraApplyPulled(d.safras_app); }catch(e){}   // v418: fechamentos de safra
   try{ bensApplyPulled(d.bens_app); }catch(e){}   // v426: bens do patrimônio
+  try{ ativApplyPulled(d.ativ_app); }catch(e){}   // v438: safras e atividades
   try{ movAvApplyPulled(d.movimentos_app); }catch(e){}   // v384: movimentos avulsos
   try{ contApplyPulled(d.contagens_app); }catch(e){}   // v362: contagens físicas
   try{ checkApplyPulled(d.checklist_app); }catch(e){}       // v340: checklist pré-uso
@@ -17849,7 +17917,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.11.29-c'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.11.30-a'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){

@@ -979,6 +979,15 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Safras e atividades (v438)
+
+Aba nova **ATIVIDADES APP** (KEY|JSON, criada quando faltar), lida como `ativ_app` (módulos planejamento e admin) e
+gravada pelo payload **`__atividades`** (mapa id → registro, merge por `_u`, `del` = apagado), pelo `writeMapApp`
+como as demais. Registros: `safra:<nome>` {tipo:'safra', nome, ini, fim}, `ativ:<slug>` {tipo:'ativ', nome, grupo,
+ativo}, `venda:<chave da NF-e>` {tipo:'venda', safra} (safra de origem do grão corrigida à mão). Entra em
+`EDIT_ABA_KEYS_`, em `GRAVA_MOD` (planejamento, admin), na invalidação de cache e no grupo "Gestão e app" do
+`organizarAbas` (e nas internas). Carimbo `CODE_GS_VERSAO` = `2026.11.30-a` (e `GS_ESPERADO` no app).
+
 ## Abas da planilha em grupos (v434)
 
 Menu **🌱 Planejamento** na barra da planilha (gatilho `onOpen`; aparece ao abrir o arquivo depois de colar o

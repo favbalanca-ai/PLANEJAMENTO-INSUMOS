@@ -2736,6 +2736,12 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v438: safras e atividades (Cadastros) · vendas por safra de origem */
+.sa-sec{padding:10px 14px;border-top:1px solid var(--line)}.sa-sec>b{display:block;margin-bottom:2px}
+.sa-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:6px 0;border-bottom:1px dashed var(--line)}.sa-row>b{min-width:110px}.sa-row label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}.sa-row .txt{max-width:220px}.sa-row .cell{width:140px}
+.sa-new{display:flex;gap:8px;align-items:center;padding-top:8px}
+.vd-origem{padding:0 14px 8px}.vd-origem summary{cursor:pointer;padding:6px 0;font-size:13px}.vd-origem .table-wrap{margin-top:6px}.vd-origem .sel{max-width:100%;min-width:0}
+tr.vd-ant td{opacity:.72}
 /* v437: Orçado × realizado por mês */
 .om-dif{font-weight:700;white-space:nowrap}.om-dif.up{color:var(--green)}.om-dif.down{color:var(--red)}
 .om-tbl tfoot td{font-weight:700;border-top:2px solid var(--line)}
@@ -3334,6 +3340,8 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
   .mf-mes{font-size:10.5px}
   .mf-dia{font-size:9.5px}
   .mf-txt b{font-size:10.5px}
+  .sa-row label{font-size:9.5px}
+  .vd-origem summary{font-size:10.5px}
   .px-ag-d b{font-size:11.5px}
   .px-ag-t small{font-size:9.5px}
   .cp-card h4{font-size:11.5px}
