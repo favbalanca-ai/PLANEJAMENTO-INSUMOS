@@ -214,6 +214,18 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Apropriação das peças das notas (v443)** — na conferência da NF-e, um item marcado como **Máquina** pode ficar
+  **sem máquina** ("🔧 Máquina · apropriar depois", `nfeItemStatus` = `maqdepois`): a nota é confirmada mesmo assim e a peça
+  vai para a aba MANUTENÇÃO MÁQUINAS como "a definir". **➗ Dividir entre máquinas** (`nfeRateioEditorHtml`, `it.rateio =
+  [{maq, pct}]`): o custo e a quantidade são rateados pelos %, o payload leva `rateio` e a memória DE-PARA guarda
+  `"A:60|B:40"` (`nfeRateioTxt`/`nfeRateioDeTxt`) — a próxima nota do fornecedor com o mesmo código já vem dividida.
+  Tela nova **🔩 Peças das notas** (`#/pecasnotas`, módulo Máquinas → ⋯ Mais; permissões maquinas/admin; `V.pecasnotas`,
+  `pnLinhas` agrupa as linhas de `DATA.manutencao` pela peça — `CHAVE-nItem`, partes `-k` são o rateio): filtros
+  Sem máquina / Todas / Por máquina, busca, por linha o campo máquina (ou **dividir** / **oficina**) e o tipo; **Salvar**
+  envia `__manutAjuste [{id, maquina, destino, tipo, rateio, lembrar}]` (`pnSalvar`) e atualiza a lista local
+  (`pnAplicaLocal`). O sino avisa "🔩 N peça(s) de nota sem máquina"; a tela Manutenção tem o link com a contagem.
+  Cadastro de máquinas ganha **Marca** e **Modelo** (`m.marca`, `m.modelo`): a IA da planilha recebe nome + detalhes
+  (marca, modelo, ano, identificação) para casar "filtro JD 6110" com a máquina certa.
 - **Pasta de XML sem buracos (v442)** — em Notas, o "Diagnóstico da pasta" virou o painel **📁 Pasta de XML**
   (`nfeDiagHtml(c, L)`): chip do **gatilho de 15 min** (a planilha informa `gatilho` em `nfe_lista`/`nfe_diag`; sumiu →
   botão **Recriar gatilho**, ação `nfe_gatilho`), **Arquivo por arquivo** (`nfeDiagCarregar` → `nfe_diag`: cada
