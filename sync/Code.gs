@@ -1583,12 +1583,13 @@ function processarXmlNfe(txt, origem){
     _setCells_(t, row, vals); if (n.ref) _atualizaContrato_(n.ref);
     try { finTitulosDaNota_(n.chave, null, null, ''); } catch (e) { Logger.log('títulos (casada) ' + n.chave + ': ' + e); }   // v309: a nota recebida sem XML ganha os títulos a pagar
     return { status:'casada', chave:n.chave, motivo:vals['OBS'] }; }
-  if (row){ vals['OBS'] = 'cancelamento recebido antes da nota'; }           // já estava CANCELADA: completa os dados, mantém o status
-  else { vals['STATUS'] = fora ? 'IGNORADA' : 'A CLASSIFICAR';
+  if (row && stRow === 'CANCELADA'){ vals['OBS'] = 'cancelamento recebido antes da nota'; }           // já estava CANCELADA: completa os dados, mantém o status
+  else { vals['STATUS'] = fora ? 'IGNORADA' : 'A CLASSIFICAR';   // v447: linha que já existia sem status (sem FILE ID) é tratada como nota nova — antes ficava sem status e sumia do app
     vals['OBS'] = (fora && emitProd) ? 'nota de saída emitida pelo produtor para ' + n.dest + ' (' + S(n.tipo).toLowerCase() + ') — não é compra, nada entra' : fora ? 'destinatário ' + n.dest + ' fora da lista de produtores (CONFIG NFE)' : vendaProd ? 'venda do produtor — conferir em Compras (Conferir venda)' : (cfg.produtores.length ? '' : 'lista de produtores vazia na CONFIG NFE — conferir destinatário');
     var ai = nfeAutoIgnora_(n); if (ai){ vals['STATUS'] = 'IGNORADA'; vals['OBS'] = ai;   // v317: estorno / depósito / retorno de depósito
       if (n.tipo !== 'ESTORNO') try { var lig = nfeArmazemLiga_(t, n); if (lig) vals['CHAVE REFERENCIADA'] = lig; } catch (e) { Logger.log('armazém ' + n.chave + ': ' + e); } }   // v318: ligada à NF de venda
-    row = _novaLinha_(t.s); }
+    if (row && stRow) vals['OBS'] = (vals['OBS'] ? vals['OBS'] + ' · ' : '') + 'linha já existia como ' + stRow.toLowerCase() + ' sem XML';
+    if (!row) row = _novaLinha_(t.s); }
   _setCells_(t, row, vals);
   if (n.tipo === 'ESTORNO') try { nfeMarcaEstornada_(t, n); } catch (e) { Logger.log('estorno ' + n.chave + ': ' + e); }   // v317: a nota anulada ganha o alerta ⚠
   return { status: !vals['STATUS'] ? 'cancelada' : (vals['STATUS'] === 'IGNORADA' ? 'ignorada' : 'nova'), chave:n.chave, motivo:vals['OBS'] || '', dest:(fora && !emitProd) ? n.dest : '' };   // v445: saída do produtor não sugere cadastrar o comprador
@@ -1726,7 +1727,7 @@ function capturarNfe(maxMs){
   _NFE_MEMO_ = {};
   try {
     var cfg = nfeConfig_(); if (!cfg.pasta){ _nfeCapturaSalva_(res, ['NF-e não configurada (rode setupNfe)']); return 'NF-e não configurada (rode setupNfe)'; }
-    var mexeu = 0; try { passo(function(){ mexeu = (nfeRepararChaves_() || 0) + (nfeReavaliarIgnoradas_() || 0) + (nfeReavaliarVendas_() || 0) + (nfeMarcaArmazemRecebidas_() || 0); }); } catch (e){ erros.push('conserto das chaves: ' + e); }   // v347: notas de armazém recebidas como compra ganham ⚠
+    var mexeu = 0; try { passo(function(){ mexeu = (nfeRepararChaves_() || 0) + (nfeConsertaStatusVazio_() || 0) + (nfeReavaliarIgnoradas_() || 0) + (nfeReavaliarVendas_() || 0) + (nfeMarcaArmazemRecebidas_() || 0); }); } catch (e){ erros.push('conserto das chaves: ' + e); }   // v347: notas de armazém recebidas como compra ganham ⚠
     // pasta primeiro (é o que a pessoa acabou de pôr lá); depois o Gmail
     var p = nfePastas_(cfg), it = p.entrada.getFiles(), permFalta = false, feitos = _nfeFeitos_(), feitosMudou = false;
     while (it.hasNext() && !fimTempo()){ var f = it.next(), fid = '', fnome = '';
@@ -2007,10 +2008,22 @@ function nfeReabrir_(r){
 }
 // ---- endpoints (todos exigem o token da CONFIG NFE) ----
 // conserto rápido antes de ler (lista / Receber nota) — só se a planilha estiver livre (não briga com a captura)
+// v447: linha da NFE RECEBIDAS com chave e XML (FILE ID) mas STATUS em branco não aparece em lugar nenhum do app.
+// Recupera: IGNORADA se o destinatário está fora da lista PRODUTOR (ou é nota de saída do produtor), senão A CLASSIFICAR.
+function nfeConsertaStatusVazio_(){
+  var s = sh(NFE_IDX_SHEET); if (!s || s.getLastRow() < 2) return 0;
+  var t = sheetCols_(NFE_IDX_SHEET, NFE_IDX_COLS), v = s.getRange(2, 1, s.getLastRow() - 1, t.ncol).getValues(), prods = nfeConfig_().produtores, n = 0;
+  v.forEach(function(r, i){ var ch = S(r[t.col('CHAVE')]), st = S(r[t.col('STATUS')]), fid = S(r[t.col('FILE ID')]); if (st || !fid || !/^\d{44}$/.test(ch)) return;
+    var dest = _doc_(r[t.col('PRODUTOR')]), emit = _doc_(r[t.col('CNPJ EMITENTE')]), obs = S(r[t.col('OBS')]).replace(/^cancelamento recebido antes da nota\s*·?\s*/, '');
+    var emitProd = prods.indexOf(emit) >= 0, fora = prods.length && prods.indexOf(dest) < 0 && !emitProd, saida = emitProd && prods.indexOf(dest) < 0;
+    var vals = { 'STATUS':(fora || saida) ? 'IGNORADA' : 'A CLASSIFICAR', 'OBS':(saida ? 'nota de saída emitida pelo produtor para ' + dest + ' — não é compra, nada entra' : fora ? 'destinatário ' + dest + ' fora da lista de produtores (CONFIG NFE)' : 'status recuperado (estava em branco) — conferir') + (obs ? ' · antes: ' + obs : '') };
+    _setCells_(t, i + 2, vals); n++; });
+  return n;
+}
 function _nfeConsertoLeve_(){
   var c = CacheService.getScriptCache(); try { if (c.get('nfe_conserto')) return; c.put('nfe_conserto', '1', 600); } catch (e) {}
   var lk = LockService.getScriptLock(); if (!lk.tryLock(3000)) return;
-  try { nfeRepararChaves_(); nfeReavaliarIgnoradas_(); cacheClearAppKeys_(NFE_KEYS_); } catch (e) {} finally { lk.releaseLock(); }   // mexeu em STATUS → resumo/estados saem do cache
+  try { nfeRepararChaves_(); nfeConsertaStatusVazio_(); nfeReavaliarIgnoradas_(); cacheClearAppKeys_(NFE_KEYS_); } catch (e) {} finally { lk.releaseLock(); }   // mexeu em STATUS → resumo/estados saem do cache · v447: status em branco
 }
 function nfeLista_(status){
   _nfeConsertoLeve_();
@@ -3563,7 +3576,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-e';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-f';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
