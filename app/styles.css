@@ -2835,6 +2835,12 @@ tr.vd-ant td{opacity:.72}
 .pn-link{padding:0 14px 10px;font-size:13px}
 @media (max-width:640px){ .pn-tbl td.pn-maq{min-width:0} .nr-row{grid-template-columns:1fr 60px auto auto} }
 
+/* v444: notas ignoradas por destinatário fora da lista PRODUTOR */
+.nfe-fora{margin:8px 14px 0}
+.nfe-fora-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.08)}
+.nfe-fora-row .mut{font-size:11.5px}
+.nh-vezes{color:#8e1a14;margin-left:4px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3409,4 +3415,5 @@ tr.vd-ant td{opacity:.72}
   .pn-tbl td.pn-act .link{font-size:9.5px}
   .pn-links{font-size:9.5px}
   .pn-link{font-size:10.5px}
+  .nfe-fora-row .mut{font-size:9.5px}
 }

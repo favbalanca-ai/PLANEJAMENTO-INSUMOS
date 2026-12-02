@@ -1786,11 +1786,20 @@ function _nfeCapturaSalva_(res, erros, parcial, extra){
     pr.setProperty('NFE_CAPTURA', JSON.stringify(c));
     // histórico dos últimos 30 arquivos lidos (não some quando a busca seguinte não acha nada)
     if (res.length){ var h = nfeCapturaHist_();
-      h = res.map(function(r){ return { em:c.em, arq:S(r.arq).slice(0,120), status:r.status, motivo:S(r.motivo).slice(0,200), chave:S(r.chave), dest:S(r.dest) }; }).concat(h).slice(0,30);
+      h = _nfeHistJunta_(h, res.map(function(r){ return { em:c.em, arq:S(r.arq).slice(0,120), status:r.status, motivo:S(r.motivo).slice(0,200), chave:S(r.chave), dest:S(r.dest) }; }));   // v444
       pr.setProperty('NFE_CAPTURA_HIST', JSON.stringify(h)); }
   } catch (e) {}
 }
 function nfeCapturaInfo_(){ try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NFE_CAPTURA') || 'null'); } catch (e) { return null; } }
+// v444: junta os registros novos ao histórico SEM inundar: a mesma nota lida de novo (repetida) só soma "vezes" no registro que já existe
+// (uma automação que recopia o mesmo XML a cada hora empurrava para fora do histórico o registro original — o "ignorada" com o CPF e o botão de cadastrar)
+function _nfeHistJunta_(h, novos){
+  h = (h || []).slice(); (novos || []).forEach(function(r){
+    var k = -1; if (r.status === 'duplicada' && r.chave){ for (var i = 0; i < h.length; i++) if (h[i].chave === r.chave && (h[i].status === 'duplicada' || h[i].status === 'ignorada' || h[i].status === 'nova' || h[i].status === 'casada')){ k = i; break; } }
+    if (k >= 0){ var e = h[k]; e.vezes = (+e.vezes || 1) + 1; e.ultima = r.em; if (!e.motivo && r.motivo) e.motivo = r.motivo; h.splice(k, 1); h.unshift(e); }
+    else h.unshift(r); });
+  return h.slice(0, 30);
+}
 // v306: tirar o arquivo da NFe/Entrada depois de lido. Arquivo de OUTRA conta do Google não pode ir para a lixeira
 // pelo dono da pasta ("Access denied: DriveApp"): tenta mover (Rejeitados / Lidos) e, por fim, só desligar da pasta.
 // Devolve '' quando conseguiu, ou o erro resumido.
@@ -1842,6 +1851,14 @@ function nfePastaSaude_(){
   var c = nfeCapturaInfo_(), v = nfeVarreInfo_(), out = { rej:0, err:0, parcial:false, min:null, gatilho:nfeGatilhoOk_(), varrendo:!!(v && !v.fim), em:c ? c.em : '' };
   if (c){ out.rej = +c.totRej || (c.rejeitadas || []).length; out.err = +c.totErr || (c.erros || []).length; out.parcial = !!c.parcial;
     var d = new Date(String(c.em).replace(' ', 'T')); if (!isNaN(d)) out.min = Math.round((Date.now() - d.getTime()) / 60000); }
+  // v444: o que está na NFe/Entrada agora — esperando (nunca lido) ou preso (lido, mas a planilha não conseguiu tirar: arquivo de outra conta)
+  try { var cfg = nfeConfig_(); if (cfg.pasta){ var p = nfePastas_(cfg), fs = p.entrada.getFiles(), feitos = _nfeFeitos_(), fila = 0, presos = 0, maisVelho = 0, n = 0;
+    while (fs.hasNext() && n++ < 300){ var a = fs.next(); if (!/\.(xml|zip|pdf)$/i.test(S(a.getName()))) continue;
+      if (feitos[a.getId()]) presos++; else { fila++; var idade = Date.now() - a.getDateCreated().getTime(); if (idade > maisVelho) maisVelho = idade; } }
+    out.fila = fila; out.presos = presos; out.filaMin = Math.round(maisVelho / 60000); } } catch (e) {}
+  try { var s = sh(NFE_IDX_SHEET); if (s && s.getLastRow() >= 2){ var t = sheetCols_(NFE_IDX_SHEET, NFE_IDX_COLS), cS = t.col('STATUS'), cO = t.col('OBS'), lo = Math.min(cS, cO), nf = 0, docs = {};
+    s.getRange(2, lo + 1, s.getLastRow() - 1, Math.abs(cS - cO) + 1).getValues().forEach(function(r){ if (S(r[cS - lo]).toUpperCase() === 'IGNORADA' && /fora da lista/.test(S(r[cO - lo]))){ nf++; var m = S(r[cO - lo]).match(/destinat[áa]rio (\d{11,14})/); if (m) docs[m[1]] = 1; } });
+    out.fora = nf; out.foraDocs = Object.keys(docs).length; } } catch (e) {}
   return out;
 }
 function nfeVarreInfo_(){ try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NFE_VARRE') || 'null'); } catch (e) { return null; } }
@@ -1884,7 +1901,7 @@ function nfeVarrer_(maxMs, reiniciar){
     v.restam = v.fila.reduce(function(n, x){ return n + (x.arqs ? x.arqs.length : 0); }, 0);
     if (v.fila.length > 300) v.fila = v.fila.slice(0, 300);   // a propriedade não pode passar de 9 KB
     pr.setProperty('NFE_VARRE', JSON.stringify(v));
-    if (res.length){ var h = nfeCapturaHist_(); h = res.map(function(r){ return { em:v.ult, arq:S(r.arq).slice(0, 120), status:r.status, motivo:S(r.motivo).slice(0, 200), chave:S(r.chave), dest:S(r.dest), varre:1 }; }).concat(h).slice(0, 30); pr.setProperty('NFE_CAPTURA_HIST', JSON.stringify(h)); }
+    if (res.length){ var h = _nfeHistJunta_(nfeCapturaHist_(), res.map(function(r){ return { em:v.ult, arq:S(r.arq).slice(0, 120), status:r.status, motivo:S(r.motivo).slice(0, 200), chave:S(r.chave), dest:S(r.dest), varre:1 }; })); pr.setProperty('NFE_CAPTURA_HIST', JSON.stringify(h)); }
     return { ok:true, varre:v };
   } finally { _NFE_MEMO_ = null; try { pr.deleteProperty('NFE_CAPTURANDO'); } catch (e) {} if (res.length) cacheClearAppKeys_(NFE_KEYS_); }
 }
@@ -1897,7 +1914,7 @@ function nfeLerArquivo_(id){
     else _nfeBlobs(a.getBlob()).forEach(function(b){ var r = passo(function(){ return processarXmlNfe(_blobTxt(b), 'diagnóstico'); }); r.arq = nome; res.push(r); });
     if (!res.length) res.push({ status:'rejeitada', arq:nome, motivo:'não é arquivo .xml, .zip nem .pdf' });
     var feitos = _nfeFeitos_(); feitos[S(id)] = Math.round(Date.now() / 1000); _nfeFeitosSalva_(feitos);
-    var h = nfeCapturaHist_(); h = res.map(function(r){ return { em:Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm"), arq:nome.slice(0, 120), status:r.status, motivo:S(r.motivo).slice(0, 200), chave:S(r.chave), dest:S(r.dest) }; }).concat(h).slice(0, 30);
+    var h = _nfeHistJunta_(nfeCapturaHist_(), res.map(function(r){ return { em:Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm"), arq:nome.slice(0, 120), status:r.status, motivo:S(r.motivo).slice(0, 200), chave:S(r.chave), dest:S(r.dest) }; }));
     PropertiesService.getScriptProperties().setProperty('NFE_CAPTURA_HIST', JSON.stringify(h));
     if (res.some(function(r){ return r.status === 'nova' || r.status === 'casada' || r.status === 'cancelada'; })) cacheClearAppKeys_(NFE_KEYS_);
     return { ok:true, resultados:res };
@@ -1938,10 +1955,12 @@ function nfeDiag_(maxMs){
           if (reg){ st = reg.st.toLowerCase(); mot = reg.st === 'IGNORADA' || reg.st === 'CANCELADA' ? reg.obs : ''; }
           else if (h){ st = h.status; mot = h.motivo || ''; }
           else if (it.tipo === 'rejeitados') st = 'rejeitada';
+          else if (feitos[id] && it.tipo === 'entrada'){ st = 'presa'; mot = 'já foi lida, mas a planilha não conseguiu tirar o arquivo da Entrada (é de outra conta do Google): apague-o à mão no Drive'; }   // v444
           else if (feitos[id]) st = 'lida';
           else if (it.tipo === 'extra' && mod < corte) { st = 'fora do prazo'; mot = 'arquivo com mais de ' + dias + ' dias: a busca normal não lê — use Varrer tudo ou Ler agora'; }
           else st = it.tipo === 'entrada' ? 'na fila' : 'não lida';
-          arqs.push({ id:id, n:nome.slice(0, 90), p:it.nome.slice(0, 60), tipo:it.tipo, m:Utilities.formatDate(new Date(mod), tz_(), "yyyy-MM-dd'T'HH:mm"), st:st, mot:mot.slice(0, 160), ch:ch, lido:feitos[id] ? Utilities.formatDate(new Date(feitos[id] * 1000), tz_(), "yyyy-MM-dd'T'HH:mm") : '' }); }
+          var mdest = (st === 'ignorada') ? (mot.match(/destinat[áa]rio (\d{11,14})/) || (h && h.dest ? [0, h.dest] : null)) : null;   // v444: CPF/CNPJ fora da lista → botão "cadastrar como produtor"
+          arqs.push({ id:id, n:nome.slice(0, 90), p:it.nome.slice(0, 60), tipo:it.tipo, m:Utilities.formatDate(new Date(mod), tz_(), "yyyy-MM-dd'T'HH:mm"), st:st, mot:mot.slice(0, 160), ch:ch, dest:mdest ? mdest[1] : '', lido:feitos[id] ? Utilities.formatDate(new Date(feitos[id] * 1000), tz_(), "yyyy-MM-dd'T'HH:mm") : '' }); }
         if (it.tipo === 'extra' && it.d < 6){ var sub = f.getFolders(); while (sub.hasNext()){ var sf = sub.next(); fila.push({ f:sf, nome:(it.nome + '/' + S(sf.getName())).slice(-60), tipo:'extra', d:it.d + 1 }); } }
         pastas.push({ nome:it.nome, tipo:it.tipo, n:n, id:f.getId() });
       } catch (e){ pastas.push({ nome:it.nome, tipo:it.tipo, n:n, erro:String(e).slice(0, 100) }); } }
@@ -1991,7 +2010,7 @@ function _nfeConsertoLeve_(){
 }
 function nfeLista_(status){
   _nfeConsertoLeve_();
-  var t = sheetCols_(NFE_IDX_SHEET, NFE_IDX_COLS), s = t.s, last = s.getLastRow(), out = [], alertas = [], cont = {}, ign = [], auto = [], cfgA = nfeConfig_();
+  var t = sheetCols_(NFE_IDX_SHEET, NFE_IDX_COLS), s = t.s, last = s.getLastRow(), out = [], alertas = [], cont = {}, ign = [], auto = [], cfgA = nfeConfig_(), fora = {};
   var quer = S(status || 'A CLASSIFICAR').toUpperCase().split(',').map(S), lim7 = Date.now() - 7 * 864e5;
   if (last >= 2) s.getRange(2,1,last-1,t.ncol).getValues().forEach(function(r){ var o = _rowObj(t, r), st = S(o[_hkey('STATUS')]).toUpperCase();
     if (!S(o[_hkey('CHAVE')])) return; cont[st] = (cont[st] || 0) + 1;
@@ -2001,10 +2020,11 @@ function nfeLista_(status){
       emissao:_fmtD(o[_hkey('EMISSÃO')]), valor:N(o[_hkey('VALOR')]), tipo:S(o[_hkey('TIPO')]), status:st, origem:S(o[_hkey('ORIGEM')]), obs:S(o[_hkey('OBS')]),
       capturada:_fmtDT(o[_hkey('CAPTURADA EM')]), recebida:_fmtD(o[_hkey('RECEBIDA EM')]), ia:iaParse_(o[_hkey('IA')]), xprods:S(o[_hkey('ITENS')]).split(' | ').filter(Boolean) };   // v290 · v313: itens
     if (quer.indexOf(st) >= 0 || quer.indexOf('TODAS') >= 0) out.push(nota);
-    if (st === 'IGNORADA') ign.push(nota.chave);
+    if (st === 'IGNORADA'){ ign.push(nota.chave);
+      if (/fora da lista/.test(nota.obs) && nota.produtor){ var fo = fora[nota.produtor] = fora[nota.produtor] || { dest:nota.produtor, n:0, valor:0, notas:[] }; fo.n++; fo.valor += nota.valor; if (fo.notas.length < 4) fo.notas.push((nota.fornecedor || '?') + ' nº ' + nota.nNF); } }   // v444
     if (S(nota.obs).indexOf('⚠') === 0) alertas.push(nota); });
   var pasta = null; try { var cfgL = nfeConfig_(); if (cfgL.pasta){ var pp = nfePastas_(cfgL); pasta = { raiz:cfgL.pasta, entrada:pp.entrada.getId(), nome:S(pp.raiz.getName()), extra:cfgL.extra.length, dias:cfgL.extraDias }; } } catch (e) { pasta = null; }   // v343: o app mostra o link da NFe/Entrada · v344: nº de pastas extras
-  return { ok:true, notas:out, alertas:alertas, contagem:cont, captura:nfeCapturaInfo_(), historico:nfeCapturaHist_(), ignoradas:ign, pasta:pasta, auto:auto, autoOn:!!cfgA.auto, gatilho:nfeGatilhoOk_(), varre:nfeVarreInfo_(), produtores:cfgA.produtores };   // v348 · v442: gatilho, varredura, produtores
+  return { ok:true, notas:out, alertas:alertas, contagem:cont, captura:nfeCapturaInfo_(), historico:nfeCapturaHist_(), ignoradas:ign, pasta:pasta, auto:auto, autoOn:!!cfgA.auto, gatilho:nfeGatilhoOk_(), varre:nfeVarreInfo_(), produtores:cfgA.produtores, fora:Object.keys(fora).map(function(k){ return fora[k]; }) };   // v348 · v442: gatilho, varredura, produtores · v444: ignoradas por destinatário fora da lista
 }
 // v309: entradas no tanque feitas por uma NF-e (id abnf:<chave>:<item>) marcadas como apagadas
 function abastDaNotaApaga_(chave){ if (!sh(ABAST_SHEET)) return 0; var m = readMapApp(ABAST_SHEET), out = {}, n = 0, u = Date.now();
@@ -3539,7 +3559,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-c';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-d';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){

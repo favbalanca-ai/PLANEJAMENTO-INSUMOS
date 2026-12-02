@@ -979,6 +979,22 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Notas que ficam de fora (v444)
+
+- `_nfeHistJunta_(hist, novos)`: ao gravar o histórico de leitura (captura, varredura, "ler agora"), uma leitura
+  `duplicada` de uma chave que já está no histórico **não entra de novo**: soma `vezes` e atualiza `ultima` no registro
+  existente (ignorada/nova/casada/duplicada) e o traz para o topo. Antes, uma automação que recopiava o mesmo XML a cada
+  hora enchia os 30 registros com "repetida" e sumia com o "ignorada" que trazia o CPF para cadastrar.
+- `nfeLista_` devolve `fora:[{dest, n, valor, notas:[até 4 "FORNECEDOR nº X"]}]` — notas IGNORADA cuja OBS contém "fora
+  da lista", agrupadas pelo CPF/CNPJ do destinatário.
+- `nfePastaSaude_` (vai em `nfe_resumo.pasta`) ganha `fila` (arquivos .xml/.zip/.pdf na NFe/Entrada que nunca foram
+  lidos), `filaMin` (idade do mais antigo), `presos` (lidos, em `NFE_ARQ_FEITOS`, mas ainda na Entrada: arquivo de outra
+  conta que a planilha não consegue tirar), `fora` e `foraDocs` (ignoradas por destinatário fora da lista e quantos
+  CPF/CNPJ distintos).
+- `nfeDiag_`: arquivo da Entrada que está em `NFE_ARQ_FEITOS` vira situação `presa` (com a instrução de apagar à mão); a
+  ignorada traz `dest` (CPF/CNPJ extraído da OBS ou do histórico) para o botão "Cadastrar produtor" do app.
+- Carimbo `CODE_GS_VERSAO = '2026.12.02-d'`.
+
 ## Apropriação das peças das notas (v443)
 
 - `manutGrava_` (chamada por `nfeClassifica_`): item com `rateio:[{maq,pct}]` vira **uma linha por parte** na
