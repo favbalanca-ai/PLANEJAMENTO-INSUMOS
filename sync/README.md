@@ -979,6 +979,20 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Nota sem status na planilha (v447)
+
+Caso real: BASF 2364 e Syngenta 181826 estavam na NFE RECEBIDAS com chave, XML (FILE ID) e OBS "cancelamento recebido
+antes da nota", mas **STATUS em branco**. O `processarXmlNfe` tratava qualquer linha já existente sem FILE ID como
+"cancelamento chegou antes" e não gravava STATUS; a nota ficava invisível no app (nenhuma lista filtra status vazio) e
+cada cópia seguinte do XML caía como "repetida (—)".
+
+- `processarXmlNfe`: só mantém o status quando a linha existente está **CANCELADA**; linha sem status (ou com outro
+  status sem XML) recebe o status normal (A CLASSIFICAR / IGNORADA) e OBS "linha já existia como … sem XML".
+- `nfeConsertaStatusVazio_()`: linha com chave de 44 dígitos, FILE ID e STATUS vazio → IGNORADA (destinatário fora da
+  lista PRODUTOR, ou nota de saída do produtor) ou A CLASSIFICAR, com OBS "status recuperado (estava em branco) —
+  conferir · antes: …". Roda no `_nfeConsertoLeve_` (ao abrir a lista) e no início de toda captura.
+- Carimbo `CODE_GS_VERSAO = '2026.12.02-f'`.
+
 ## Correções da v444 (v445)
 
 - `processarXmlNfe`: quando o **emitente é produtor da fazenda** e o destinatário está fora da lista (nota de saída:

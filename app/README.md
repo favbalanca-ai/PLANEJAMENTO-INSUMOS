@@ -214,6 +214,10 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Nota sem status na planilha (v447)** — causa real das notas da BASF e da Syngenta "sumidas": a linha delas na
+  NFE RECEBIDAS estava com **STATUS em branco** (OBS "cancelamento recebido antes da nota"), e nota sem status não entra
+  em lista nenhuma do app. A planilha agora recupera essas linhas (`nfeConsertaStatusVazio_`, em toda captura e ao abrir
+  a lista) e o `processarXmlNfe` só mantém o status quando a linha já existente é CANCELADA. Só Code.gs (`2026.12.02-f`).
 - **Onde está a nota? (v446)** — em Notas, campo "🔎 Onde está a nota?" (`nfeOndeBuscar`, `NFE_ONDE`): procura por
   nº, fornecedor, produtor, chave ou produto em **todas** as notas da planilha (`nfe_lista` com `status=TODAS`, cache de
   1 min), em qualquer status, e mostra status, OBS, quando foi lida e a origem, com o botão certo para cada caso:
