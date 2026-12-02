@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-441';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-442';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -2224,7 +2224,7 @@ function nfeListaCarregar(force){
   if(!nfeServerOk()) return Promise.resolve(null);
   if(!force && NFE_LISTA && Date.now()-NFE_LISTA.ts<30000) return Promise.resolve(NFE_LISTA);
   return nfeGet({acao:'nfe_lista', status:'A CLASSIFICAR'}).then(d=>{
-    NFE_LISTA={ts:Date.now(), notas:(d&&d.ok&&d.notas)||[], alertas:(d&&d.alertas)||[], erro:(d&&!d.ok)?(d.erro||'erro'):'', captura:(d&&d.captura)||null, historico:(d&&d.historico)||[], ignoradas:(d&&d.ignoradas)||[], contagem:(d&&d.contagem)||null, iaOn:!!(d&&d.iaOn), pasta:(d&&d.pasta)||null, auto:(d&&d.auto)||[], autoOn:!!(d&&d.autoOn)};   // v290: a planilha diz se a IA está ligada · v343: pasta NFe/Entrada · v348: aprovadas sozinhas
+    NFE_LISTA={ts:Date.now(), notas:(d&&d.ok&&d.notas)||[], alertas:(d&&d.alertas)||[], erro:(d&&!d.ok)?(d.erro||'erro'):'', captura:(d&&d.captura)||null, historico:(d&&d.historico)||[], ignoradas:(d&&d.ignoradas)||[], contagem:(d&&d.contagem)||null, iaOn:!!(d&&d.iaOn), pasta:(d&&d.pasta)||null, auto:(d&&d.auto)||[], autoOn:!!(d&&d.autoOn), gatilho:d?d.gatilho:undefined, varre:(d&&d.varre)||null, produtores:(d&&d.produtores)||[]};   // v442: gatilho/varredura/produtores   // v290: a planilha diz se a IA está ligada · v343: pasta NFe/Entrada · v348: aprovadas sozinhas
     if(DATA&&DATA.nfe_resumo&&d&&d.ok){ DATA.nfe_resumo.aClassificar=NFE_LISTA.notas.length; DATA.nfe_resumo.alertas=NFE_LISTA.alertas.length; }
     nfeNavBadge(); try{ updateSyncBar(); }catch(e){} if(/#\/entradas/.test(location.hash) && !nfeImport) route({keepScroll:true}); return NFE_LISTA;
   }).catch(()=>{ NFE_LISTA={ts:Date.now(), notas:[], alertas:[], erro:'sem conexão com a planilha — toque em Atualizar'}; if(/#\/entradas/.test(location.hash) && !nfeImport) route({keepScroll:true}); return NFE_LISTA; });
@@ -2251,16 +2251,82 @@ function nfeCapturaHtml(c){
   const hora=isNaN(min)?esc(c.em):quando.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
   const parado=!isNaN(min) && min>45, adm=nfeEhAdmin();
   return `${c.parcial?`<div class="nfe-aviso info" style="margin:8px 14px 0">⏳ Ainda há arquivos para ler — a busca continua sozinha a cada 15 min (ou toque em Atualizar de novo).</div>`:''}
-    ${parado?`<div class="nfe-aviso warn" style="margin:8px 14px 0">⏸ A busca automática (a cada 15 min) não roda desde ${hora}. ${adm?'No Apps Script, rode <b>setupNfe</b> de novo (recria o gatilho) — ou toque em Atualizar para buscar agora.':'Toque em Atualizar para buscar agora e avise o escritório.'}</div>`:''}
+    ${parado?`<div class="nfe-aviso warn" style="margin:8px 14px 0">⏸ A busca automática (a cada 15 min) não roda desde ${hora}. ${adm?'Toque em <b>Recriar gatilho</b> aqui em cima — ou em Atualizar para buscar agora.':'Toque em Atualizar para buscar agora e avise o escritório.'}</div>`:''}
     ${c.extra?`<div class="mut" style="margin:8px 14px 0;font-size:12px">📁 Pasta extra (anexos do e-mail): ${+c.extra.pastas||0} pasta(s) olhada(s) · ${+c.extra.xml||0} XML lido(s) · ${+c.extra.novas||0} nota(s) nova(s)</div>`:''}
     ${nfeRejeitadasHtml(c)}${nfeErrosHtml(c)}`;
 }
 // v343: os avisos da pasta (rejeitados, erros, busca parada) ficam recolhidos num "diagnóstico" — abrem sozinhos só com erro de verdade
 let nfeDiagAberto=false;
-function nfeDiagHtml(c){ const h=nfeCapturaHtml(c); if(!h.trim()) return '';
-  const nRej=+c.totRej||(c.rejeitadas||[]).length, nErr=+c.totErr||(c.erros||[]).length, parado=_nfeParado(c), aberto=nfeDiagAberto||nErr>0||!!c.parcial;
-  const resumo=[nRej?`${nRej} rejeitado(s)`:'', nErr?`<b class="mq-ruim">${nErr} erro(s)</b>`:'', parado?'busca parada':'', c.parcial?'leitura em andamento':'', c.extra?`pasta extra: ${+c.extra.xml||0} XML`:''].filter(Boolean).join(' · ');   // v344: pasta extra
-  return `<details class="nfe-hist nfe-diag"${aberto?' open':''}><summary data-act="nfeDiagToggle"><span>🛠 Diagnóstico da pasta</span><span class="nh-count">${resumo||'tudo certo'}</span></summary><div class="nfe-diag-body">${h}</div></details>`; }
+// v442: "Pasta de XML" — além dos avisos da última busca, o painel mostra o gatilho, a varredura completa e cada arquivo das pastas
+function nfeDiagHtml(c, L){ L=L||NFE_LISTA||{}; const h=nfeCapturaHtml(c); if(!h.trim() && !L.pasta) return '';
+  const nRej=c?(+c.totRej||(c.rejeitadas||[]).length):0, nErr=c?(+c.totErr||(c.erros||[]).length):0, parado=_nfeParado(c), semGat=L.gatilho===false, V=(NFE_VARRE&&NFE_VARRE.v)||L.varre;
+  const aberto=nfeDiagAberto||nErr>0||!!(c&&c.parcial)||semGat||!!NFE_DIAG||!!(NFE_VARRE&&NFE_VARRE.rodando);
+  const resumo=[nRej?`${nRej} rejeitado(s)`:'', nErr?`<b class="mq-ruim">${nErr} erro(s)</b>`:'', semGat?'<b class="mq-ruim">gatilho sumiu</b>':parado?'busca parada':'', c&&c.parcial?'leitura em andamento':'', V&&!V.fim?'varredura em andamento':'', c&&c.extra?`pasta extra: ${+c.extra.xml||0} XML`:''].filter(Boolean).join(' · ');   // v344: pasta extra
+  return `<details class="nfe-hist nfe-diag"${aberto?' open':''}><summary data-act="nfeDiagToggle"><span>📁 Pasta de XML</span><span class="nh-count">${resumo||'tudo certo'}</span></summary><div class="nfe-diag-body">${nfePastaToolsHtml(L)}${h}${nfeVarreHtml(V)}${nfeDiagArqHtml(L)}</div></details>`; }
+let NFE_DIAG=null;   // v442: diagnóstico por arquivo (carregado sob demanda): {carregando, arquivos, pastas, erro, filtro}
+let NFE_VARRE=null;  // v442: varredura completa em andamento neste aparelho: {rodando, parar, v, erro}
+function nfePastaToolsHtml(L){ const adm=nfeEhAdmin(), g=L.gatilho, nExtra=L.pasta?+L.pasta.extra||0:0, rod=NFE_VARRE&&NFE_VARRE.rodando;
+  const gat=g===false?`<span class="nfe-chip st-rej" title="A planilha não tem mais o gatilho que lê a pasta a cada 15 minutos">⛔ Gatilho de 15 min sumiu</span>${adm?`<button class="btn btn-primary btn-sm" data-act="nfeGatilho" title="Cria de novo o gatilho que lê a NFe/Entrada a cada 15 minutos">🔁 Recriar gatilho</button>`:'<span class="mut">avise o escritório</span>'}`
+    :g===true?`<span class="nfe-chip st-ok" title="A planilha lê a pasta sozinha a cada 15 minutos">✅ Busca automática a cada 15 min</span>`:(L.pasta?`<span class="nfe-chip" title="Cole o Code.gs novo para a planilha informar se o gatilho existe">gatilho: cole o Code.gs novo</span>`:'');
+  return `<div class="nd-tools">${gat}<span class="nfe-chip" title="Pastas extras (CONFIG NFE → PASTA EXTRA): só leitura, a busca normal olha os últimos ${L.pasta&&L.pasta.dias?L.pasta.dias:60} dias">📂 ${nExtra} pasta(s) extra</span>
+      <span class="spacer"></span>
+      <button class="btn btn-outline btn-sm" data-act="nfeDiagArq" title="Lista cada arquivo da NFe/Entrada, Rejeitados e pastas extras e diz o que aconteceu com ele">📋 ${NFE_DIAG?'Atualizar lista':'Arquivo por arquivo'}</button>
+      ${rod?`<button class="btn btn-outline btn-sm" data-act="nfeVarrerParar">⏹ Parar</button>`:`<button class="btn btn-outline btn-sm" data-act="nfeVarrer"${nExtra?'':' disabled'} title="${nExtra?'Lê as pastas extras inteiras (todas as subpastas, sem prazo, inclusive arquivos já lidos). Nota repetida não entra duas vezes.':'Sem pasta extra na CONFIG NFE: a NFe/Entrada já é lida inteira a cada busca'}">🧹 Varrer tudo</button>`}</div>`; }
+function nfeVarreHtml(V){ const rod=NFE_VARRE&&NFE_VARRE.rodando, err=NFE_VARRE&&NFE_VARRE.erro; if(!V&&!err&&!rod) return '';
+  const q=em=>{ const d=new Date(String(em||'').replace(' ','T')); return isNaN(d)?esc(em||''):d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); };
+  if(!V) return rod?`<div class="nd-varre and"><b>🧹 Varredura completa</b> <span class="nd-spin">⏳ lendo a primeira pasta…</span></div>`:`<div class="nfe-aviso err" style="margin:8px 14px 0">${esc(err)}</div>`;
+  const nums=`<b>${+V.pastas||0}</b> pasta(s) · <b>${+V.xml||0}</b> XML lido(s) · <b class="${V.novas?'nd-bom':''}">${+V.novas||0}</b> nova(s)${V.rep?` · ${V.rep} repetida(s)`:''}${V.ign?` · ${V.ign} ignorada(s)`:''}${V.rej?` · <b class="mq-ruim">${V.rej} rejeitada(s)</b>`:''}${V.err?` · <b class="mq-ruim">${V.err} erro(s)</b>`:''}`;
+  return `<div class="nd-varre ${V.fim?'fim':'and'}"><div><b>🧹 Varredura completa</b> ${rod?'<span class="nd-spin">⏳ lendo…</span>':V.fim?`<span class="nd-bom">✔ terminou</span>`:'<span class="mut">parada no meio</span>'} <span class="mut">· começou ${q(V.em)}${V.ult&&V.ult!==V.em?` · última rodada ${q(V.ult)}`:''}${V.restam?` · faltam ${V.restam} arquivo(s)`:''}${V.aviso?` · ${esc(V.aviso)}`:''}</span></div>
+    <div class="mut">${nums}</div>${err?`<div class="nfe-aviso err">${esc(err)}</div>`:''}${(V.erros||[]).length?`<details class="nfe-arqs"><summary>${V.erros.length} aviso(s) da varredura</summary>${V.erros.map(esc).join('<br>')}</details>`:''}
+    ${rod?'':`<div class="nh-act">${V.fim?'':`<button class="btn btn-primary btn-sm" data-act="nfeVarrer">▶ Continuar de onde parou</button>`}<button class="btn btn-outline btn-sm" data-act="nfeVarrerReiniciar" title="Começa de novo pela primeira pasta">↻ Recomeçar do zero</button></div>`}</div>`; }
+const NFE_DIAG_ST={'nova':['ok','Nova'],'lida':['ok','Lida'],'casada':['ok','Casou com recebimento'],'duplicada':['rep','Repetida'],'a classificar':['ok','A classificar'],'em trânsito':['ok','Em trânsito'],'a entregar':['ok','A entregar'],'recebida':['ok','Recebida'],'recebida sem xml':['ok','Recebida sem XML'],'ignorada':['ign','Ignorada'],'cancelada':['canc','Cancelada'],'rejeitada':['rej','Rejeitada'],'não lida':['nao','Nunca lida'],'fora do prazo':['nao','Fora do prazo'],'na fila':['nao','Na fila']};
+const NFE_DIAG_GRUPO=st=>{ const k=(NFE_DIAG_ST[st]||['rep'])[0]; return k==='rej'||k==='nao'?'prob':k==='ign'?'ign':'ok'; };
+function nfeDiagArqHtml(L){ if(!NFE_DIAG) return ''; const D=NFE_DIAG;
+  if(D.carregando) return `<div class="nd-box mut">⏳ lendo as pastas do Drive…</div>`;
+  if(D.erro) return `<div class="nd-box"><div class="nfe-aviso err">${esc(D.erro)}</div></div>`;
+  const A=D.arquivos||[], cont={todos:A.length, prob:0, ign:0, ok:0}; A.forEach(a=>cont[NFE_DIAG_GRUPO(a.st)]++);
+  const f=D.filtro||(cont.prob?'prob':'todos'), vis=A.filter(a=>f==='todos'||NFE_DIAG_GRUPO(a.st)===f), adm=nfeEhAdmin();
+  const chip=(k,lbl)=>`<button class="chip${f===k?' on':''}" data-act="nfeDiagFiltro" data-f="${k}">${lbl} <b>${cont[k]}</b></button>`;
+  const q=em=>{ const d=new Date(String(em||'').replace(' ','T')); return isNaN(d)?esc(em||''):d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'}); };
+  const prods=(L.produtores||D.produtores||[]);
+  const rows=vis.map(a=>{ const st=NFE_DIAG_ST[a.st]||['rep',a.st]; let act='';
+    if(a.st==='rejeitada'&&a.tipo==='rejeitados') act=`<button class="btn btn-outline btn-sm" data-act="nfeReler" data-id="${esc(a.id)}" title="Volta o arquivo para a NFe/Entrada e lê de novo agora">↩ Reler</button>`;
+    else if(a.st==='ignorada'&&a.ch) act=`<button class="btn btn-outline btn-sm" data-act="nfeReabrir" data-chave="${esc(a.ch)}" title="A nota volta para 'a classificar'">Reabrir</button>`;
+    else if(NFE_DIAG_GRUPO(a.st)==='prob'||a.st==='na fila') act=`<button class="btn btn-primary btn-sm" data-act="nfeLerArq" data-id="${esc(a.id)}" title="Lê este arquivo agora (sem mover)">▶ Ler agora</button>`;
+    return `<tr><td class="nd-dt">${q(a.m)}</td><td class="nd-nome" title="${esc(a.n)}${a.lido?' · lido em '+esc(a.lido):''}">${esc(a.n)}<div class="mut">${esc(a.p)}</div></td><td><span class="nh-st nh-${st[0]}">${esc(st[1])}</span>${a.mot?`<div class="mut nd-mot">${esc(a.mot)}</div>`:''}</td><td class="nd-act">${act}</td></tr>`; }).join('');
+  const pastas=(D.pastas||[]).map(p=>`${esc(p.nome)}: <b>${p.erro?'sem acesso':p.n}</b>`).join(' · ');
+  return `<div class="nd-box"><div class="nd-head"><b>📋 Arquivo por arquivo</b> <span class="mut">${A.length} arquivo(s)${D.cortado?' (mostrando os mais recentes)':''} · ${pastas}</span></div>
+    <div class="nd-filtros">${chip('todos','Todos')}${chip('prob','Problemas')}${chip('ign','Ignoradas')}${chip('ok','Em dia')}</div>
+    ${cont.ign&&prods.length?`<div class="mut nd-prod">Ignorada = nota para um CPF/CNPJ fora da lista PRODUTOR da CONFIG NFE. Hoje na lista: ${prods.map(d=>`<b>${esc(nfeDocFmt(d))}</b>`).join(', ')}.${adm?' Para incluir mais um, use "Cadastrar como produtor" no histórico de leitura.':''}</div>`:''}
+    ${A.length?`<div class="nd-wrap"><table class="nd-tbl"><thead><tr><th>Data</th><th>Arquivo · pasta</th><th>Situação</th><th></th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="mut">nada neste filtro</td></tr>`}</tbody></table></div>`:`<div class="mut">Nenhum arquivo .xml/.zip/.pdf nas pastas.</div>`}</div>`; }
+async function nfeDiagCarregar(){ if(!nfeServerOk()) return; const f=NFE_DIAG&&NFE_DIAG.filtro; NFE_DIAG={carregando:true, filtro:f}; nfeDiagAberto=true; route({keepScroll:true});
+  try{ const d=await nfeGet({acao:'nfe_diag'}); if(!d||!d.ok) throw new Error((d&&d.erro)||'erro');
+    NFE_DIAG={arquivos:d.arquivos||[], pastas:d.pastas||[], cortado:!!d.cortado, produtores:d.produtores||[], filtro:f};
+    if(NFE_LISTA){ NFE_LISTA.gatilho=d.gatilho; NFE_LISTA.varre=d.varre||NFE_LISTA.varre; if(d.captura) NFE_LISTA.captura=d.captura; } }
+  catch(e){ NFE_DIAG={erro:/desconhecida/.test(e.message||'')?'A planilha ainda roda o Code.gs antigo — cole o novo e crie uma Nova versão na implantação.':'Não deu para ler as pastas: '+(e.message||e), filtro:f}; }
+  route({keepScroll:true}); }
+// varredura: a planilha lê um pedaço (≈40 s) por chamada e guarda onde parou; o app chama de novo até terminar (ou até você parar)
+async function nfeVarrer(reiniciar){ if(!nfeServerOk()||(NFE_VARRE&&NFE_VARRE.rodando)) return;
+  if(reiniciar && !confirm('Recomeçar a varredura do zero?\n\nTodas as pastas extras serão lidas de novo (nota repetida não entra duas vezes).')) return;
+  NFE_VARRE={rodando:true, parar:false, v:(!reiniciar&&NFE_LISTA&&NFE_LISTA.varre)||null, erro:''}; nfeDiagAberto=true; route({keepScroll:true});
+  let primeira=!!reiniciar, rodadas=0;
+  try{ while(!NFE_VARRE.parar && rodadas++<40){ const d=await nfeGet({acao:'nfe_varrer', reiniciar:primeira?'1':'0'}); primeira=false;
+      if(d&&d.erro==='ocupado'){ await new Promise(r=>setTimeout(r,8000)); continue; }
+      if(!d||!d.ok) throw new Error((d&&d.erro)||'erro');
+      NFE_VARRE.v=d.varre; if(NFE_LISTA) NFE_LISTA.varre=d.varre; route({keepScroll:true}); if(d.varre.fim) break; } }
+  catch(e){ NFE_VARRE.erro=/desconhecida/.test(e.message||'')?'A planilha ainda roda o Code.gs antigo — cole o novo e crie uma Nova versão na implantação.':'A varredura parou: '+(e.message||e)+' — toque em Continuar.'; }
+  NFE_VARRE.rodando=false; const v=NFE_VARRE.v; if(v&&v.fim&&!NFE_VARRE.erro) toast(`Varredura terminou: ${v.xml} XML lido(s), ${v.novas} nova(s)`);
+  await nfeListaCarregar(true); if(NFE_DIAG&&!NFE_DIAG.carregando) nfeDiagCarregar(); else route({keepScroll:true}); }
+async function nfeGatilhoRecriar(){ if(!nfeServerOk()) return; toast('Recriando o gatilho de 15 min…');
+  try{ const d=await nfeGet({acao:'nfe_gatilho'}); if(!d||!d.ok) throw new Error((d&&d.erro)||'erro'); toast('Gatilho recriado: a planilha volta a ler a pasta a cada 15 min'); if(NFE_LISTA) NFE_LISTA.gatilho=true; route({keepScroll:true}); }
+  catch(e){ toast(/desconhecida/.test(e.message||'')?'Cole o Code.gs novo na planilha primeiro':'Não deu: '+(e.message||e)); } }
+async function nfeRelerArquivo(id){ if(!nfeServerOk()) return; toast('Levando o arquivo de volta para a NFe/Entrada…');
+  try{ const d=await nfeGet({acao:'nfe_reler', id}); if(!d||!d.ok) throw new Error((d&&d.erro)||'erro'); toast(`"${d.arq||'arquivo'}" voltou para a Entrada — lendo agora…`); await nfeCapturarAgora(); nfeDiagCarregar(); }
+  catch(e){ toast('Não deu para reler: '+(e.message||e)); } }
+async function nfeLerArquivoAgora(id){ if(!nfeServerOk()) return; toast('Lendo o arquivo…');
+  try{ const d=await nfeGet({acao:'nfe_ler', id}); if(!d||!d.ok) throw new Error((d&&d.erro)||'erro'); const r=(d.resultados||[])[0]||{}; const st=NFE_HIST_ST[r.status]||['',r.status||'?'];
+    toast(`${st[1]}${r.motivo?' — '+r.motivo:''}`); await nfeListaCarregar(true); nfeDiagCarregar(); }
+  catch(e){ toast('Não deu para ler: '+(e.message||e)); } }
 // v304: rejeitados agrupados por motivo (antes era uma linha por arquivo, todas iguais) + dica do que fazer
 function _nfeAgrupa(lista, re){ const g={}; (lista||[]).forEach(s=>{ const m=String(s).match(re); const arq=m?m[1]:'', mot=(m?m[2]:String(s)).trim(); (g[mot]=g[mot]||[]).push(arq); }); return g; }
 function _nfeGrupoHtml(g){ return Object.keys(g).sort((a,b)=>g[b].length-g[a].length).map(mot=>{ const arqs=g[mot].filter(Boolean);
@@ -2487,7 +2553,7 @@ function nfeListaHtml(){
       <div class="spacer"></div>${prontas>1?`<button class="btn btn-primary btn-sm" data-act="nfeAprovarTodas" title="Aprova uma a uma as notas em que a IA reconheceu tudo">✅ Aprovar ${prontas} prontas</button>`:''}<button class="btn btn-outline btn-sm" data-act="nfeListaAtualizar" title="Ler a pasta NFe/Entrada do Drive agora">🔄 Atualizar</button></div>
     <div class="nfe-stats">${c?`<span class="nfe-chip st-ult" title="${c.lidas} arquivo(s) lidos nessa leitura">🕒 Última leitura <b>${ult}</b></span>`:''}${chips}</div>
     ${L.erro?`<div class="nfe-aviso err">${esc(L.erro)}</div>`:''}
-    ${nfeDiagHtml(c)}
+    ${nfeDiagHtml(c, L)}
     ${nfeProdChipsHtml(L)}${nfeAutoHtml(L)}
     ${nN?`<div class="nfe-busca"><input id="nfe-q" class="txt" type="search" placeholder="🔎 Buscar fornecedor, nº da nota, CNPJ, produtor, valor, produto…" value="${esc(NFE_UI.q||'')}"><span class="mut" id="nfe-q-n"></span></div>`:''}
     ${rows||(L.erro?'':vazio)}
@@ -12509,7 +12575,11 @@ function notifItens(){ const g={conferir:[], semana:[], atraso:[]}; if(!DATA||!O
       if(meu&&nMeu) g.conferir.push({tit:`📥 ${nMeu} nota(s) sua(s) para classificar`, sub:'NF-e do seu CPF esperando você em Notas', go:'#/entradas', tal:''});
       else if(adm&&!meu&&nTot) g.conferir.push({tit:`📥 ${nTot} nota(s) a classificar`, sub:'notas que a planilha não aprovou sozinha', go:'#/entradas', tal:''});
       (R.transitoParado||[]).forEach(x=>{ if(so&&x.produtor&&x.produtor!==so) return; g.atraso.push({tit:`🚚 NF ${x.nNF} · ${x.fornecedor}`, sub:`em trânsito há ${x.dias} dia(s) sem recebimento — chegou? leia o DANFE em Receber nota`, go:'#/receber', dd:-x.dias, tal:''}); });
-      (R.armazemSaiu||[]).forEach(x=>{ if(so&&x.produtor&&x.produtor!==so) return; g.semana.push({tit:`🏬 NF ${x.nNF} · ${x.fornecedor}`, sub:`${x.obs} — leia o DANFE do armazém ao chegar`, go:'#/receber', dd:0, tal:''}); }); } }catch(e){}
+      (R.armazemSaiu||[]).forEach(x=>{ if(so&&x.produtor&&x.produtor!==so) return; g.semana.push({tit:`🏬 NF ${x.nNF} · ${x.fornecedor}`, sub:`${x.obs} — leia o DANFE do armazém ao chegar`, go:'#/receber', dd:0, tal:''}); });
+      // v442: saúde da pasta de XML (só para quem administra): gatilho sumiu, busca parada, rejeitados ou erros na última leitura
+      const P=R.pasta, Lc=NFE_LISTA||{}; if(adm&&P){ const gat=Lc.gatilho!==undefined?Lc.gatilho:P.gatilho, c=Lc.captura||null, rej=c?(+c.totRej||(c.rejeitadas||[]).length):+P.rej||0, err=c?(+c.totErr||(c.erros||[]).length):+P.err||0, parado=c?_nfeParado(c):(P.min!=null&&P.min>45), parcial=c?!!c.parcial:!!P.parcial;
+        const m=[gat===false?'gatilho de 15 min sumiu':'', parado?'busca parada':'', err?`${err} erro(s)`:'', rej?`${rej} rejeitado(s)`:'', parcial?'leitura pela metade':''].filter(Boolean);
+        if(m.length) (gat===false||parado||err?g.atraso:g.conferir).push({tit:`📁 Pasta de XML: ${m.join(', ')}`, sub:'veja o painel "Pasta de XML" em Notas — dá para recriar o gatilho, reler e varrer tudo', go:'#/entradas', dd:-1, tal:''}); } } }catch(e){}
   g.atraso.sort((a,b)=>a.dd-b.dd); g.semana.sort((a,b)=>a.dd-b.dd); return g; }
 function notifTotal(g){ return g.conferir.length+g.semana.length+g.atraso.length; }
 let _notifSig='';
@@ -13404,6 +13474,14 @@ document.addEventListener('click',e=>{
     else if(a.act==='nfeRecebToggle'){ nfeRecebAberto=!act.closest('details').open; if(nfeRecebAberto){ nfeRecebidasCarregar(true); } }
     else if(a.act==='nfeHistToggle'){ nfeHistAberto=!act.closest('details').open; }
     else if(a.act==='nfeDiagToggle'){ nfeDiagAberto=!act.closest('details').open; }   // v343
+    else if(a.act==='nfeDiagArq'){ nfeDiagCarregar(); }   // v442: pasta de XML sem buracos
+    else if(a.act==='nfeDiagFiltro'){ if(NFE_DIAG){ NFE_DIAG.filtro=a.f; route({keepScroll:true}); } }
+    else if(a.act==='nfeVarrer'){ nfeVarrer(false); }
+    else if(a.act==='nfeVarrerReiniciar'){ nfeVarrer(true); }
+    else if(a.act==='nfeVarrerParar'){ if(NFE_VARRE){ NFE_VARRE.parar=true; toast('Parando ao fim desta rodada…'); } }
+    else if(a.act==='nfeGatilho'){ nfeGatilhoRecriar(); }
+    else if(a.act==='nfeReler'){ nfeRelerArquivo(a.id); }
+    else if(a.act==='nfeLerArq'){ nfeLerArquivoAgora(a.id); }
     else if(a.act==='nfeDestMais'){ const it=nfeImport&&nfeImport.itens[+a.i]; if(it){ it.destMais=true; route({keepScroll:true}); } return; }   // v343: mostra Máquina/Oficina/Benfeitoria/Tanque neste item
     else if(a.act==='nfeDespesaOn'){ nfeDespesaOn(((document.getElementById('nfe-desp-cat')||{}).value||'')); return; } else if(a.act==='nfeDespesaOff'){ nfeDespesaOff(); return; }   // v345
     else if(a.act==='nfeProdutor'){ nfeAddProdutor(a.doc); }
@@ -14126,7 +14204,7 @@ const SYNC_TIPO={__entradas:'Compras',__entrada:'Compra',__saida:'Baixa de estoq
   __nfeUpload:'NF-e: enviar XML',__recebimento:'NF-e: recebimento',__pendencia:'NF-e: pendência',__nfeFoto:'NF-e: foto',__nfeReabrir:'NF-e: reabrir',
   __nfeProdutor:'NF-e: cadastrar produtor',__precos:'Preços',__flatPrecos:'Publicar preços',__retorno:'Retorno do operador',
   __bula:'Bulas',__bulaArquivo:'Bula: PDF',__bulaBaixar:'Bula: baixar pelo link',__bulaIa:'Bula: ler com a IA',__misturaIa:'Mistura: parecer da IA',__vozIa:'Lançamento por voz: entender com a IA',__vozAudio:'Áudio do WhatsApp: transcrever com a IA',__assistenteIa:'Assistente: pergunta com os números do app',__mistura:'Misturas',__lote:'Lote (vários tipos)',__recomLink:'Link curto da recomendação'};
-const NFE_ACAO={nfe_lista:'NF-e: lista',nfe:'NF-e: baixar XML',capturar:'NF-e: buscar notas',contratos:'NF-e: contratos',nfe_chave:'NF-e: consultar chave',pendencias:'NF-e: pendências'};
+const NFE_ACAO={nfe_lista:'NF-e: lista',nfe:'NF-e: baixar XML',capturar:'NF-e: buscar notas',contratos:'NF-e: contratos',nfe_chave:'NF-e: consultar chave',pendencias:'NF-e: pendências',nfe_diag:'NF-e: diagnóstico da pasta',nfe_varrer:'NF-e: varrer pastas',nfe_gatilho:'NF-e: recriar gatilho',nfe_reler:'NF-e: reler arquivo',nfe_ler:'NF-e: ler arquivo'};   // v442
 function syncLogTipo(body){
   try{ const o=JSON.parse(body); if(Array.isArray(o)) return 'Edições de campo ('+o.length+')';
     const k=Object.keys(o).find(x=>x.startsWith('__')); if(!k) return 'Envio';
@@ -14487,7 +14565,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.12.02-a'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-b'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){

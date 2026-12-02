@@ -1260,7 +1260,7 @@ function setupNfe(){
   if (!temEmail) add('LER E-MAIL', 'NÃO', 'SIM = também busca os XML no Gmail. NÃO = só a pasta NFe/Entrada do Drive (você coloca os XML lá).');
   var ks = s.getLastRow() >= 2 ? s.getRange(2,1,s.getLastRow()-1,1).getValues().map(function(r){ return _hkey(r[0]); }) : [];   // v344
   if (ks.indexOf('PASTAEXTRA') < 0) add('PASTA EXTRA', '', 'Opcional: ID ou link de OUTRA pasta do Drive onde chegam XML (ex.: a pasta do ano onde o e-mail salva os anexos). Só lê, nunca move. Compartilhe a pasta com a conta desta planilha (leitor basta). Pode repetir a linha.');
-  if (ks.indexOf('PASTAEXTRADIAS') < 0) add('PASTA EXTRA DIAS', 60, 'Na pasta extra, só olha subpastas e arquivos dos últimos N dias.');
+  if (ks.indexOf('PASTAEXTRADIAS') < 0) add('PASTA EXTRA DIAS', 60, 'Na pasta extra, a busca normal só lê arquivos dos últimos N dias (todas as subpastas). "Varrer tudo" no app lê sem prazo.');
   if (ks.indexOf('AUTOAPROVAR') < 0) add('AUTO APROVAR', 'NÃO', 'SIM = nota de rotina (fornecedor conhecido pelo de-para, IA confiante, valor dentro do limite, não é armazém nem entrada em dobro) vai para EM TRÂNSITO sozinha. O app mostra "aprovadas sozinhas" com desfazer.');   // v348
   if (ks.indexOf('AUTOVALORMAX') < 0) add('AUTO VALOR MÁX', 50000, 'Nota acima deste valor (R$) sempre passa por uma pessoa.');
   if (ks.indexOf('AUTOCONFIANCA') < 0) add('AUTO CONFIANÇA', 90, 'Confiança mínima da IA (%) na nota e em cada item para aprovar sozinha.');
@@ -1770,7 +1770,7 @@ function _nfeFeitosSalva_(m){ try { var ks = Object.keys(m); ks.forEach(function
   PropertiesService.getScriptProperties().setProperty('NFE_ARQ_FEITOS', JSON.stringify(m)); } catch (e) {} }
 // v344: pastas EXTRAS só de leitura (ex.: "2026" → "11" → "Geral" → "Notas Fiscais", onde a automação do e-mail salva os anexos).
 // Nunca move nem apaga: o arquivo lido entra em NFE_ARQ_FEITOS; nota repetida cai como "duplicada" pela chave de qualquer jeito.
-// Só desce em subpastas criadas/alteradas nos últimos PASTA EXTRA DIAS e só lê .xml/.zip alterados nesse prazo (limite de 150 pastas por busca).
+// Desce em todas as subpastas (v442) e lê só os .xml/.zip/.pdf alterados nos últimos PASTA EXTRA DIAS (limite de 150 pastas por busca). "Varrer tudo" (nfeVarrer_) ignora o prazo.
 function nfeLerPastasExtra_(cfg, passo, res, erros, fimTempo, feitos){
   var out = { pastas:0, xml:0, novas:0, parcial:false }, mudou = false;
   var dias = cfg.extraDias > 0 ? cfg.extraDias : 60, corte = Date.now() - dias * 86400000, fila = [];
@@ -1786,12 +1786,134 @@ function nfeLerPastasExtra_(cfg, passo, res, erros, fimTempo, feitos){
           else _nfeBlobs(a.getBlob()).forEach(function(b){ var r = passo(function(){ return processarXmlNfe(_blobTxt(b), 'pasta extra'); }); r.arq = nome; res.push(r); if (r.status === 'nova' || r.status === 'casada') out.novas++; }); }
         catch (e){ erros.push('pasta extra, arquivo "' + nome + '": ' + e); continue; }   // fica para a próxima busca
         feitos[fid] = Math.round(Date.now() / 1000); mudou = true; }
-      if (it.d < 5){ var sub = f.getFolders(); while (sub.hasNext()){ var sf = sub.next(); if (sf.getDateCreated().getTime() >= corte || sf.getLastUpdated().getTime() >= corte) fila.push({ f:sf, d:it.d + 1 }); } }
+      // v442: desce em TODAS as subpastas (antes só nas criadas/alteradas no prazo — a data da pasta não muda quando um arquivo entra nela, e os XML ficavam de fora). O prazo vale só para os arquivos.
+      if (it.d < 6){ var sub = f.getFolders(); while (sub.hasNext()) fila.push({ f:sub.next(), d:it.d + 1 }); }
     } catch (e){ erros.push('pasta extra "' + S(f.getName()) + '": ' + e); } }
   if (fila.length || fimTempo()) out.parcial = true;
   return { out:out, mudou:mudou };
 }
 function nfeCapturaHist_(){ try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NFE_CAPTURA_HIST') || '[]'); } catch (e) { return []; } }
+// ===== v442: pasta de XML sem buracos — varredura completa, diagnóstico por arquivo, gatilho, reler rejeitado =====
+// Gatilho de 15 min existe? (o app avisa e oferece "Recriar" quando sumiu — acontece ao trocar o dono do script ou apagar sem querer)
+function nfeGatilhoOk_(){ try { return ScriptApp.getProjectTriggers().some(function(g){ return g.getHandlerFunction() === 'capturarNfe'; }); } catch (e) { return null; } }
+function nfeGatilhoRecriar_(){
+  var n = 0; ScriptApp.getProjectTriggers().forEach(function(g){ if (g.getHandlerFunction() === 'capturarNfe'){ ScriptApp.deleteTrigger(g); n++; } });
+  ScriptApp.newTrigger('capturarNfe').timeBased().everyMinutes(15).create();
+  return { ok:true, gatilho:true, apagados:n };
+}
+// saúde da pasta num resumo pequeno (vai no nfe_resumo → sino do app sem precisar abrir Notas)
+function nfePastaSaude_(){
+  var c = nfeCapturaInfo_(), v = nfeVarreInfo_(), out = { rej:0, err:0, parcial:false, min:null, gatilho:nfeGatilhoOk_(), varrendo:!!(v && !v.fim), em:c ? c.em : '' };
+  if (c){ out.rej = +c.totRej || (c.rejeitadas || []).length; out.err = +c.totErr || (c.erros || []).length; out.parcial = !!c.parcial;
+    var d = new Date(String(c.em).replace(' ', 'T')); if (!isNaN(d)) out.min = Math.round((Date.now() - d.getTime()) / 60000); }
+  return out;
+}
+function nfeVarreInfo_(){ try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NFE_VARRE') || 'null'); } catch (e) { return null; } }
+// VARRER TUDO: lê as pastas extras INTEIRAS (todas as subpastas, sem prazo, inclusive arquivos já lidos) em pedaços de maxMs,
+// guardando o ponto onde parou em NFE_VARRE {fila:[{id,d}], ...}. Nota repetida cai como "duplicada" pela chave: reler nunca duplica.
+// PDF fica de fora (cada DANFE custa uma chamada de IA; a busca normal continua lendo os PDFs recentes).
+function nfeVarrer_(maxMs, reiniciar){
+  maxMs = +maxMs || 40000; var t0 = Date.now(), pr = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return { ok:false, erro:'ocupado' };
+  try { var em = +pr.getProperty('NFE_CAPTURANDO') || 0; if (Date.now() - em < 360000) return { ok:false, erro:'ocupado' }; pr.setProperty('NFE_CAPTURANDO', String(Date.now())); }
+  finally { lock.releaseLock(); }
+  var passo = function(fn){ if (!lock.tryLock(30000)) throw new Error('planilha ocupada'); try { return fn(); } finally { lock.releaseLock(); } };
+  var fimTempo = function(){ return Date.now() - t0 > maxMs; };
+  _NFE_MEMO_ = {}; var v = reiniciar ? null : nfeVarreInfo_(), res = [], erros = [];
+  try {
+    var cfg = nfeConfig_(); if (!cfg.pasta) return { ok:false, erro:'NF-e não configurada (rode setupNfe)' };
+    if (!v || v.fim || !v.fila){ v = { em:Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm"), fila:cfg.extra.map(function(id){ return { id:id, d:0 }; }), pastas:0, xml:0, novas:0, rep:0, ign:0, rej:0, err:0, fim:false, rodadas:0 };
+      if (!cfg.extra.length){ v.fim = true; v.aviso = 'nenhuma PASTA EXTRA na CONFIG NFE — a NFe/Entrada já é lida inteira a cada busca'; } }
+    v.rodadas++; var feitos = _nfeFeitos_(), mudou = false;
+    while (v.fila.length && !fimTempo()){ var it = v.fila[0], f;
+      try { f = DriveApp.getFolderById(it.id); } catch (e){ erros.push('pasta ' + it.id.slice(0, 8) + '…: sem acesso'); v.fila.shift(); v.err++; continue; }
+      var sub = [];
+      try {
+        if (!it.arqs){   // 1ª passada nesta pasta: lista os arquivos (ids) para poder continuar no meio se o tempo acabar
+          var fs = f.getFiles(), ids = []; while (fs.hasNext()){ var a0 = fs.next(); if (/\.(xml|zip)$/i.test(S(a0.getName()))) ids.push(a0.getId()); }
+          it.arqs = ids; it.nome = S(f.getName()).slice(0, 40); v.pastas++;
+          if (it.d < 6){ var sf = f.getFolders(); while (sf.hasNext()) sub.push({ id:sf.next().getId(), d:it.d + 1 }); } }
+        while (it.arqs.length && !fimTempo()){ var fid = it.arqs[0], a; v.xml++;
+          try { a = DriveApp.getFileById(fid); var nome = S(a.getName());
+            _nfeBlobs(a.getBlob()).forEach(function(b){ var r = passo(function(){ return processarXmlNfe(_blobTxt(b), 'varredura'); }); r.arq = nome; res.push(r);
+              if (r.status === 'nova' || r.status === 'casada') v.novas++; else if (r.status === 'duplicada') v.rep++; else if (r.status === 'ignorada') v.ign++; else if (r.status === 'rejeitada') v.rej++; });
+            feitos[fid] = Math.round(Date.now() / 1000); mudou = true; }
+          catch (e){ v.err++; erros.push('arquivo ' + (a ? S(a.getName()) : fid.slice(0, 8)) + ': ' + String(e).slice(0, 120)); }
+          it.arqs.shift(); }
+        if (it.arqs.length) break;   // tempo acabou no meio desta pasta: continua dela na próxima rodada
+        v.fila.shift(); if (sub.length) v.fila = v.fila.concat(sub);
+      } catch (e){ erros.push('pasta "' + S(f.getName()) + '": ' + String(e).slice(0, 120)); v.fila.shift(); v.err++; } }
+    if (mudou) _nfeFeitosSalva_(feitos);
+    v.fim = !v.fila.length; v.ult = Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm"); v.erros = (v.erros || []).concat(erros).slice(-10);
+    v.restam = v.fila.reduce(function(n, x){ return n + (x.arqs ? x.arqs.length : 0); }, 0);
+    if (v.fila.length > 300) v.fila = v.fila.slice(0, 300);   // a propriedade não pode passar de 9 KB
+    pr.setProperty('NFE_VARRE', JSON.stringify(v));
+    if (res.length){ var h = nfeCapturaHist_(); h = res.map(function(r){ return { em:v.ult, arq:S(r.arq).slice(0, 120), status:r.status, motivo:S(r.motivo).slice(0, 200), chave:S(r.chave), dest:S(r.dest), varre:1 }; }).concat(h).slice(0, 30); pr.setProperty('NFE_CAPTURA_HIST', JSON.stringify(h)); }
+    return { ok:true, varre:v };
+  } finally { _NFE_MEMO_ = null; try { pr.deleteProperty('NFE_CAPTURANDO'); } catch (e) {} if (res.length) cacheClearAppKeys_(NFE_KEYS_); }
+}
+// LER UM arquivo (pelo id do Drive) sem mover — para o "Ler agora" do diagnóstico
+function nfeLerArquivo_(id){
+  var lock = LockService.getScriptLock(), passo = function(fn){ if (!lock.tryLock(30000)) throw new Error('planilha ocupada'); try { return fn(); } finally { lock.releaseLock(); } };
+  _NFE_MEMO_ = {}; try {
+    var a = DriveApp.getFileById(S(id)), nome = S(a.getName()), res = [];
+    if (/\.pdf$/i.test(nome)){ var rp = nfeLerPdf_(a, passo); rp.arq = nome; res.push(rp); }
+    else _nfeBlobs(a.getBlob()).forEach(function(b){ var r = passo(function(){ return processarXmlNfe(_blobTxt(b), 'diagnóstico'); }); r.arq = nome; res.push(r); });
+    if (!res.length) res.push({ status:'rejeitada', arq:nome, motivo:'não é arquivo .xml, .zip nem .pdf' });
+    var feitos = _nfeFeitos_(); feitos[S(id)] = Math.round(Date.now() / 1000); _nfeFeitosSalva_(feitos);
+    var h = nfeCapturaHist_(); h = res.map(function(r){ return { em:Utilities.formatDate(new Date(), tz_(), "yyyy-MM-dd'T'HH:mm"), arq:nome.slice(0, 120), status:r.status, motivo:S(r.motivo).slice(0, 200), chave:S(r.chave), dest:S(r.dest) }; }).concat(h).slice(0, 30);
+    PropertiesService.getScriptProperties().setProperty('NFE_CAPTURA_HIST', JSON.stringify(h));
+    if (res.some(function(r){ return r.status === 'nova' || r.status === 'casada' || r.status === 'cancelada'; })) cacheClearAppKeys_(NFE_KEYS_);
+    return { ok:true, resultados:res };
+  } catch (e){ return { ok:false, erro:String(e).slice(0, 200) }; } finally { _NFE_MEMO_ = null; }
+}
+// RELER um rejeitado: o arquivo volta de NFe/Rejeitados (ou Lidos) para NFe/Entrada e sai da lista de "já lidos" — a próxima busca lê de novo
+function nfeRelerArquivo_(id){
+  _NFE_MEMO_ = {}; try {
+    var cfg = nfeConfig_(); if (!cfg.pasta) return { ok:false, erro:'NF-e não configurada' };
+    var p = nfePastas_(cfg), a = DriveApp.getFileById(S(id)), pais = a.getParents(), dentro = false, lidos = null;
+    try { var itL = p.raiz.getFoldersByName('Lidos'); lidos = itL.hasNext() ? itL.next().getId() : null; } catch (e) {}
+    while (pais.hasNext()){ var pid = pais.next().getId(); if (pid === p.rejeitados.getId() || pid === lidos || pid === p.entrada.getId()) dentro = true; }
+    if (!dentro) return { ok:false, erro:'só arquivos da NFe/Rejeitados (ou Lidos) podem ser relidos' };
+    try { a.moveTo(p.entrada); } catch (e){ return { ok:false, erro:'não deu para mover para a NFe/Entrada: ' + String(e).slice(0, 120) }; }
+    var feitos = _nfeFeitos_(); if (feitos[S(id)]){ delete feitos[S(id)]; _nfeFeitosSalva_(feitos); }
+    return { ok:true, arq:S(a.getName()) };
+  } catch (e){ return { ok:false, erro:String(e).slice(0, 200) }; } finally { _NFE_MEMO_ = null; }
+}
+// DIAGNÓSTICO: cada arquivo das pastas (Entrada, Rejeitados, extras) e o que aconteceu com ele
+// — pela chave no nome (44 dígitos) na NFE RECEBIDAS, pelo histórico de leitura (nome do arquivo) ou pela lista de "já lidos".
+function nfeDiag_(maxMs){
+  maxMs = +maxMs || 35000; var t0 = Date.now(); _NFE_MEMO_ = {};
+  try {
+    var cfg = nfeConfig_(); if (!cfg.pasta) return { ok:false, erro:'NF-e não configurada (rode setupNfe)' };
+    var p = nfePastas_(cfg), feitos = _nfeFeitos_(), hist = nfeCapturaHist_(), dias = cfg.extraDias > 0 ? cfg.extraDias : 60, corte = Date.now() - dias * 86400000;
+    var porChave = {}; try { var t = sheetCols_(NFE_IDX_SHEET, NFE_IDX_COLS), last = t.s.getLastRow();
+      if (last >= 2){ var cC = t.col('CHAVE') + 1, cS = t.col('STATUS') + 1, cO = t.col('OBS') + 1, lo = Math.min(cC, cS, cO), hi = Math.max(cC, cS, cO);
+        t.s.getRange(2, lo, last - 1, hi - lo + 1).getValues().forEach(function(r){ var ch = S(r[cC - lo]); if (/^\d{44}$/.test(ch)) porChave[ch] = { st:S(r[cS - lo]).toUpperCase(), obs:S(r[cO - lo]).slice(0, 120) }; }); } } catch (e) {}
+    var porArq = {}; hist.forEach(function(h){ if (h.arq && !porArq[h.arq]) porArq[h.arq] = h; });
+    var arqs = [], pastas = [], fila = [{ f:p.entrada, nome:'Entrada', tipo:'entrada', d:0 }, { f:p.rejeitados, nome:'Rejeitados', tipo:'rejeitados', d:0 }];
+    try { var itL = p.raiz.getFoldersByName('Lidos'); if (itL.hasNext()) fila.push({ f:itL.next(), nome:'Lidos', tipo:'lidos', d:0 }); } catch (e) {}
+    cfg.extra.forEach(function(id){ try { var f = DriveApp.getFolderById(id); fila.push({ f:f, nome:S(f.getName()), tipo:'extra', d:0 }); } catch (e){ pastas.push({ nome:id.slice(0, 8) + '…', tipo:'extra', n:0, erro:'sem acesso' }); } });
+    var nPastas = 0, cortado = false;
+    while (fila.length && nPastas < 120 && arqs.length < 600 && Date.now() - t0 < maxMs){ var it = fila.shift(), f = it.f; nPastas++; var n = 0;
+      try { var fs = f.getFiles();
+        while (fs.hasNext() && arqs.length < 600){ var a = fs.next(), nome = S(a.getName()); if (!/\.(xml|zip|pdf)$/i.test(nome)) continue; n++;
+          var id = a.getId(), mod = a.getLastUpdated().getTime(), m = nome.match(/\d{44}/), ch = m ? m[0] : '', reg = ch ? porChave[ch] : null, h = porArq[nome] || null, st, mot = '';
+          if (reg){ st = reg.st.toLowerCase(); mot = reg.st === 'IGNORADA' || reg.st === 'CANCELADA' ? reg.obs : ''; }
+          else if (h){ st = h.status; mot = h.motivo || ''; }
+          else if (it.tipo === 'rejeitados') st = 'rejeitada';
+          else if (feitos[id]) st = 'lida';
+          else if (it.tipo === 'extra' && mod < corte) { st = 'fora do prazo'; mot = 'arquivo com mais de ' + dias + ' dias: a busca normal não lê — use Varrer tudo ou Ler agora'; }
+          else st = it.tipo === 'entrada' ? 'na fila' : 'não lida';
+          arqs.push({ id:id, n:nome.slice(0, 90), p:it.nome.slice(0, 60), tipo:it.tipo, m:Utilities.formatDate(new Date(mod), tz_(), "yyyy-MM-dd'T'HH:mm"), st:st, mot:mot.slice(0, 160), ch:ch, lido:feitos[id] ? Utilities.formatDate(new Date(feitos[id] * 1000), tz_(), "yyyy-MM-dd'T'HH:mm") : '' }); }
+        if (it.tipo === 'extra' && it.d < 6){ var sub = f.getFolders(); while (sub.hasNext()){ var sf = sub.next(); fila.push({ f:sf, nome:(it.nome + '/' + S(sf.getName())).slice(-60), tipo:'extra', d:it.d + 1 }); } }
+        pastas.push({ nome:it.nome, tipo:it.tipo, n:n, id:f.getId() });
+      } catch (e){ pastas.push({ nome:it.nome, tipo:it.tipo, n:n, erro:String(e).slice(0, 100) }); } }
+    if (fila.length || arqs.length >= 600) cortado = true;
+    arqs.sort(function(a, b){ return a.m < b.m ? 1 : a.m > b.m ? -1 : 0; });
+    return { ok:true, arquivos:arqs.slice(0, 400), pastas:pastas, cortado:cortado, dias:dias, feitos:Object.keys(feitos).length, gatilho:nfeGatilhoOk_(), varre:nfeVarreInfo_(), captura:nfeCapturaInfo_(), produtores:cfg.produtores, extra:cfg.extra.length };
+  } catch (e){ return { ok:false, erro:String(e).slice(0, 200) }; } finally { _NFE_MEMO_ = null; }
+}
 // nota IGNORADA (ex.: destinatário fora da lista PRODUTOR) volta para "A CLASSIFICAR" pelo app
 function nfeReabrir_(r){
   try { nfeRepararChaves_(); } catch (e) {}
@@ -1845,8 +1967,8 @@ function nfeLista_(status){
     if (quer.indexOf(st) >= 0 || quer.indexOf('TODAS') >= 0) out.push(nota);
     if (st === 'IGNORADA') ign.push(nota.chave);
     if (S(nota.obs).indexOf('⚠') === 0) alertas.push(nota); });
-  var pasta = null; try { var cfgL = nfeConfig_(); if (cfgL.pasta){ var pp = nfePastas_(cfgL); pasta = { raiz:cfgL.pasta, entrada:pp.entrada.getId(), nome:S(pp.raiz.getName()), extra:cfgL.extra.length }; } } catch (e) { pasta = null; }   // v343: o app mostra o link da NFe/Entrada · v344: nº de pastas extras
-  return { ok:true, notas:out, alertas:alertas, contagem:cont, captura:nfeCapturaInfo_(), historico:nfeCapturaHist_(), ignoradas:ign, pasta:pasta, auto:auto, autoOn:!!cfgA.auto };   // v348
+  var pasta = null; try { var cfgL = nfeConfig_(); if (cfgL.pasta){ var pp = nfePastas_(cfgL); pasta = { raiz:cfgL.pasta, entrada:pp.entrada.getId(), nome:S(pp.raiz.getName()), extra:cfgL.extra.length, dias:cfgL.extraDias }; } } catch (e) { pasta = null; }   // v343: o app mostra o link da NFe/Entrada · v344: nº de pastas extras
+  return { ok:true, notas:out, alertas:alertas, contagem:cont, captura:nfeCapturaInfo_(), historico:nfeCapturaHist_(), ignoradas:ign, pasta:pasta, auto:auto, autoOn:!!cfgA.auto, gatilho:nfeGatilhoOk_(), varre:nfeVarreInfo_(), produtores:cfgA.produtores };   // v348 · v442: gatilho, varredura, produtores
 }
 // v309: entradas no tanque feitas por uma NF-e (id abnf:<chave>:<item>) marcadas como apagadas
 function abastDaNotaApaga_(chave){ if (!sh(ABAST_SHEET)) return 0; var m = readMapApp(ABAST_SHEET), out = {}, n = 0, u = Date.now();
@@ -2553,6 +2675,7 @@ function nfeResumo_(){ var s = sh(NFE_IDX_SHEET), out = { aClassificar:0, alerta
     if (obs.indexOf('⚠') === 0) out.alertas++; });   // v292: emTransito p/ o checklist do fechamento
   out.contratosParados = nfeContratos_().filter(function(c){ return c.parado; }).length;
   if (sh(NFE_PEND_SHEET)) out.pendAbertas = _ler_(NFE_PEND_SHEET, NFE_PEND_COLS).filter(function(p){ return S(p['STATUS']).toUpperCase() === 'ABERTA'; }).length;
+  try { out.pasta = nfePastaSaude_(); } catch (e) {}   // v442: saúde da pasta (rejeitados, erros, gatilho) → sino do app
   return out; }
 
 // SAÍDA de estoque por recomendação APROVADA (o app envia na aprovação). Idempotente pelo id:
@@ -3377,7 +3500,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-a';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-b';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3519,6 +3642,12 @@ function doGet_(e){
     if (p.acao === 'contratos') return json({ ok:true, contratos:nfeContratos_() });
     if (p.acao === 'nfe_chave') return json(nfeChave_(p.chave));
     if (p.acao === 'pendencias') return json(nfePendenciasLista_(p.status));
+    // v442: pasta de XML sem buracos
+    if (p.acao === 'nfe_diag') return json(nfeDiag_(35000));
+    if (p.acao === 'nfe_varrer') return json(nfeVarrer_(40000, p.reiniciar === '1'));
+    if (p.acao === 'nfe_gatilho'){ try { return json(nfeGatilhoRecriar_()); } catch (e){ return json({ ok:false, erro:'não deu para recriar o gatilho: ' + String(e).slice(0, 160) }); } }
+    if (p.acao === 'nfe_reler') return json(nfeRelerArquivo_(p.id));
+    if (p.acao === 'nfe_ler') return json(nfeLerArquivo_(p.id));
     return json({ ok:false, erro:'ação desconhecida' });
   }
   var cfg = loginCfg_();

@@ -214,6 +214,19 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Pasta de XML sem buracos (v442)** — em Notas, o "Diagnóstico da pasta" virou o painel **📁 Pasta de XML**
+  (`nfeDiagHtml(c, L)`): chip do **gatilho de 15 min** (a planilha informa `gatilho` em `nfe_lista`/`nfe_diag`; sumiu →
+  botão **Recriar gatilho**, ação `nfe_gatilho`), **Arquivo por arquivo** (`nfeDiagCarregar` → `nfe_diag`: cada
+  `.xml/.zip/.pdf` da NFe/Entrada, Rejeitados, Lidos e pastas extras com data, pasta e situação — nova, lida, repetida,
+  a classificar, recebida, ignorada com o motivo, rejeitada com o motivo, **fora do prazo**, **nunca lida**, na fila —
+  filtros Todos/Problemas/Ignoradas/Em dia, e por linha **↩ Reler** no rejeitado (`nfe_reler`: volta o arquivo para a
+  Entrada e busca na hora), **Reabrir** na ignorada e **▶ Ler agora** no que nunca foi lido (`nfe_ler`); mostra a lista
+  PRODUTOR da CONFIG NFE para explicar as ignoradas) e **🧹 Varrer tudo** (`nfeVarrer`: a planilha lê as pastas extras
+  inteiras em rodadas de ≈40 s, `nfe_varrer`, e guarda onde parou; o app chama de novo até terminar, com ⏳/Parar,
+  Continuar de onde parou e Recomeçar do zero). O sino avisa o administrador quando o gatilho sumiu, a busca parou,
+  a última leitura teve erro/rejeitado ou ficou pela metade (`nfe_resumo.pasta`, `nfePastaSaude_`). Correção na
+  planilha: a busca normal desce em **todas** as subpastas da pasta extra (antes só nas criadas/alteradas no prazo —
+  a data da pasta não muda quando um XML entra nela, e esses XML ficavam de fora).
 - **Bloqueio dos lançamentos do Financeiro (v441)** — CONFIG APP → `FINANCEIRO BLOQUEADO` = SIM (vem no pacote
   como `config_app.financeiro.bloqueado`; `finBloqueado()`). Com o bloqueio: faixa 🔒 no Financeiro
   (`finBloqBanner`), os botões de criar/editar/baixar/cancelar/reabrir título, lote, conciliação do banco (`bk*`)
