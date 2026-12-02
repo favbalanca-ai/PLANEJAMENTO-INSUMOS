@@ -2818,6 +2818,23 @@ tr.vd-ant td{opacity:.72}
 .nd-tbl td.nd-act{white-space:nowrap;text-align:right}
 @media (max-width:640px){ .nd-tbl td.nd-nome{max-width:118px} .nd-tbl th:first-child,.nd-tbl td.nd-dt{display:none} .nd-mot{max-width:120px} .nd-tbl td{padding:6px 5px} .nd-tbl td.nd-act .btn{padding:4px 7px;font-size:11px} }
 
+/* v443: peças das notas — rateio entre máquinas e tela de apropriação */
+.nfe-rateio{grid-column:1/-1;border:1px dashed var(--line,#e5e8ec);border-radius:10px;padding:8px 10px;margin-top:4px;font-size:12.5px}
+.nr-head{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-bottom:6px}
+.nr-row{display:grid;grid-template-columns:1fr 80px auto auto;gap:6px;align-items:center;margin-top:4px}
+.nr-row .cell{text-align:right}
+.nr-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.nfe-maq-dica{display:block;font-size:11.5px;margin-top:3px;line-height:1.35}
+.pn-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 14px 4px}
+.pn-bar .nd-filtros{margin:0}.pn-bar #pn-q{flex:1;min-width:180px}
+.pn-lembrar{font-size:12px;color:var(--muted,#667);display:flex;gap:6px;align-items:center}
+.pn-tbl td.pn-maq{min-width:220px}.pn-tbl td.pn-item{max-width:320px}
+.pn-tbl tr.pn-sem td{background:#fff8e6}.pn-tbl tr.pn-mud td{background:#e8f4ff}
+.pn-tbl td.pn-act{white-space:nowrap}.pn-tbl td.pn-act .link{margin-left:8px;font-size:12px}
+.pn-links{font-size:11.5px;margin-top:3px}
+.pn-link{padding:0 14px 10px;font-size:13px}
+@media (max-width:640px){ .pn-tbl td.pn-maq{min-width:0} .nr-row{grid-template-columns:1fr 60px auto auto} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3386,4 +3403,10 @@ tr.vd-ant td{opacity:.72}
   .nd-filtros .chip{font-size:9.5px}
   .nd-prod{font-size:9.5px}
   .nd-tbl{font-size:10px}
+  .nfe-rateio{font-size:10px}
+  .nfe-maq-dica{font-size:9.5px}
+  .pn-lembrar{font-size:9.5px}
+  .pn-tbl td.pn-act .link{font-size:9.5px}
+  .pn-links{font-size:9.5px}
+  .pn-link{font-size:10.5px}
 }

@@ -979,6 +979,22 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Apropriação das peças das notas (v443)
+
+- `manutGrava_` (chamada por `nfeClassifica_`): item com `rateio:[{maq,pct}]` vira **uma linha por parte** na
+  MANUTENÇÃO MÁQUINAS (ID `CHAVE-nItem-k`, QTD e VALOR rateados pelos %, OBS "rateio 60%"); item destino `maquina`
+  **sem máquina** entra com MÁQUINA vazia e OBS "a definir" (antes era descartado). `_manutRateio_` normaliza os % para
+  100 (menos de 2 partes = sem rateio); `_manutMaqTxt_` monta "A 60% + B 40%" para a coluna MÁQUINA da NFE ITENS.
+- Payload novo **`__manutAjuste`** (`manutAjuste_`; grupo da NF-e: token ou login; módulos admin/maquinas):
+  `[{id, maquina, destino, tipo, rateio, lembrar}]`. Apaga a linha `id` e as partes `id-k`, regrava com a máquina (ou as
+  partes do rateio, com a soma de QTD/VALOR preservada), OBS "apropriada no app" / "a definir", ATUALIZADO = agora;
+  atualiza a coluna MÁQUINA do item na NFE ITENS e, com `lembrar`, a DE-PARA NFE (fornecedor + CPROD → destino,
+  máquina ou `"A:60|B:40"`, tipo). `destino: oficina` sem nome vira "Oficina". Invalida `manutencao` e `depara_nfe`.
+- IA (`nfeIaClassificar_`): `maquinas_da_fazenda` passa a ser `[{nome, detalhes}]`, com marca, modelo, ano e
+  identificação do cadastro do app (MÁQUINAS APP); o prompt pede o `nome` exato e manda usar os detalhes para casar
+  a descrição da peça com a máquina.
+- Carimbo `CODE_GS_VERSAO = '2026.12.02-c'`.
+
 ## Pasta de XML sem buracos (v442)
 
 Queixa: "não está aparecendo no app os XML das pastas, alguns ficam fora". Causas achadas no código e o conserto:

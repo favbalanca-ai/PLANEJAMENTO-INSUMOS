@@ -1181,9 +1181,45 @@ function readManutencao(){ if (!sh(MANUT_SHEET)) return []; return _ler_(MANUT_S
 function manutGrava_(chave, lista, cab){
   chave = S(chave); var t = sheetCols_(MANUT_SHEET, MANUT_COLS), s = t.s, last = s.getLastRow();
   if (last >= 2){ var v = s.getRange(2, t.col('CHAVE') + 1, last - 1, 1).getValues(), apagar = []; for (var i = 0; i < v.length; i++) if (S(v[i][0]) === chave) apagar.push(i + 2); _delLinhas_(s, apagar); }
-  if (!lista || !lista.length) return 0; var agora = new Date();
-  return _appendRowsByHeader_(t, lista.map(function(m, k){ return { 'ID':chave + '-' + S(m.n || k + 1), 'CHAVE':chave, 'Nº':S(cab.nNF), 'DATA':S(cab.data), 'FORNECEDOR':S(cab.fornecedor), 'CNPJ':S(cab.cnpj),
-    'MÁQUINA':S(m.maq), 'TIPO':S(m.tipoMaq), 'ITEM':S(m.xprod), 'QTD':N(m.qcom), 'UN':S(m.ucom), 'VALOR':N(m.valor), 'PRODUTOR':S(cab.produtor), 'OBS':S(m.obs), 'ATUALIZADO':agora, 'DESTINO':_manutDest_(m.dest) ? S(m.dest).toLowerCase() : 'maquina' }; }));
+  if (!lista || !lista.length) return 0; var agora = new Date(), linhas = [];
+  // v443: item dividido entre máquinas (rateio) vira uma linha por parte (ID chave-n-k); item "maquina" sem máquina fica com OBS "a definir" (apropriar depois no app)
+  lista.forEach(function(m, k){ var rt = _manutRateio_(m.rateio), dest = _manutDest_(m.dest) ? S(m.dest).toLowerCase() : 'maquina', maq = rt.length ? '' : S(m.maq);
+    var base = { 'ID':chave + '-' + S(m.n || k + 1), 'CHAVE':chave, 'Nº':S(cab.nNF), 'DATA':S(cab.data), 'FORNECEDOR':S(cab.fornecedor), 'CNPJ':S(cab.cnpj),
+      'MÁQUINA':maq, 'TIPO':S(m.tipoMaq), 'ITEM':S(m.xprod), 'QTD':N(m.qcom), 'UN':S(m.ucom), 'VALOR':N(m.valor), 'PRODUTOR':S(cab.produtor), 'OBS':S(m.obs) || (dest === 'maquina' && !maq && !rt.length ? 'a definir' : ''), 'ATUALIZADO':agora, 'DESTINO':dest };
+    if (rt.length) rt.forEach(function(p, j){ var o = {}; Object.keys(base).forEach(function(h){ o[h] = base[h]; }); o['ID'] = base['ID'] + '-' + (j + 1); o['MÁQUINA'] = p.maq; o['QTD'] = Math.round(N(m.qcom) * p.pct) / 100; o['VALOR'] = Math.round(N(m.valor) * p.pct) / 100; o['OBS'] = (S(m.obs) ? S(m.obs) + ' · ' : '') + 'rateio ' + p.pct + '%'; linhas.push(o); });
+    else linhas.push(base); });
+  return _appendRowsByHeader_(t, linhas);
+}
+// v443: rateio [{maq, pct}] → só partes com máquina e % > 0, normalizadas para somar 100 (menos de 2 partes = sem rateio)
+function _manutRateio_(r){ if (!r || !r.length) return []; var out = []; r.forEach(function(p){ var maq = S(p && p.maq), pct = N(p && p.pct); if (maq && pct > 0) out.push({ maq:maq, pct:pct }); });
+  if (out.length < 2) return []; var tot = out.reduce(function(s, p){ return s + p.pct; }, 0); out.forEach(function(p){ p.pct = Math.round(p.pct / tot * 10000) / 100; }); return out; }
+function _manutMaqTxt_(m){ var rt = _manutRateio_(m && m.rateio); return rt.length ? rt.map(function(p){ return p.maq + ' ' + p.pct + '%'; }).join(' + ') : S(m && m.maq); }
+// v443: APROPRIAR DEPOIS / CORRIGIR — muda a máquina (ou divide) de uma linha da MANUTENÇÃO MÁQUINAS já gravada pela nota.
+// lista: [{id, maquina, destino, tipo, rateio:[{maq,pct}], lembrar}] · id = CHAVE-nItem (as partes CHAVE-nItem-k são trocadas juntas).
+// Atualiza também a coluna MÁQUINA da NFE ITENS e, com lembrar, a memória DE-PARA NFE (fornecedor + código do item).
+function manutAjuste_(lista){
+  lista = Array.isArray(lista) ? lista : [lista]; if (!sh(MANUT_SHEET)) return { rows:0, erro:'aba MANUTENÇÃO MÁQUINAS não existe' };
+  var t = sheetCols_(MANUT_SHEET, MANUT_COLS), s = t.s, n = 0, erros = [], agora = new Date(), dep = [], ti = null;
+  lista.forEach(function(a){ var id = S(a && a.id); if (!id) return;
+    var last = s.getLastRow(), v = last >= 2 ? s.getRange(2, 1, last - 1, t.ncol).getValues() : [], cID = t.col('ID'), achou = [], base = null, qtd = 0, val = 0;
+    for (var i = 0; i < v.length; i++){ var rid = S(v[i][cID]); if (rid === id || rid.indexOf(id + '-') === 0){ achou.push(i + 2); var o = _rowObj(t, v[i]); if (!base) base = o; qtd += N(o[_hkey('QTD')]); val += N(o[_hkey('VALOR')]); } }
+    if (!base){ erros.push(id.slice(-8) + ': linha não encontrada'); return; }
+    var rt = _manutRateio_(a.rateio), dest = _manutDest_(a.destino) ? S(a.destino).toLowerCase() : S(base[_hkey('DESTINO')]).toLowerCase() || 'maquina', maq = rt.length ? '' : S(a.maquina);
+    if (dest === 'oficina' && !maq && !rt.length) maq = 'Oficina';
+    var g = function(h){ return base[_hkey(h)]; }, tipo = S(a.tipo) || S(g('TIPO'));
+    var linha = { 'ID':id, 'CHAVE':S(g('CHAVE')), 'Nº':S(g('Nº')), 'DATA':g('DATA') instanceof Date ? _fmtD(g('DATA')) : S(g('DATA')), 'FORNECEDOR':S(g('FORNECEDOR')), 'CNPJ':S(g('CNPJ')), 'MÁQUINA':maq, 'TIPO':tipo, 'ITEM':S(g('ITEM')), 'QTD':qtd, 'UN':S(g('UN')), 'VALOR':val, 'PRODUTOR':S(g('PRODUTOR')), 'OBS':(maq || rt.length) ? 'apropriada no app' : 'a definir', 'ATUALIZADO':agora, 'DESTINO':dest };
+    _delLinhas_(s, achou); var novas = [];
+    if (rt.length) rt.forEach(function(p, j){ var o = {}; Object.keys(linha).forEach(function(h){ o[h] = linha[h]; }); o['ID'] = id + '-' + (j + 1); o['MÁQUINA'] = p.maq; o['QTD'] = Math.round(qtd * p.pct) / 100; o['VALOR'] = Math.round(val * p.pct) / 100; o['OBS'] = 'rateio ' + p.pct + '% (app)'; novas.push(o); });
+    else novas.push(linha);
+    n += _appendRowsByHeader_(t, novas);
+    // NFE ITENS: coluna MÁQUINA do item (chave = 44 dígitos, nº do item logo depois do hífen)
+    var chave = id.slice(0, 44), nItem = id.slice(45).split('-')[0], cprod = '', xprod = '';
+    try { ti = ti || sheetCols_(NFE_ITENS_SHEET, NFE_ITENS_COLS); var lastI = ti.s.getLastRow();
+      if (lastI >= 2){ var vi = ti.s.getRange(2, 1, lastI - 1, ti.ncol).getValues(), cC = ti.col('CHAVE'), cN = ti.col('Nº ITEM');
+        for (var r = 0; r < vi.length; r++) if (S(vi[r][cC]) === chave && S(vi[r][cN]) === nItem){ _setCells_(ti, r + 2, { 'MÁQUINA':_manutMaqTxt_({ maq:maq, rateio:rt }) }); cprod = S(vi[r][ti.col('CPROD')]); xprod = S(vi[r][ti.col('XPROD')]); break; } } } catch (e) { Logger.log('ajuste itens ' + id + ': ' + e); }
+    if (a.lembrar !== false && cprod && S(g('CNPJ'))) dep.push({ cnpj:S(g('CNPJ')), cprod:cprod, xprod:xprod || S(g('ITEM')), produto:'', fator:1, ignorar:false, destino:dest, maquina:rt.length ? rt.map(function(p){ return p.maq + ':' + p.pct; }).join('|') : maq, tipoGasto:tipo }); });
+  if (dep.length) try { writeDeParaNfe(dep); } catch (e) { Logger.log('ajuste de-para: ' + e); }
+  return { rows:n, erro:erros.join('; ') };
 }
 var NFE_TEXTO = ['CHAVE','PRODUTOR','CNPJ EMITENTE','Nº','SÉRIE','CHAVE REFERENCIADA','CPROD','CFOP','LOGIN','PIN NOVO','PIN',
   'CPF','PARTICIPANTE','DOC Nº','CÓDIGO','CAD ITR','AGÊNCIA','CONTA','IMÓVEL','IMÓVEL PADRÃO','PARCELA','TÍTULO',
@@ -2007,11 +2043,11 @@ function nfeClassifica_(c){
       _delLinhas_(s, apagar); }
     n = _appendRowsByHeader_(ti, c.itens.map(function(it){ return { 'CHAVE':S(c.chave), 'Nº ITEM':S(it.n), 'CPROD':S(it.cprod), 'XPROD':S(it.xprod), 'CFOP':S(it.cfop), 'UCOM':S(it.ucom), 'QCOM':N(it.qcom),
         'PRODUTO APP':it.ignorar ? '' : S(it.produto), 'FATOR':N(it.fator) || 1, 'QTD APP':it.ignorar ? '' : N(it.qtd), 'UN APP':S(it.un), 'CUSTO UNIT. REAL':it.ignorar ? '' : N(it.custo),
-        'QTD RECEBIDA':(it.ignorar || st !== 'RECEBIDA') ? '' : N(it.qtd), 'IGNORAR':it.ignorar ? 'SIM' : '', 'MÁQUINA':_manutDest_(it.dest) ? S(it.maq) : '' }; }));
+        'QTD RECEBIDA':(it.ignorar || st !== 'RECEBIDA') ? '' : N(it.qtd), 'IGNORAR':it.ignorar ? 'SIM' : '', 'MÁQUINA':_manutDest_(it.dest) ? _manutMaqTxt_(it) : '' }; }));   // v443: rateio aparece como "A 60% + B 40%"
   }
   // v276: peças/serviços → aba MANUTENÇÃO MÁQUINAS (regrava a nota; ignorar/cancelar apaga)
   try { var cabM = {}; ['Nº','FORNECEDOR','CNPJ EMITENTE','PRODUTOR','EMISSÃO'].forEach(function(h){ cabM[h] = t.s.getRange(row, t.col(h) + 1).getValue(); });
-    var manut = (c.itens || []).filter(function(it){ return _manutDest_(it.dest) && S(it.maq); });   // v285: máquina, oficina ou benfeitoria
+    var manut = (c.itens || []).filter(function(it){ return _manutDest_(it.dest) && (S(it.maq) || it.dest === 'maquina' || _manutRateio_(it.rateio).length); });   // v285: máquina, oficina ou benfeitoria · v443: peça sem máquina entra como "a definir"; rateio
     if (manut.length || sh(MANUT_SHEET)) manutGrava_(S(c.chave), st === 'IGNORADA' ? [] : manut, { nNF:cabM['Nº'], fornecedor:cabM['FORNECEDOR'], cnpj:cabM['CNPJ EMITENTE'], produtor:_doc_(cabM['PRODUTOR']), data:_fmtD(cabM['EMISSÃO']) }); } catch (e) { Logger.log('manutenção ' + c.chave + ': ' + e); }
   if (c.depara && c.depara.length) writeDeParaNfe(c.depara);
   // contrato afetado: o próprio (faturamento) ou o da remessa
@@ -2510,6 +2546,9 @@ function nfeIaClassificar_(chave, forcar){
   var D = baseRapida_(), prods = (D.produtos || []).filter(function(p){ return p.produto && !/^M[AÁ]QUINA/i.test(p.classe || ''); });   // v431
   var maqs = {}; (D.maquinas || []).forEach(function(m){ if (m.maquina) maqs[S(m.maquina)] = 1; if (m.implemento) maqs[S(m.implemento)] = 1; });
   var benf = {}; try { readManutencao().forEach(function(r){ if (r.destino === 'benfeitoria' && r.maquina) benf[S(r.maquina)] = 1; else if (r.maquina && r.destino !== 'oficina') maqs[S(r.maquina)] = 1; }); } catch (e) {}
+  // v443: cadastro do app (MÁQUINAS APP) com marca, modelo, ano e identificação — a IA casa "filtro JD 6110" com a máquina certa
+  var maqDet = {}; try { var ma = readMapApp(MAQ_APP_SHEET); Object.keys(ma).forEach(function(k){ var m = ma[k]; if (!m || m.del || !m.nome || m.ativa === false) return; maqs[S(m.nome)] = 1;
+    var det = [m.marca, m.modelo, m.ano, m.ident].map(S).filter(Boolean).join(' '); if (det) maqDet[S(m.nome)] = det; }); } catch (e) {}
   var dep = {}; try { var all = readDeParaNfe(); Object.keys(all).forEach(function(k){ var d = all[k]; if (d.cnpj === n.cnpj) dep[d.cprod] = d; }); } catch (e) {}
   var cfg = nfeConfig_(), ehProdutor = cfg.produtores.indexOf(n.cnpj) >= 0, destProdutor = cfg.produtores.indexOf(n.dest) >= 0;
   var linhas = itens.map(function(it){ var c = iaCandidatos_(prods, it.xprod), m = dep[it.cprod];
@@ -2517,10 +2556,10 @@ function nfeIaClassificar_(chave, forcar){
       candidatos:c.map(function(p){ return p.produto + ' [' + S(p.un) + (p.classe ? ' · ' + p.classe : '') + ']'; }),
       memoria:m ? { destino:m.destino || (m.ignorar ? 'ignorar' : 'estoque'), produto:m.produto || '', fator:m.fator, maquina:m.maquina || '', tipoGasto:m.tipoGasto || '' } : null }; });
   var dados = { fornecedor:n.fornecedor, cnpj_emitente:n.cnpj, destinatario:n.destNome, emitente_e_produtor_da_fazenda:ehProdutor, destinatario_e_produtor_da_fazenda:destProdutor,
-    nota_de_entrada_tpNF0:n.tpNF === '0', natureza_operacao:n.natOp || '', valor_nota:n.vNF, tipo_pelo_cfop:n.tipo, itens:linhas, /* v308: sem o CPF do produtor */ maquinas_da_fazenda:Object.keys(maqs).slice(0, 60), benfeitorias_ja_usadas:Object.keys(benf).slice(0, 40), culturas:IA_CULTURAS };
+    nota_de_entrada_tpNF0:n.tpNF === '0', natureza_operacao:n.natOp || '', valor_nota:n.vNF, tipo_pelo_cfop:n.tipo, itens:linhas, /* v308: sem o CPF do produtor */ maquinas_da_fazenda:Object.keys(maqs).slice(0, 60).map(function(nm){ return maqDet[nm] ? { nome:nm, detalhes:maqDet[nm] } : { nome:nm }; }), benfeitorias_ja_usadas:Object.keys(benf).slice(0, 40), culturas:IA_CULTURAS };
   var system = 'Você classifica notas fiscais (NF-e) de uma fazenda de grãos no Brasil para um sistema de estoque e contabilidade. Responda SOMENTE com JSON válido, sem comentários nem markdown.\n' +
     'Regras: tipo = compra_insumo (insumo agrícola: sementes, fertilizantes, defensivos, corretivos, adjuvantes), venda (a fazenda vende sua produção: soja, milho, feijão, laranja etc.; a nota pode ser emitida pelo produtor ou ser contranota de ENTRADA do comprador), pecas (peça, pneu, óleo, filtro ou serviço de uma máquina), oficina (ferramenta, consumível, EPI de uso geral), benfeitoria (material de construção, cerca, elétrica, hidráulica, obra), servico (serviço sem máquina), outra.\n' +
-    'Por item: destino = estoque (insumo que entra no estoque; escolha "produto" EXATAMENTE como um dos candidatos, ou deixe vazio se nenhum candidato for o mesmo produto), maquina (informe "maquina" com um nome da lista maquinas_da_fazenda quando der; "tipoGasto" entre Peça, Pneu, Óleo/lubrificante, Serviço/mão de obra, Combustível, Frete, Outro), oficina ("tipoGasto" entre Ferramenta, Consumível, EPI, Outro), benfeitoria ("maquina" = nome da benfeitoria, reaproveite benfeitorias_ja_usadas quando for a mesma; "tipoGasto" entre Construção, Reforma, Elétrica, Hidráulica, Outro), tanque (óleo diesel, Arla 32 ou outro combustível a granel para o tanque da fazenda; "tipoGasto" Combustível ou Arla 32), ignorar (palete, embalagem, brinde, frete destacado).\n' +
+    'Por item: destino = estoque (insumo que entra no estoque; escolha "produto" EXATAMENTE como um dos candidatos, ou deixe vazio se nenhum candidato for o mesmo produto), maquina (informe "maquina" com o campo "nome" EXATO de um item de maquinas_da_fazenda quando der — use "detalhes" (marca, modelo, ano, identificação) para casar a descrição da peça com a máquina certa, ex.: "filtro JD 6110" → a máquina John Deere 6110; "tipoGasto" entre Peça, Pneu, Óleo/lubrificante, Serviço/mão de obra, Combustível, Frete, Outro), oficina ("tipoGasto" entre Ferramenta, Consumível, EPI, Outro), benfeitoria ("maquina" = nome da benfeitoria, reaproveite benfeitorias_ja_usadas quando for a mesma; "tipoGasto" entre Construção, Reforma, Elétrica, Hidráulica, Outro), tanque (óleo diesel, Arla 32 ou outro combustível a granel para o tanque da fazenda; "tipoGasto" Combustível ou Arla 32), ignorar (palete, embalagem, brinde, frete destacado).\n' +
     'tipo_pelo_cfop é a leitura do CFOP: COMBUSTIVEL = diesel/Arla vão para destino tanque e óleo/graxa para maquina; ATIVO ou CONSERTO = maquina; CONSUMO = oficina; ENERGIA, SERVICO, VASILHAME ou DEMONSTRACAO = ignorar (não é compra de insumo); DEVOLUCAO = confira pela descrição.\n' +
     'fator = quantas unidades do produto do app existem em 1 unidade da nota (ex.: caixa com 10 litros e produto em L → 10; saco de 25 kg e produto em kg → 25; mesma unidade → 1). Se houver "memoria" no item, siga-a salvo erro evidente.\n' +
     'Se tipo = venda, informe "cultura" (uma das culturas) e nos itens use destino "estoque" com produto vazio. confianca de 0 a 1 por item e para a nota; abaixo de 0.75 a pessoa vai conferir.\n' +
@@ -3296,7 +3335,7 @@ var MOD_DADOS = {
 var GRAVA_MOD = { __precos:['precos'], __flatPrecos:['precos'], __entradas:['admin'], __entrada:['admin'], __saida:['campo','planejamento'], __titulo:['admin'], __cadFin:['admin'], __baixa:['admin'], __finArquivo:['admin'], __concilia:['admin'], __bancoIa:['admin'], __fechamento:['admin'], __maqCad:['maquinas','planejamento'], __conjunto:['planejamento','maquinas','campo'], __abastecimento:['maquinas','campo'], __osMaq:['maquinas'], __checklist:['maquinas','campo'],
   __tarefas:['tarefas','campo','planejamento'], __realizado:['campo','planejamento','tarefas'], __result:['planejamento'], __opplan:['planejamento','campo'],
   __limites:['campo','planejamento'], __experimentos:['campo','planejamento'], __afericao:['campo','planejamento'], __stand:['campo','planejamento'], __ocorrencia:['campo','planejamento'], __monit:['campo','planejamento'], __campoFoto:['campo','planejamento','maquinas'], __bula:['precos','planejamento','campo'], __bulaArquivo:['precos','planejamento','campo'], __bulaBaixar:['precos','planejamento','campo'], __bulaIa:['precos','planejamento','campo'], __vozIa:['maquinas','campo','planejamento'], __vozAudio:['maquinas','campo','planejamento'], __assistenteIa:['planejamento','campo','precos','admin','tarefas','maquinas'], __misturaIa:['campo','planejamento','precos'], __safraFecho:['planejamento','admin'], __bens:['planejamento','admin'], __atividades:['planejamento','admin'], __transferencia:['planejamento','campo','admin'], __movAvulso:['planejamento','campo','admin'], __contagem:['planejamento','admin'], __renomearProduto:['admin'], __mistura:['campo','planejamento'], __produtividade:['campo','planejamento'], __nfeClassifica:['admin'], __nfeUpload:['admin'], __nfeDepara:['admin'], __nfeReabrir:['admin'], __nfeProdutor:['admin'],
-  __recebimento:['admin'], __pendencia:['admin'], __nfeFoto:['admin'], __nfeVenda:['admin'], __recomLink:['campo','planejamento'], __recom:['campo','planejamento','admin'] };   // v401   // Receber nota é só do Administrativo
+  __recebimento:['admin'], __pendencia:['admin'], __nfeFoto:['admin'], __nfeVenda:['admin'], __recomLink:['campo','planejamento'], __recom:['campo','planejamento','admin'], __manutAjuste:['admin','maquinas'] };   // v443: peças das notas também pelo módulo Máquinas   // v401   // Receber nota é só do Administrativo
 // edições de campo (lista) — por tipo; o que não está aqui é só do Planejamento
 var EDIT_MOD = { estoque:['admin','planejamento'], pedido:['admin','planejamento'], custoIni:['admin','planejamento'], preco:['precos','planejamento'], addprod:['precos','planejamento'],
   plantio:['campo','planejamento'], plantio_safrinha:['campo','planejamento'], dae:['campo','planejamento'], ciclo:['campo','planejamento'], ciclo_safrinha:['campo','planejamento'] };
@@ -3456,7 +3495,7 @@ var SEM_TRAVA_ = { __campoFoto:1, __bulaArquivo:1, __bulaBaixar:1, __nfeFoto:1, 
 var APP_INVALIDA_ = { __login:[], __trocarPin:[], __usuarios:[], __recomLink:[], __campoFoto:[], __bulaArquivo:[], __bulaBaixar:[], __nfeFoto:[], __bulaIa:['catalogo_extra'], __vozIa:[], __vozAudio:[], __assistenteIa:[], __misturaIa:[],
   __retorno:['retornos'], __entradas:['movimentacao','compras_app'], __entrada:['movimentacao','compras_app'], __saida:['movimentacao'],
   __tarefas:['tarefas_app'], __realizado:['realizado_app'], __result:['result_app'], __nfeDepara:['depara_nfe'],
-  __nfeClassifica:NFE_KEYS_, __nfeUpload:NFE_KEYS_, __recebimento:NFE_KEYS_, __pendencia:NFE_KEYS_, __nfeReabrir:NFE_KEYS_, __nfeProdutor:NFE_KEYS_, __nfeVenda:NFE_KEYS_,
+  __nfeClassifica:NFE_KEYS_, __nfeUpload:NFE_KEYS_, __recebimento:NFE_KEYS_, __pendencia:NFE_KEYS_, __nfeReabrir:NFE_KEYS_, __nfeProdutor:NFE_KEYS_, __nfeVenda:NFE_KEYS_, __manutAjuste:['manutencao','depara_nfe'],   // v443
   __afericao:['afericoes_app'], __ocorrencia:['ocorrencias_app'], __monit:['monit_app'], __mistura:['misturas_app'], __bula:['bulas_app'], __produtividade:['produtividade_app'],
   __recom:['recom_app'], __stand:['stand_app'], __limites:['limites_app'], __experimentos:['experimentos_app'], __opplan:['opplan_app'], __conjunto:['conjuntos_app'], __titulo:['financeiro'], __cadFin:['financeiro','pesagem'], __baixa:['financeiro'], __finArquivo:[], __concilia:['financeiro'], __bancoIa:[], __fechamento:['financeiro'], __maqCad:['maquinas_app'], __abastecimento:['abast_app'], __osMaq:['os_app'], __checklist:['checklist_app'], __safraFecho:['safras_app'], __bens:['bens_app'], __atividades:['ativ_app'], __transferencia:['movimentacao','transferencias_app'], __movAvulso:['movimentacao','movimentos_app'], __contagem:['movimentacao','contagens_app'] };   // v361 · v362
 function _gaKeys_(keys){ return keys.map(function(k){ return 'ga_' + k; }); }
@@ -3500,7 +3539,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-b';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-c';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3758,7 +3797,7 @@ function gravaUm_(payload, acc, cfg, out){
     } else if (payload && payload.__cadFin){        // cadastros do financeiro (produtores, imóveis, contas) — só ADMIN quando há login
       if (acc && acc.u && !acc.admin){ out.fail = 1; out.msgs.push('só administrador'); }
       else { var cg = cadFinGrava_(payload.__cadFin); out.ok = cg.rows; if (cg.erro){ out.fail = 1; out.msgs.push(cg.erro); } }
-    } else if (payload && (payload.__nfeClassifica || payload.__nfeUpload || payload.__recebimento || payload.__pendencia || payload.__nfeFoto || payload.__nfeReabrir || payload.__nfeProdutor || payload.__nfeVenda)){   // NF-e: exigem o token
+    } else if (payload && (payload.__nfeClassifica || payload.__nfeUpload || payload.__recebimento || payload.__pendencia || payload.__nfeFoto || payload.__nfeReabrir || payload.__nfeProdutor || payload.__nfeVenda || payload.__manutAjuste)){   // NF-e: exigem o token · v443: __manutAjuste
       if (!nfeTokenOk_(payload.token) && !(_ACC_ && _ACC_.u)){ out.fail = 1; out.msgs.push('token da NF-e inválido'); }
       else if (payload.__recebimento){ var rb = nfeRecebimento_(payload.__recebimento); out.ok = rb.rows; if (rb.erro){ out.fail = 1; out.msgs.push(rb.erro); } }
       else if (payload.__pendencia && typeof nfePendencia_ === 'function'){ var pd = nfePendencia_(payload.__pendencia); out.ok = pd.rows; if (pd.erro){ out.fail = 1; out.msgs.push(pd.erro); } }
@@ -3768,6 +3807,7 @@ function gravaUm_(payload, acc, cfg, out){
       else if (payload.__nfeReabrir){ var ra = nfeReabrir_(payload.__nfeReabrir); out.ok = ra.rows; if (ra.erro){ out.fail = 1; out.msgs.push(ra.erro); } else if (ra.status) out.reabrir = { status:ra.status, obs:ra.obs, tipo:ra.tipo }; }   // v319: o app mostra o que a nota virou
       else if (payload.__nfeVenda){ var vd = nfeVenda_(payload.__nfeVenda, acc); out.ok = vd.rows; if (vd.erro){ out.fail = 1; out.msgs.push(vd.erro); } }   // v277
       else if (payload.__nfeClassifica){ var nc = nfeClassifica_(payload.__nfeClassifica); out.ok = nc.rows; if (nc.erro){ out.fail = 1; out.msgs.push(nc.erro); } }
+      else if (payload.__manutAjuste){ var ma = manutAjuste_(payload.__manutAjuste); out.ok = ma.rows; if (ma.erro){ out.fail = ma.rows ? 0 : 1; out.msgs.push(ma.erro); } }   // v443: apropriar depois / dividir peça da nota
       else if (payload.__nfeUpload){ out.nfe = processarXmlNfe(S(payload.__nfeUpload.xml), 'app'); out.ok = 1; }   // (a trava do doPost já protege)
     } else if (payload && payload.__nfeDepara){        // NF-e: memória de-para (CNPJ + código do produto -> produto do app)
       var dp = writeDeParaNfe(payload.__nfeDepara.itens); out.ok = dp.rows;
