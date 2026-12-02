@@ -979,6 +979,14 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Bloqueio dos lançamentos do Financeiro (v441)
+
+Linha **`FINANCEIRO BLOQUEADO`** na CONFIG APP (SIM/NÃO). `finBloqueado_()` entra no pacote `config_app`
+(`financeiro.bloqueado`) e, no `doPost`, faz a planilha recusar `__titulo`, `__baixa`, `__concilia`, `__fechamento`,
+`__finArquivo` e `__bancoIa` com a mensagem "Lançamentos do Financeiro bloqueados". `__cadFin` continua aceito (é por
+ele que o admin liga/desliga: tipo `financeiro`, item `{bloqueado:true|false}` → `configAppGravar_`). Títulos criados
+pela classificação das notas (`__nfeClassifica`) não são afetados. Carimbo `CODE_GS_VERSAO` = `2026.12.02-a`.
+
 ## Safras e atividades (v438)
 
 Aba nova **ATIVIDADES APP** (KEY|JSON, criada quando faltar), lida como `ativ_app` (módulos planejamento e admin) e

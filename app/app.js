@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-440';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-441';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -510,7 +510,7 @@ const MOD_INFO = { planejamento:{ico:'📋',nome:'Planejar'}, resultados:{ico:'�
 // v433: como cada PERMISSÃO aparece para o administrador (Usuários · Minha conta)
 const PERM_INFO = { planejamento:{ico:'📋',nome:'Planejar',desc:'inclui o módulo Resultados'}, precos:{ico:'💲',nome:'Preços',desc:'só as telas Preços de referência, Cadastrar insumos e Catálogo (dentro de Planejar)'}, campo:{ico:'🧑‍🌾',nome:'Campo',desc:''}, admin:{ico:'🗂️',nome:'Escritório',desc:'notas, estoque, financeiro e cadastros'}, tarefas:{ico:'👷',nome:'Equipe',desc:'calendário, quadro e cronograma'}, maquinas:{ico:'🚜',nome:'Máquinas',desc:''} };
 function applyModule(){
-  const m=currentModule();
+  const m=currentModule(); try{ document.body.dataset.finbloq=finBloqueado()?'1':''; }catch(e){}   // v441: esconde os botões de lançamento do Financeiro
   document.querySelectorAll('#nav a[data-view]').forEach(a=>{ const mods=(a.dataset.mod||'').split(' '); a.hidden=!mods.includes(m) || !podeTela(a.dataset.view||'');
     a.dataset.fold=(a.dataset.mais||'').split(' ').includes(m)?'1':''; });   // celular: item dobrado no botão ⋯ Mais deste módulo
   const mais=document.querySelector('#nav .nav-mais'); if(mais) mais.hidden=!navMaisItens(m).length;
@@ -3774,7 +3774,17 @@ function finFormHtml(){ const d=finDraft; if(!d) return '';
     </div>
     <datalist id="fin-cats">${FIN_CATS.map(c=>`<option value="${esc(c)}">`).join('')}</datalist><datalist id="fin-formas">${['Boleto','PIX','Transferência','Dinheiro','Cheque','Cartão de crédito','Duplicata mercantil'].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
     <div class="bulk-add" style="padding:0 14px 14px"><button class="btn btn-primary btn-sm" data-act="finSalvar">💾 Salvar</button><button class="btn btn-outline btn-sm" data-act="finCancelarForm">Cancelar</button></div></div>`; }
-V.financeiro=function(){
+// ===== v441: BLOQUEIO DOS LANÇAMENTOS DO FINANCEIRO — CONFIG APP → FINANCEIRO BLOQUEADO = SIM (vem no pacote config_app).
+// Com o bloqueio: botões de criar/editar/baixar/cancelar título, lote, conciliação do banco e fechamento somem (CSS por body[data-finbloq]),
+// o clique é barrado aqui e a planilha também recusa. Consulta continua livre. Liga/desliga em Cadastros (admin). =====
+function finBloqueado(){ const c=DATA&&DATA.config_app&&DATA.config_app.financeiro; return !!(c&&c.bloqueado); }
+const FIN_ACTS_BLOQ=new Set(['finNovo','finBaixar','finEditar','finDel','finCancelar','finReabrir','finSalvar','finBaixaSalvar','finBxDel','finLoteAbrir','finLoteSalvar','bkConfirmar','bkIa','bkSug','bkTrocar','bkIgn','bkDesfazer','bkDesfazerUltima','fechGerar','fechEnviar','fechSalvar']);
+function finBloqBanner(){ return `<div class="nfe-aviso warn fin-bloq">🔒 <b>Lançamentos do Financeiro bloqueados.</b> Dá para consultar, mas não criar, editar ou baixar títulos, conciliar o banco nem fechar o mês. Os títulos das notas conferidas continuam entrando sozinhos.${ehAdmin()?` <a class="link" data-go="#/cadastros">Liberar em Cadastros ›</a>`:' Quem libera é o administrador, em Cadastros.'}</div>`; }
+function finBloqueioHtml(){ const b=finBloqueado(); return `<div class="panel"><div class="panel-head"><h2>${b?'🔒':'🔓'} Lançamentos do Financeiro</h2><span class="sub">${b?'bloqueados: o app só consulta; a planilha recusa gravações de título, baixa, conciliação e fechamento':'liberados: títulos, baixas, conciliação e fechamento funcionam normalmente'}</span><div class="spacer"></div><button class="btn ${b?'btn-primary':'btn-outline'} btn-sm" data-act="finBloqToggle">${b?'🔓 Liberar lançamentos':'🔒 Bloquear lançamentos'}</button></div>
+    <p class="mut" style="padding:0 14px 10px;font-size:12px">Vale para todos os aparelhos (CONFIG APP → FINANCEIRO BLOQUEADO). Os títulos que nascem da classificação das notas continuam entrando; só o lançamento manual é bloqueado.</p></div>`; }
+async function finBloqToggle(){ const novo=!finBloqueado(); if(!ask(novo?'Bloquear os lançamentos do Financeiro em todos os aparelhos?':'Liberar os lançamentos do Financeiro?')) return; const ok=await cadPost('financeiro', {bloqueado:novo}, novo?'Lançamentos bloqueados':'Lançamentos liberados'); if(ok) applyModule(); }
+V.financeiro=function(){ const h=_finView(); return (finBloqueado() && h && !/^<div class="empty"/.test(h))?finBloqBanner()+h:h; };
+function _finView(){
   if(!syncUrl()) return `<div class="empty">💵 O Financeiro vive na planilha. Configure a sincronização em <a class="link" data-go="#/sync">Sincronizar</a>.</div>`;
   if(!(DATA&&DATA.financeiro)){ if(!sessToken()) return `<div class="empty">💵 O Financeiro (contas, títulos, extrato) só aparece para quem <b>entrou com login</b>. <div style="margin-top:10px"><a class="btn btn-primary btn-sm" data-go="#/login">Entrar</a></div></div>`;   // v311
     return `<div class="empty">💵 Financeiro ainda não disponível: a planilha está com o <b>Code.gs antigo</b> (implante a versão nova e puxe de novo) ou este usuário não tem o módulo Administrativo.</div>`; }
@@ -4428,7 +4438,7 @@ async function fechEnviar(soSalvar){ const D=FECH_UI.docs; if(!D){ toast('Gere o
     route({keepScroll:true}); toast(fe.enviado?`📨 Enviado para ${para}`:'Arquivos salvos no Drive'); setTimeout(()=>syncPull({auto:true, force:true, silentToast:true}), 800); }
   catch(e){ toast('Sem conexão com a planilha — tente de novo'); } }
 V.fluxocaixa=function(){ location.replace('#/financeiro'); return ''; };   // tela antiga (caderno local) aposentada na v273
-async function finPost(titulos, msgOk){ const url=syncUrl(); if(!url){ toast('Configure a sincronização primeiro'); return false; }
+async function finPost(titulos, msgOk){ const url=syncUrl(); if(!url){ toast('Configure a sincronização primeiro'); return false; } if(finBloqueado()){ toast('Lançamentos do Financeiro bloqueados — libere em Cadastros'); return false; }   // v441
   try{ const r=await syncPost(url, JSON.stringify({__titulo:{titulos}}));
     if(!postOk(r)){ toast('Não gravou na planilha'+((r&&r.msgs&&r.msgs[0])?': '+r.msgs[0]:'')); return false; }
     const F=FIN(); titulos.forEach(t=>{ const i=F.titulos.findIndex(x=>x.id===t.id); if(t.del){ if(i>=0) F.titulos.splice(i,1); } else if(i>=0){ Object.assign(F.titulos[i], t); if(String(t.status||'').toUpperCase()!=='CANCELADO') finAplicaStatus(F.titulos[i]); } else F.titulos.push(Object.assign({status:'ABERTO', tipo:'PAGAR', origem:'manual'}, t)); });   // v310: valor editado recalcula PARCIAL/PAGO
@@ -4600,6 +4610,7 @@ V.cadastros=function(){
   <div class="panel"><div class="panel-head"><h2>🧾 Contador</h2><span class="sub">um só para todos os produtores · vai no encerramento (registro 9999) do Livro Caixa</span></div>
     ${form('contador', `<label>Nome${inp('nome',it.nome,'')}</label><label>CPF/CNPJ${inp('doc',it.doc,'só números','inputmode="numeric"')}</label><label>CRC${inp('crc',it.crc,'registro no CRC')}</label><label>E-mail${inp('email',it.email,'')}</label><label>Telefone${inp('fone',it.fone,'DDD + número','inputmode="numeric"')}</label>`)}
     <div class="cad-list"><div class="cad-row"><div><b>${esc(CT.nome||'— não informado —')}</b><small>${esc(CT.doc||'')}${CT.crc?' · CRC '+esc(CT.crc):''}</small></div><div class="mut">${esc(CT.email||'')}${CT.fone?' · '+esc(CT.fone):''}</div><button class="icon-btn" data-act="cadEditar" data-tipo="contador" data-id="x" title="Editar">✎</button></div></div></div>
+  ${finBloqueioHtml()}
   ${safrasAtividadesHtml()}`;
 };
 // v438: cadastro de safras (ano, início, fim) e atividades (centro de custo) — grava em ATIVIDADES APP
@@ -4608,7 +4619,7 @@ function safrasAtividadesHtml(){ const S=safrasLista(), A=atividadesLista(false)
   const aRows=A.map(a=>`<div class="sa-row" data-atid="${esc(a.id)}"><input class="txt" data-sa="nome" value="${esc(a.nome)}"${a.padrao?'':''}><select class="sel" data-sa="grupo">${Object.keys(ATIV_GRUPOS).map(k=>`<option value="${k}"${a.grupo===k?' selected':''}>${esc(ATIV_GRUPOS[k])}</option>`).join('')}</select><label class="mut"><input type="checkbox" data-sa="ativo"${a.ativo!==false?' checked':''}> em uso</label><button class="btn btn-outline btn-sm" data-act="ativSalvar" data-id="${esc(a.id)}">Salvar</button>${a.padrao?'':`<button class="icon-btn del" data-act="ativExcluir" data-id="${esc(a.id)}" title="Apagar">🗑</button>`}</div>`).join('');
   return `<div class="panel"><div class="panel-head"><h2>📅 Safras e atividades</h2><span class="sub">o ano-safra vai de julho a junho · as atividades são os centros de custo (culturas, pomar, sementes, gado, geral)</span></div>
     <div class="sa-sec"><b>Safras</b><div class="mut" style="font-size:12px;margin-bottom:6px">Lançamento com data recebe a safra pela data. Grão vendido recebe a safra da colheita (regra automática em Grãos e vendas).</div>${sRows}<div class="sa-new"><input class="txt" id="sa-nova" placeholder="nova safra, ex.: 2027/2028" style="max-width:180px"><button class="btn btn-outline btn-sm" data-act="safraNova">+ safra</button></div></div>
-    <div class="sa-sec"><b>Atividades</b><div class="mut" style="font-size:12px;margin-bottom:6px">Culturas dos talhões viram atividade sozinhas (Soja, Milho, Sorgo, Feijão). Laranja, Semente de forragem e Bovinos recebem custos e receitas pelos títulos do Financeiro (próxima versão).</div>${aRows}<div class="sa-new"><input class="txt" id="sa-nova-ativ" placeholder="nova atividade" style="max-width:220px"><button class="btn btn-outline btn-sm" data-act="ativNova">+ atividade</button></div></div></div>`; }
+    <div class="sa-sec"><b>Atividades</b><div class="mut" style="font-size:12px;margin-bottom:6px">Culturas dos talhões viram atividade sozinhas (Soja, Milho, Sorgo, Feijão). Laranja, Semente de forragem e Bovinos entram com a receita das notas de venda; os custos deles ficam no Geral do Resultado por atividade.</div>${aRows}<div class="sa-new"><input class="txt" id="sa-nova-ativ" placeholder="nova atividade" style="max-width:220px"><button class="btn btn-outline btn-sm" data-act="ativNova">+ atividade</button></div></div></div>`; }
 function safraSalvarRow(id, nome){ const row=document.querySelector(`.sa-row[data-said="${CSS.escape(id)}"]`); if(!row) return; const g=k=>(row.querySelector(`[data-sa="${k}"]`)||{}).value||''; const ini=g('ini'), fim=g('fim'); if(ini&&fim&&fim<ini){ toast('O fim tem que ser depois do início'); return; }
   ativGravar({id, tipo:'safra', nome, ini, fim}); toast(`Safra ${nome} salva`); route({keepScroll:true}); }
 function safraNova(){ const nome=((document.getElementById('sa-nova')||{}).value||'').trim(); const d=safraDatasPadrao(nome); if(!d){ toast('Escreva a safra como 2027/2028'); return; } if(ativRegs('safra').some(s=>s.nome===nome)){ toast('Essa safra já existe'); return; } ativGravar({id:'safra:'+nome, tipo:'safra', nome, ini:d.ini, fim:d.fim}); toast(`Safra ${nome} criada`); route({keepScroll:true}); }
@@ -4623,6 +4634,7 @@ async function cadPost(tipo, item, msgOk){ const url=syncUrl(); if(!url) return 
     if(tipo==='contador'){ DATA.financeiro.contador=Object.assign({}, FIN().contador, item); }
     else if(tipo==='pesagem'){ if(DATA.pesagem) DATA.pesagem.cfg=Object.assign({}, DATA.pesagem.cfg||{}, item); }
     else if(tipo==='maquinas'){ DATA.config_app=DATA.config_app||{}; DATA.config_app.maquinas=Object.assign({}, DATA.config_app.maquinas||{}, {whats:String(item.whats||'').replace(/\D/g,'')}); }   // v299
+    else if(tipo==='financeiro'){ DATA.config_app=DATA.config_app||{}; DATA.config_app.financeiro={bloqueado:!!item.bloqueado}; saveDataCache(DATA); }   // v441
     else if(tipo!=='lcdpr'){ const k=CAD_KEY[tipo], L=cadLista(tipo), i=L.findIndex(x=>x[k]===item[k]); if(item.del){ if(i>=0) L.splice(i,1); } else if(i>=0) Object.assign(L[i], item); else L.push(item); }
     if(msgOk) toast(msgOk); CAD_EDIT=null; route({keepScroll:true}); setTimeout(()=>syncPull({auto:true, force:true, silentToast:true}), 600); return true; }
   catch(e){ toast('Sem conexão com a planilha — tente de novo'); return false; } }
@@ -12996,6 +13008,7 @@ document.addEventListener('click',e=>{
   const act=e.target.closest('[data-act]');
   if(act){
     const a=act.dataset;
+    if(FIN_ACTS_BLOQ.has(a.act) && finBloqueado()){ e.preventDefault(); toast('Lançamentos do Financeiro bloqueados — libere em Cadastros'); return; }   // v441
     if(a.act==='delitem'){ delItem(a); saveOverrides(); route(); }
     else if(a.act==='additem'){ const k=`${a.id}|${a.op}`; (OV.itemAdd[k]=OV.itemAdd[k]||[]).push({produto:'',dose:0}); saveOverrides(); route(); }
     else if(a.act==='addop'){ const rk=`${a.id}|${a.tag}`;
@@ -13236,6 +13249,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='vozTipo'){ if(VOZ&&VOZ.c){ vozLer(); VOZ.c.tipo=a.k; if(a.k==='os'&&!VOZ.c.desc) VOZ.c.desc=VOZ.texto; vozRender(); } return; }
     else if(a.act==='vozGravar'){ vozGravar(!!a.wa); return; }
     else if(a.act==='vozQr'){ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){ e.preventDefault(); vozQrAbrir(); } return; } else if(a.act==='vozMaqLimpar'){ if(VOZ){ VOZ.maqPre=''; vozRender(); } return; }   // v422: sem câmera ao vivo o <label> abre a foto
+    else if(a.act==='finBloqToggle'){ finBloqToggle(); return; }   // v441
     else if(a.act==='safraSalvar'){ safraSalvarRow(a.id, a.nome); return; } else if(a.act==='safraNova'){ safraNova(); return; } else if(a.act==='ativSalvar'){ ativSalvarRow(a.id); return; } else if(a.act==='ativNova'){ ativNova(); return; } else if(a.act==='ativExcluir'){ if(ask('Apagar esta atividade?')){ ativApagar(a.id); route({keepScroll:true}); } return; }   // v438
     else if(a.act==='ativRateio'){ RES_UI.ativRateio=!RES_UI.ativRateio; route({keepScroll:true}); return; }   // v440
     else if(a.act==='orcModo'){ ORC_UI.modo=a.m==='acumulado'?'acumulado':'mensal'; route({keepScroll:true}); return; }   // v437
@@ -14473,7 +14487,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.11.30-a'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-a'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){

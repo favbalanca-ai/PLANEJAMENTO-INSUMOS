@@ -214,6 +214,14 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Bloqueio dos lançamentos do Financeiro (v441)** — CONFIG APP → `FINANCEIRO BLOQUEADO` = SIM (vem no pacote
+  como `config_app.financeiro.bloqueado`; `finBloqueado()`). Com o bloqueio: faixa 🔒 no Financeiro
+  (`finBloqBanner`), os botões de criar/editar/baixar/cancelar/reabrir título, lote, conciliação do banco (`bk*`)
+  e fechamento somem (CSS por `body[data-finbloq="1"]`, posto em `applyModule`), o clique é barrado
+  (`FIN_ACTS_BLOQ`), `finPost` recusa e a planilha recusa `__titulo/__baixa/__concilia/__fechamento/__finArquivo/
+  __bancoIa` (`finBloqueado_` no Code.gs). Consulta continua livre; títulos que nascem da classificação das notas
+  continuam entrando. Liga/desliga em **Escritório → Cadastros** (admin, `finBloqueioHtml` → `cadPost('financeiro',
+  {bloqueado})` → `__cadFin` tipo `financeiro` → `configAppGravar_`).
 - **Resultado por atividade (v440)** — tela `#/atividades` (`V.atividades`, módulo Resultados, no ⋯ Mais do
   celular; atalho em Resultado por talhão). `atividadesCalc()`: linhas do `resultadosCalc` somadas por
   `atividadeDaCultura` (área, receita, insumos, máquinas, arrendamento + estrutura, impostos/financeiro, margem,
