@@ -165,8 +165,8 @@ Script tiver um `appsscript.json` sem essa lista (ou com uma lista menor), o Goo
 - CONFIG NFE ganha `PASTA EXTRA` (ID ou link de outra pasta do Drive; pode repetir a linha) e `PASTA EXTRA DIAS` (60).
   `setupNfe` cria as duas linhas se faltarem. Caso de uso: a pasta do ano (`2026`) onde a automação do e-mail salva os
   anexos em `mês/Geral/Notas Fiscais`. A pasta precisa estar **compartilhada com a conta da planilha** (leitor basta).
-- `nfeLerPastasExtra_` (chamada por `capturarNfe` depois da NFe/Entrada): desce até 5 níveis, só em subpastas criadas
-  ou alteradas no prazo, lê `.xml`/`.zip` alterados no prazo e ainda não lidos (`NFE_ARQ_FEITOS`), com
+- `nfeLerPastasExtra_` (chamada por `capturarNfe` depois da NFe/Entrada): desce até 6 níveis em todas as subpastas (v442; antes só nas
+  criadas/alteradas no prazo), lê `.xml`/`.zip` alterados no prazo e ainda não lidos (`NFE_ARQ_FEITOS`), com
   `processarXmlNfe(txt, 'pasta extra')`. **Nunca move nem apaga** (os arquivos são da automação). Limite de 150 pastas por
   busca; o que sobrar fica para a próxima (`parcial`). Sem acesso à pasta → erro "compartilhe a pasta com a conta desta
   planilha".
@@ -978,6 +978,34 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
 - **PORTIFÓLIO:** leitura até a linha 433 (a mesma da gravação — produtos das linhas 416–433 não voltavam);
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
+
+## Pasta de XML sem buracos (v442)
+
+Queixa: "não está aparecendo no app os XML das pastas, alguns ficam fora". Causas achadas no código e o conserto:
+
+- **Subpasta antiga, arquivo novo.** `nfeLerPastasExtra_` só descia em subpastas criadas/alteradas nos últimos
+  `PASTA EXTRA DIAS`; a data de uma pasta do Drive não muda quando um arquivo entra nela, então os XML de uma pasta
+  de meses atrás nunca eram lidos. Agora desce em **todas** as subpastas (até 6 níveis); o prazo vale só para os arquivos.
+- **Arquivo mais velho que o prazo / já marcado como lido.** Ação `?acao=nfe_varrer` (`nfeVarrer_(40000, reiniciar)`):
+  lê as pastas extras **inteiras**, sem prazo e sem olhar `NFE_ARQ_FEITOS`, em rodadas de ≈40 s. O ponto onde parou
+  fica na propriedade `NFE_VARRE` (`fila:[{id,d,arqs}]`, totais, `fim`); o app chama de novo até `fim`. Nota repetida
+  cai como `duplicada` pela chave, então reler nunca duplica. PDF fica de fora da varredura (custa IA por DANFE).
+  Origem gravada: `varredura`. Trava `NFE_CAPTURANDO` igual à captura (não roda junto com o gatilho).
+- **Diagnóstico por arquivo** (`?acao=nfe_diag`, `nfeDiag_`): lista até 400 arquivos (os mais recentes) de Entrada,
+  Rejeitados, Lidos e pastas extras com a situação: pela **chave de 44 dígitos no nome** → STATUS da NFE RECEBIDAS
+  (e OBS quando ignorada/cancelada); senão pelo histórico de leitura (nome do arquivo → status e motivo); senão
+  `lida` (está em `NFE_ARQ_FEITOS`), `rejeitada` (está na pasta Rejeitados), `fora do prazo` (pasta extra, mais
+  velho que o prazo), `na fila` (Entrada) ou `não lida`. Devolve também `pastas` (contagem por pasta), `gatilho`,
+  `varre`, `captura` e `produtores` (lista PRODUTOR da CONFIG NFE, para o app explicar as ignoradas).
+- **Reler um rejeitado** (`?acao=nfe_reler&id=`, `nfeRelerArquivo_`): move o arquivo de NFe/Rejeitados (ou Lidos,
+  ou já na Entrada) para a NFe/Entrada e tira o id de `NFE_ARQ_FEITOS`; arquivo fora dessas pastas é recusado.
+  **Ler um arquivo agora** (`?acao=nfe_ler&id=`, `nfeLerArquivo_`): lê sem mover, marca como lido e entra no histórico.
+- **Gatilho** (`?acao=nfe_gatilho`, `nfeGatilhoRecriar_`): apaga os gatilhos `capturarNfe` que existirem e cria um
+  novo a cada 15 min. `nfeGatilhoOk_()` vai em `nfe_lista`, `nfe_diag` e em `nfe_resumo.pasta`
+  (`nfePastaSaude_`: rejeitados/erros/parcial da última busca, minutos desde ela, gatilho, varredura em andamento) —
+  o sino do app usa isso sem precisar abrir Notas.
+- Todas as ações novas exigem o token da NF-e ou login com Administrativo (mesma regra das outras ações `nfe_*`).
+- Carimbo `CODE_GS_VERSAO = '2026.12.02-b'` (o app espera o mesmo em `GS_ESPERADO`).
 
 ## Bloqueio dos lançamentos do Financeiro (v441)
 
