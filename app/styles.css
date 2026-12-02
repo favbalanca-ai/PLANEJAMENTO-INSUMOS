@@ -2841,6 +2841,10 @@ tr.vd-ant td{opacity:.72}
 .nfe-fora-row .mut{font-size:11.5px}
 .nh-vezes{color:#8e1a14;margin-left:4px}
 
+/* v446: onde está a nota? */
+.nfe-onde{display:flex;gap:8px;align-items:center;padding:8px 14px 0}.nfe-onde .txt{flex:1;min-width:0}
+.nfe-onde-res{margin:6px 14px 10px}.nfe-onde-row .nfe-row-act{display:flex;gap:6px;flex-wrap:wrap}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
