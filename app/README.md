@@ -214,6 +214,16 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Notas que ficam de fora (v444)** — caso real: XML da BASF e da Syngenta eram lidos todo dia e não apareciam,
+  porque o destinatário não estava na lista PRODUTOR (nota IGNORADA) e uma automação recopiava os mesmos arquivos para a
+  Entrada a cada hora, empurrando o registro "ignorada" (com o CPF e o botão) para fora do histórico. Agora: faixa
+  **🙈 N nota(s) ignorada(s)** no topo de Notas (`nfeForaHtml`, dados de `nfe_lista.fora`: por CPF/CNPJ, quantas notas,
+  valor, exemplos) com **➕ Cadastrar como produtor** (ação `nfeProdutor` já existente: a planilha reabre as notas); o
+  histórico de leitura mostra **×N** quando o mesmo XML foi lido N vezes (a planilha junta as repetidas no registro
+  original, `_nfeHistJunta_`); no diagnóstico por arquivo a ignorada ganha o botão Cadastrar produtor e aparece a situação
+  **"Lida, presa na Entrada"** (lida, mas a planilha não conseguiu tirar o arquivo: é de outra conta — apague à mão); o
+  sino avisa "N XML esperando na NFe/Entrada há X" (nunca lidos), "N arquivo(s) lidos presos" e "N nota(s) ignorada(s):
+  destinatário fora da lista" (`nfe_resumo.pasta.fila/filaMin/presos/fora`).
 - **Apropriação das peças das notas (v443)** — na conferência da NF-e, um item marcado como **Máquina** pode ficar
   **sem máquina** ("🔧 Máquina · apropriar depois", `nfeItemStatus` = `maqdepois`): a nota é confirmada mesmo assim e a peça
   vai para a aba MANUTENÇÃO MÁQUINAS como "a definir". **➗ Dividir entre máquinas** (`nfeRateioEditorHtml`, `it.rateio =
