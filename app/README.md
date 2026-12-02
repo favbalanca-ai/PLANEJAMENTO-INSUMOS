@@ -214,6 +214,11 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Onde está a nota? (v446)** — em Notas, campo "🔎 Onde está a nota?" (`nfeOndeBuscar`, `NFE_ONDE`): procura por
+  nº, fornecedor, produtor, chave ou produto em **todas** as notas da planilha (`nfe_lista` com `status=TODAS`, cache de
+  1 min), em qualquer status, e mostra status, OBS, quando foi lida e a origem, com o botão certo para cada caso:
+  Conferir (a classificar), Reabrir e conferir (ignorada), Receber nota / Reabrir (em trânsito, a entregar),
+  Reclassificar (recebida). Sem resultado = o XML nunca entrou na planilha.
 - **Correções da v444 (v445)** — a faixa das ignoradas não lista mais as **notas de saída emitidas pelos próprios
   produtores** (devolução, remessa, transferência: o "destinatário fora da lista" é o comprador, não há o que cadastrar;
   a planilha passa a gravar OBS "nota de saída emitida pelo produtor para …"). O painel Pasta de XML ganha os chips
