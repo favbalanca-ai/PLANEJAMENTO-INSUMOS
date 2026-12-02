@@ -979,6 +979,15 @@ Chamadas à planilha medidas no simulador (cada uma custa ~50–300 ms no Google
   sem cabeçalho "EM PEDIDO" cria coluna nova (antes usava W = SALDO e sobrescrevia a fórmula);
   produto novo (addprod) ganha as fórmulas de VALOR (S), CONSUMO (V) e SALDO (W).
 
+## Correções da v444 (v445)
+
+- `processarXmlNfe`: quando o **emitente é produtor da fazenda** e o destinatário está fora da lista (nota de saída:
+  devolução, remessa, transferência), a nota continua IGNORADA, mas com OBS "nota de saída emitida pelo produtor para …
+  (tipo) — não é compra, nada entra" e sem `dest` no histórico (não aparece botão "cadastrar o comprador").
+- `nfeLista_.fora` e `nfePastaSaude_.fora` ignoram linhas cujo CNPJ EMITENTE está na lista PRODUTOR (linhas antigas).
+- `nfeEntradaSaude_()` → `{fila, presos, filaMin, total, id}`; vai em `nfe_lista.entrada` (chips do painel) e no
+  `nfe_resumo.pasta` (sino). Carimbo `CODE_GS_VERSAO = '2026.12.02-e'`.
+
 ## Notas que ficam de fora (v444)
 
 - `_nfeHistJunta_(hist, novos)`: ao gravar o histórico de leitura (captura, varredura, "ler agora"), uma leitura

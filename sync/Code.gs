@@ -1585,13 +1585,13 @@ function processarXmlNfe(txt, origem){
     return { status:'casada', chave:n.chave, motivo:vals['OBS'] }; }
   if (row){ vals['OBS'] = 'cancelamento recebido antes da nota'; }           // já estava CANCELADA: completa os dados, mantém o status
   else { vals['STATUS'] = fora ? 'IGNORADA' : 'A CLASSIFICAR';
-    vals['OBS'] = fora ? 'destinatário ' + n.dest + ' fora da lista de produtores (CONFIG NFE)' : vendaProd ? 'venda do produtor — conferir em Compras (Conferir venda)' : (cfg.produtores.length ? '' : 'lista de produtores vazia na CONFIG NFE — conferir destinatário');
+    vals['OBS'] = (fora && emitProd) ? 'nota de saída emitida pelo produtor para ' + n.dest + ' (' + S(n.tipo).toLowerCase() + ') — não é compra, nada entra' : fora ? 'destinatário ' + n.dest + ' fora da lista de produtores (CONFIG NFE)' : vendaProd ? 'venda do produtor — conferir em Compras (Conferir venda)' : (cfg.produtores.length ? '' : 'lista de produtores vazia na CONFIG NFE — conferir destinatário');
     var ai = nfeAutoIgnora_(n); if (ai){ vals['STATUS'] = 'IGNORADA'; vals['OBS'] = ai;   // v317: estorno / depósito / retorno de depósito
       if (n.tipo !== 'ESTORNO') try { var lig = nfeArmazemLiga_(t, n); if (lig) vals['CHAVE REFERENCIADA'] = lig; } catch (e) { Logger.log('armazém ' + n.chave + ': ' + e); } }   // v318: ligada à NF de venda
     row = _novaLinha_(t.s); }
   _setCells_(t, row, vals);
   if (n.tipo === 'ESTORNO') try { nfeMarcaEstornada_(t, n); } catch (e) { Logger.log('estorno ' + n.chave + ': ' + e); }   // v317: a nota anulada ganha o alerta ⚠
-  return { status: !vals['STATUS'] ? 'cancelada' : (vals['STATUS'] === 'IGNORADA' ? 'ignorada' : 'nova'), chave:n.chave, motivo:vals['OBS'] || '', dest:fora ? n.dest : '' };
+  return { status: !vals['STATUS'] ? 'cancelada' : (vals['STATUS'] === 'IGNORADA' ? 'ignorada' : 'nova'), chave:n.chave, motivo:vals['OBS'] || '', dest:(fora && !emitProd) ? n.dest : '' };   // v445: saída do produtor não sugere cadastrar o comprador
 }
 // ===== v346: DANFE em PDF — a IA lê o PDF, a planilha monta um XML mínimo e ele segue o caminho normal (ORIGEM "pdf") =====
 function _dv44_(ch){ ch = S(ch); if (!/^\d{44}$/.test(ch) || ch.slice(20, 22) !== '55') return false; var s = 0, w = 2; for (var i = 42; i >= 0; i--){ s += (+ch[i]) * w; w = w === 9 ? 2 : w + 1; } var r = s % 11; return (r < 2 ? 0 : 11 - r) === +ch[43]; }
@@ -1852,15 +1852,19 @@ function nfePastaSaude_(){
   if (c){ out.rej = +c.totRej || (c.rejeitadas || []).length; out.err = +c.totErr || (c.erros || []).length; out.parcial = !!c.parcial;
     var d = new Date(String(c.em).replace(' ', 'T')); if (!isNaN(d)) out.min = Math.round((Date.now() - d.getTime()) / 60000); }
   // v444: o que está na NFe/Entrada agora — esperando (nunca lido) ou preso (lido, mas a planilha não conseguiu tirar: arquivo de outra conta)
-  try { var cfg = nfeConfig_(); if (cfg.pasta){ var p = nfePastas_(cfg), fs = p.entrada.getFiles(), feitos = _nfeFeitos_(), fila = 0, presos = 0, maisVelho = 0, n = 0;
-    while (fs.hasNext() && n++ < 300){ var a = fs.next(); if (!/\.(xml|zip|pdf)$/i.test(S(a.getName()))) continue;
-      if (feitos[a.getId()]) presos++; else { fila++; var idade = Date.now() - a.getDateCreated().getTime(); if (idade > maisVelho) maisVelho = idade; } }
-    out.fila = fila; out.presos = presos; out.filaMin = Math.round(maisVelho / 60000); } } catch (e) {}
-  try { var s = sh(NFE_IDX_SHEET); if (s && s.getLastRow() >= 2){ var t = sheetCols_(NFE_IDX_SHEET, NFE_IDX_COLS), cS = t.col('STATUS'), cO = t.col('OBS'), lo = Math.min(cS, cO), nf = 0, docs = {};
-    s.getRange(2, lo + 1, s.getLastRow() - 1, Math.abs(cS - cO) + 1).getValues().forEach(function(r){ if (S(r[cS - lo]).toUpperCase() === 'IGNORADA' && /fora da lista/.test(S(r[cO - lo]))){ nf++; var m = S(r[cO - lo]).match(/destinat[áa]rio (\d{11,14})/); if (m) docs[m[1]] = 1; } });
+  var en = nfeEntradaSaude_(); out.fila = en.fila; out.presos = en.presos; out.filaMin = en.filaMin;
+  try { var s = sh(NFE_IDX_SHEET); if (s && s.getLastRow() >= 2){ var t = sheetCols_(NFE_IDX_SHEET, NFE_IDX_COLS), cS = t.col('STATUS'), cO = t.col('OBS'), cE = t.col('CNPJ EMITENTE'), lo = Math.min(cS, cO, cE), hi = Math.max(cS, cO, cE), nf = 0, docs = {}, prods = nfeConfig_().produtores;
+    s.getRange(2, lo + 1, s.getLastRow() - 1, hi - lo + 1).getValues().forEach(function(r){ if (S(r[cS - lo]).toUpperCase() === 'IGNORADA' && /fora da lista/.test(S(r[cO - lo])) && prods.indexOf(_doc_(r[cE - lo])) < 0){ nf++; var m = S(r[cO - lo]).match(/destinat[áa]rio (\d{11,14})/); if (m) docs[m[1]] = 1; } });
     out.fora = nf; out.foraDocs = Object.keys(docs).length; } } catch (e) {}
   return out;
 }
+// v445: a NFe/Entrada agora — fila (nunca lidos), presos (lidos e não saíram), idade do mais antigo da fila; vai em nfe_lista.entrada e no nfe_resumo
+function nfeEntradaSaude_(){ var out = { fila:0, presos:0, filaMin:0, total:0 };
+  try { var cfg = nfeConfig_(); if (!cfg.pasta) return out; var p = nfePastas_(cfg), fs = p.entrada.getFiles(), feitos = _nfeFeitos_(), maisVelho = 0, n = 0;
+    while (fs.hasNext() && n++ < 300){ var a = fs.next(); if (!/\.(xml|zip|pdf)$/i.test(S(a.getName()))) continue; out.total++;
+      if (feitos[a.getId()]) out.presos++; else { out.fila++; var idade = Date.now() - a.getDateCreated().getTime(); if (idade > maisVelho) maisVelho = idade; } }
+    out.filaMin = Math.round(maisVelho / 60000); out.id = p.entrada.getId(); } catch (e) { out.erro = String(e).slice(0, 120); }
+  return out; }
 function nfeVarreInfo_(){ try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('NFE_VARRE') || 'null'); } catch (e) { return null; } }
 // VARRER TUDO: lê as pastas extras INTEIRAS (todas as subpastas, sem prazo, inclusive arquivos já lidos) em pedaços de maxMs,
 // guardando o ponto onde parou em NFE_VARRE {fila:[{id,d}], ...}. Nota repetida cai como "duplicada" pela chave: reler nunca duplica.
@@ -2021,10 +2025,10 @@ function nfeLista_(status){
       capturada:_fmtDT(o[_hkey('CAPTURADA EM')]), recebida:_fmtD(o[_hkey('RECEBIDA EM')]), ia:iaParse_(o[_hkey('IA')]), xprods:S(o[_hkey('ITENS')]).split(' | ').filter(Boolean) };   // v290 · v313: itens
     if (quer.indexOf(st) >= 0 || quer.indexOf('TODAS') >= 0) out.push(nota);
     if (st === 'IGNORADA'){ ign.push(nota.chave);
-      if (/fora da lista/.test(nota.obs) && nota.produtor){ var fo = fora[nota.produtor] = fora[nota.produtor] || { dest:nota.produtor, n:0, valor:0, notas:[] }; fo.n++; fo.valor += nota.valor; if (fo.notas.length < 4) fo.notas.push((nota.fornecedor || '?') + ' nº ' + nota.nNF); } }   // v444
+      if (/fora da lista/.test(nota.obs) && nota.produtor && cfgA.produtores.indexOf(nota.cnpj) < 0){ var fo = fora[nota.produtor] = fora[nota.produtor] || { dest:nota.produtor, n:0, valor:0, notas:[] }; fo.n++; fo.valor += nota.valor; if (fo.notas.length < 4) fo.notas.push((nota.fornecedor || '?') + ' nº ' + nota.nNF); } }   // v444
     if (S(nota.obs).indexOf('⚠') === 0) alertas.push(nota); });
   var pasta = null; try { var cfgL = nfeConfig_(); if (cfgL.pasta){ var pp = nfePastas_(cfgL); pasta = { raiz:cfgL.pasta, entrada:pp.entrada.getId(), nome:S(pp.raiz.getName()), extra:cfgL.extra.length, dias:cfgL.extraDias }; } } catch (e) { pasta = null; }   // v343: o app mostra o link da NFe/Entrada · v344: nº de pastas extras
-  return { ok:true, notas:out, alertas:alertas, contagem:cont, captura:nfeCapturaInfo_(), historico:nfeCapturaHist_(), ignoradas:ign, pasta:pasta, auto:auto, autoOn:!!cfgA.auto, gatilho:nfeGatilhoOk_(), varre:nfeVarreInfo_(), produtores:cfgA.produtores, fora:Object.keys(fora).map(function(k){ return fora[k]; }) };   // v348 · v442: gatilho, varredura, produtores · v444: ignoradas por destinatário fora da lista
+  return { ok:true, notas:out, alertas:alertas, contagem:cont, captura:nfeCapturaInfo_(), historico:nfeCapturaHist_(), ignoradas:ign, pasta:pasta, auto:auto, autoOn:!!cfgA.auto, gatilho:nfeGatilhoOk_(), varre:nfeVarreInfo_(), produtores:cfgA.produtores, fora:Object.keys(fora).map(function(k){ return fora[k]; }), entrada:nfeEntradaSaude_() };   // v348 · v442: gatilho, varredura, produtores · v444: ignoradas por destinatário fora da lista · v445: fila/presos da Entrada
 }
 // v309: entradas no tanque feitas por uma NF-e (id abnf:<chave>:<item>) marcadas como apagadas
 function abastDaNotaApaga_(chave){ if (!sh(ABAST_SHEET)) return 0; var m = readMapApp(ABAST_SHEET), out = {}, n = 0, u = Date.now();
@@ -3559,7 +3563,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-d';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-e';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){

@@ -214,6 +214,11 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Correções da v444 (v445)** — a faixa das ignoradas não lista mais as **notas de saída emitidas pelos próprios
+  produtores** (devolução, remessa, transferência: o "destinatário fora da lista" é o comprador, não há o que cadastrar;
+  a planilha passa a gravar OBS "nota de saída emitida pelo produtor para …"). O painel Pasta de XML ganha os chips
+  **📥 N esperando na Entrada há X** / **🔒 N lido(s) preso(s)** (`nfe_lista.entrada`, `nfeEntradaSaude_`), e o painel abre
+  sozinho quando há arquivo esperando há mais de 1h30.
 - **Notas que ficam de fora (v444)** — caso real: XML da BASF e da Syngenta eram lidos todo dia e não apareciam,
   porque o destinatário não estava na lista PRODUTOR (nota IGNORADA) e uma automação recopiava os mesmos arquivos para a
   Entrada a cada hora, empurrando o registro "ignorada" (com o CPF e o botão) para fora do histórico. Agora: faixa
