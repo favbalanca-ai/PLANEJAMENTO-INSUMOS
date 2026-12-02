@@ -192,12 +192,16 @@ function configAppMapa_(){   // CONFIG APP crua: { 'CHAVE': 'valor' } (chave em 
   if (_LER_MEMO_) _LER_MEMO_.__cfgApp = m;
   return m;
 }
+// v441: SIM na CONFIG APP → o app esconde os botões e a planilha recusa __titulo/__baixa/__concilia/__fechamento/__finArquivo/__bancoIa
+// (títulos que nascem da classificação das notas continuam entrando). Liga/desliga em Cadastros (admin) via __cadFin tipo 'financeiro'.
+function finBloqueado_(){ try { return /^(sim|s|true|1|x)$/i.test(S(configAppMapa_()['FINANCEIRO BLOQUEADO'])); } catch (e) { return false; } }
 function readConfigApp(){
   var m = configAppMapa_();
   var lim = function(x){ return S(x).replace(/[^A-Za-z0-9_-]/g, ''); };   // tira aspas, tab, espaço (a célula pode vir com "\t…")
   return { copernicus: { instancia: lim(m['COPERNICUS INSTANCE ID']), camadas: { ndvi: lim(m['COPERNICUS CAMADA NDVI']) || 'VEGETATION_INDEX', ndmi: lim(m['COPERNICUS CAMADA NDMI']) || 'MOISTURE_INDEX',
     cir: lim(m['COPERNICUS CAMADA INFRAVERMELHO']) || 'COLOR_INFRARED', cor: lim(m['COPERNICUS CAMADA COR NATURAL']) || 'TRUE_COLOR' } },
-    maquinas: { whats: S(m['WHATSAPP MAQUINAS']).replace(/\D/g, '') } };   // v299: QR do WhatsApp nas etiquetas
+    maquinas: { whats: S(m['WHATSAPP MAQUINAS']).replace(/\D/g, '') },   // v299: QR do WhatsApp nas etiquetas
+    financeiro: { bloqueado: finBloqueado_() } };   // v441: lançamentos do Financeiro bloqueados (CONFIG APP → FINANCEIRO BLOQUEADO = SIM)
 }
 // ---- Chuva da estação meteorológica (planilha do app Monitor de Irrigação) ----
 // CONFIG APP → PLANILHA IRRIGACAO = link da planilha. Lê a aba CLIMA (1 linha por dia e fazenda: chuva da estação Ecowitt,
@@ -2183,6 +2187,7 @@ function _finUpsert_(name, cols, keys, itens, extra){
 function cadFinGrava_(p){
   var tipo = S(p && p.tipo);
   if (tipo === 'contador'){ var it0 = (p.itens || [])[0] || {}; Object.keys(FIN_CONTADOR_).forEach(function(k){ if (it0[k] !== undefined) configAppGravar_(FIN_CONTADOR_[k], S(it0[k]), 'contador do Livro Caixa (LCDPR, registro 9999)'); }); return { rows:1 }; }
+  if (tipo === 'financeiro'){ var fb = (p.itens || [])[0] || {}; if (fb.bloqueado !== undefined) configAppGravar_('FINANCEIRO BLOQUEADO', fb.bloqueado ? 'SIM' : 'NÃO', 'SIM = o app não deixa criar, editar ou baixar títulos, conciliar o banco nem fechar o mês (v441). Liga/desliga em Escritório → Cadastros.'); return { rows:1 }; }   // v441
   if (tipo === 'maquinas'){ var mq = (p.itens || [])[0] || {}; if (mq.whats !== undefined) configAppGravar_('WHATSAPP MAQUINAS', S(mq.whats).replace(/\D/g, ''), 'número que recebe os abastecimentos por WhatsApp (QR das etiquetas)'); return { rows:1 }; }   // v299
   if (tipo === 'pesagem'){ var ps = (p.itens || [])[0] || {}; if (ps.link !== undefined) configAppGravar_('PLANILHA PESAGEM', S(ps.link), 'planilha do app Pesagem v2 (balança): contratos de venda, cargas e NFAs');
     if (ps.depara !== undefined) configAppGravar_('PESAGEM DEPARA', JSON.stringify(ps.depara || {}), 'de-para produto da balança → cultura do app');
@@ -3372,7 +3377,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.11.30-a';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-a';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3606,6 +3611,8 @@ function gravaUm_(payload, acc, cfg, out){
       var rz = writeRealizadoApp(payload.__realizado); out.ok = rz.rows;
     } else if (payload && payload.__result){         // Resultados: colhido/preço por talhão/safra (merge por chave)
       var rzt = writeMapApp('RESULTADO APP', payload.__result); out.ok = rzt.rows;
+    } else if (payload && finBloqueado_() && (payload.__titulo || payload.__baixa || payload.__concilia || payload.__fechamento || payload.__finArquivo || payload.__bancoIa)){   // v441
+      out.fail = 1; out.msgs.push('Lançamentos do Financeiro bloqueados — libere em Escritório → Cadastros (ou CONFIG APP → FINANCEIRO BLOQUEADO = NÃO)');
     } else if (payload && payload.__titulo){        // financeiro (v273): título a pagar/receber — cria, edita, marca pago, exclui
       var tg = tituloGrava_(payload.__titulo, acc); out.ok = tg.rows; if (tg.erro){ out.fail = 1; out.msgs.push(tg.erro); }
     } else if (payload && payload.__baixa){         // financeiro (v274): baixa na conta do produtor (cria/edita/exclui; recalcula o título)

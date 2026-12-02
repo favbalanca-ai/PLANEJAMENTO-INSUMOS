@@ -2736,6 +2736,9 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .pill.mf-ab{background:#fde0e0;color:#8a2a2a}
 @media (max-width:480px){ .mf-grid{grid-template-columns:1fr 1fr} .mf-patr{grid-column:1/-1;grid-row:auto} .mf-big>b{font-size:17px} }
 
+/* v441: lançamentos do Financeiro bloqueados — esconde os botões de gravação */
+body[data-finbloq="1"] [data-act="finNovo"],body[data-finbloq="1"] [data-act="finBaixar"],body[data-finbloq="1"] [data-act="finEditar"],body[data-finbloq="1"] [data-act="finDel"],body[data-finbloq="1"] [data-act="finCancelar"],body[data-finbloq="1"] [data-act="finReabrir"],body[data-finbloq="1"] [data-act="finLoteAbrir"],body[data-finbloq="1"] [data-act="finLoteSalvar"],body[data-finbloq="1"] [data-act="finBxDel"],body[data-finbloq="1"] [data-act^="bk"],body[data-finbloq="1"] [data-act="fechGerar"],body[data-finbloq="1"] [data-act="fechEnviar"],body[data-finbloq="1"] [data-act="fechSalvar"],body[data-finbloq="1"] .fin-t input[type="checkbox"]{display:none!important}
+.fin-bloq{margin:0 0 10px}
 /* v440: Resultado por atividade */
 .at-tbl tr.at-geral td{background:#fbf6ea}
 .at-tbl th:first-child,.at-tbl td:first-child{min-width:240px}.at-tbl td:first-child small{display:block;line-height:1.3}
