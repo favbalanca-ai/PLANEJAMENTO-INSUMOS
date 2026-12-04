@@ -214,6 +214,11 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Estoque de grãos por safra (v448)** — em Grãos e vendas, cada cultura do "Estoque de grãos (balança)" ganha a
+  linha **por safra e produto** (`pesDetalheHtml`): cada linha da aba Estoque da balança com colhido, vendido,
+  colhido − vendido e o **saldo que a própria balança mostra**. Alerta **⚠ incoerente** na cultura quando vendido >
+  colhido (faltam entradas na balança ou há safras/produtos duplicados) ou quando o saldo da balança não bate com
+  colhido − vendido; a linha culpada fica marcada.
 - **Nota sem status na planilha (v447)** — causa real das notas da BASF e da Syngenta "sumidas": a linha delas na
   NFE RECEBIDAS estava com **STATUS em branco** (OBS "cancelamento recebido antes da nota"), e nota sem status não entra
   em lista nenhuma do app. A planilha agora recupera essas linhas (`nfeConsertaStatusVazio_`, em toda captura e ao abrir
