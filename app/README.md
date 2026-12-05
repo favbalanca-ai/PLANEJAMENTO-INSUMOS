@@ -214,6 +214,7 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Trocar a unidade em Preços (v452)** — a unidade digitada em Preços era desfeita na hora, porque a unidade do PORTIFÓLIO da planilha manda (regra v248) e o app a restaurava antes de a troca chegar à planilha. Agora a troca fica guardada no item (`unApp`), o campo aparece em amarelo com a explicação, um aviso diz que a nova unidade vai para a coluna UN do PORTIFÓLIO quando você **Publicar preços**, e o app usa a unidade nova nos outros módulos enquanto isso. Quando a planilha acompanha, a marca some sozinha. O campo ganhou lista de sugestões (L, kg, sc, un, t…). Digitar em Preços também não altera mais o formulário de Produtividade por engano.
 - **Demanda do planejamento na frente (v451)** — na aba Demanda, no celular, o número de cada produto passa a ser a
   **Demanda** do planejamento (quantidade + unidade), e o cabeçalho vira Produto | Demanda; **A comprar** fica no
   detalhe do cartão (toque) e na aba **Cotação**, que já lista só o que falta comprar por fornecedor (botão
