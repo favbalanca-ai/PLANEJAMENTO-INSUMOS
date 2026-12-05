@@ -214,6 +214,11 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Demanda do planejamento na frente (v451)** — na aba Demanda, no celular, o número de cada produto passa a ser a
+  **Demanda** do planejamento (quantidade + unidade), e o cabeçalho vira Produto | Demanda; **A comprar** fica no
+  detalhe do cartão (toque) e na aba **Cotação**, que já lista só o que falta comprar por fornecedor (botão
+  "🏷️ A comprar (Cotação)" na barra). O grupo da classe mostra "demanda R$ … · a comprar R$ …" e ordena pela
+  demanda. No computador todas as colunas continuam.
 - **Insumos planejados × aplicados na própria timeline (v450)** — tocar numa operação ou aplicação da Timeline abre o
   detalhe **no lugar** (`tlDet`, `tlDetOpHtml`/`tlDetRecHtml`), sem sair da tela: operação → tabela insumo · planejado
   /ha · aplicado /ha (≠ em vermelho quando a dose aplicada difere; produtos tirados da aplicação riscados; extras

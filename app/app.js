@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-450';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-451';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -5226,12 +5226,12 @@ V.compras = function(){
   const th=`<thead><tr><th>Produto</th><th class="num">Demanda</th><th class="num">Estoque</th><th class="num">Em pedido</th><th class="num">A caminho</th><th class="num">A comprar</th><th>Un</th><th class="num">Preço</th><th class="num">Valor</th><th>Fornecedor</th><th>Status</th></tr></thead>`;
   const rowHtml=r=>`<tr data-search="${esc((r.classe+' '+r.empresa+' '+r.produto).toLowerCase())}" data-dem="${r.demanda}" data-val="${r.demanda*r.preco}" data-buy="${r.valor}" data-un="${esc(r.un||'')}" data-cardkey="cp|${esc(r.produto)}"${openCards.has('cp|'+r.produto)?' class="open"':''}>
     <td class="c-full"><b>${esc(r.produto)}</b></td>
-    <td class="num c-more" data-th="Demanda">${num(r.demanda)}</td>
+    <td class="num" data-th="Demanda" title="quantidade que o planejamento consome (dose × área das operações selecionadas)"><b>${num(r.demanda)}</b> <small class="dm-un">${esc(r.un||'')}</small></td>
     <td class="num c-more" data-th="Estoque" title="${r.saida>0?('Estoque '+num(r.estoque)+' − aplicado '+num(r.saida)+' = saldo '+num(r.saldo)):'saldo '+num(r.saldo)}">${num(r.saldo)}</td>
     ${r.saida>0?`<td class="num c-more sm-only" data-th="Já aplicado" title="baixas já feitas: saem da demanda e do estoque">${num(r.saida)}</td><td class="num c-more sm-only" data-th="Falta aplicar">${num(Math.max(0,r.demanda-r.saida))}</td>`:''}
     <td class="num c-more" data-th="Em pedido">${r.pedido>0?num(r.pedido):'—'}</td>
     <td class="num c-more" data-th="A caminho" title="${r.caminho>0?`a entregar ${num(r.aEntregar)} · em trânsito ${num(r.emTransito)} · pendências ${num(r.pendencias)}`:'NF-e: contratos a entregar + notas em trânsito + pendências de recebimento'}">${r.caminho>0?num(r.caminho):'—'}</td>
-    <td class="num" data-th="A comprar"><b>${num(r.comprar)}</b></td>
+    <td class="num c-more" data-th="A comprar"><b>${num(r.comprar)}</b> <small class="mut">${esc(r.un||'')}</small></td>
     <td class="c-more" data-th="Un">${esc(r.un)}</td>
     <td class="num c-more" data-th="Preço">${r.preco>0?brl(r.preco):'<span class="pill pill-noprice">s/ preço</span>'}</td>
     <td class="num c-more" data-th="Valor">${r.valor>0?brl(r.valor):'—'}</td>
@@ -5239,12 +5239,12 @@ V.compras = function(){
     <td class="c-more" data-th="Status">${pill(r.status)}</td>
     <td class="c-more sm-only cp-conta" data-th="Conta">${r.saida>0?`(${num(r.demanda)} − ${num(r.saida)} aplicado)`:num(r.demanda)} − ${num(r.saldo)} estoque${r.pedido>0?` − ${num(r.pedido)} pedido`:''}${r.caminho>0?` − ${num(r.caminho)} a caminho`:''} = <b>${num(r.comprar)}</b></td></tr>`;
   const groupsHtml=classes.map(cl=>{
-    const g=groups[cl].slice().sort((a,b)=>b.valor-a.valor||(a.produto||'').localeCompare(b.produto||''));
-    const sub=g.reduce((a,r)=>a+r.valor,0), n=g.length, key=`cg|${cl}`, collapsed=collapsedOps.has(key);
+    const g=groups[cl].slice().sort((a,b)=>(b.demanda*b.preco)-(a.demanda*a.preco)||b.demanda-a.demanda||(a.produto||'').localeCompare(b.produto||''));   // v451: ordem pela demanda do planejamento
+    const sub=g.reduce((a,r)=>a+r.valor,0), subDem=g.reduce((a,r)=>a+r.demanda*r.preco,0), n=g.length, key=`cg|${cl}`, collapsed=collapsedOps.has(key);
     return `<div class="op-block${collapsed?' op-collapsed':''}">
       <div class="op-head">
         <span class="op-title" data-optoggle="${esc(key)}"><span class="op-chevron">⌄</span>${esc(cl)}</span>
-        <span class="op-sum">${n} ${n===1?'item':'itens'} · ${brl0(sub)}</span></div>
+        <span class="op-sum">${n} ${n===1?'item':'itens'} · demanda ${brl0(subDem)}${sub>0?` · a comprar ${brl0(sub)}`:''}</span></div>
       <div class="op-body"><div class="table-wrap"><table class="cards-sm compra-cards">${th}<tbody>${g.map(rowHtml).join('')}</tbody></table></div></div>
     </div>`;
   }).join('');
@@ -5281,7 +5281,7 @@ V.compras = function(){
   </div>
   <div class="toolbar"><div class="search"><input id="q-compra" placeholder="Buscar produto, classe ou fornecedor…"></div>
     <button class="btn btn-primary btn-sm" id="btn-dem-emp-pdf" title="Relatório em PDF da demanda com os filtros atuais (empreendimento, talhão, classe)">🖨 Relatório PDF${filtro?' (filtro)':''}</button>
-    ${podeTela('proximos')?`<a class="btn btn-outline btn-sm" data-go="#/proximos" title="O que as operações previstas vão consumir nos próximos 15/30/60 dias">📆 Próximos dias</a>`:''}
+    ${podeTela('proximos')?`<a class="btn btn-outline btn-sm" data-go="#/proximos" title="O que as operações previstas vão consumir nos próximos 15/30/60 dias">📆 Próximos dias</a>`:''}<a class="btn btn-outline btn-sm" data-go="#/cotacao" title="Só o que falta comprar, por fornecedor, com preços">🏷️ A comprar (Cotação)</a>
     <div class="spacer"></div><span class="badge badge-muted">${filtro?'Demanda só do que foi selecionado. ':''}A comprar = máx(0; Demanda − Estoque − Em pedido − A caminho). A caminho = NF-e a entregar + em trânsito + pendências de recebimento. A coluna Estoque mostra o saldo real (inicial + compras − aplicado). Estoque e Em pedido são editados na aba Estoque.</span></div>
   <div id="compras-groups">${groupsHtml||'<div class="empty">Sem itens para as culturas selecionadas.</div>'}</div>
   <div class="compras-total"><span>TOTAL A COMPRAR</span><b>${brl0(totalCompra)}</b></div>`;
