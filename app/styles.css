@@ -2865,6 +2865,9 @@ tr.vd-ant td{opacity:.72}
 .lt-det-t tr.ci-off td{opacity:.55;text-decoration:line-through}.lt-det-t td.lt-dif{color:#8e1a14;font-weight:700}
 .lt-card.lt-open .lt-seta,.tl-row.lt-open .lt-seta{transform:rotate(90deg)}
 
+/* v452: unidade trocada no app e ainda não publicada na planilha (PORTIFÓLIO UN) */
+.pr-un.pr-un-app{border-color:var(--amber);background:var(--amber-soft);color:var(--amber);font-weight:600}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
