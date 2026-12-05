@@ -214,6 +214,11 @@ financeiro, cadastros) e **👷 Equipe**. A tela inicial (`#/inicio`) escolhe o 
   ATIVOS/CLASSE. O bloco "Compatibilidade da calda" vai no WhatsApp (até 3 avisos) e no PDF (seção 3). Ao aprovar,
   o risco (regras e IA) vai junto para a aba MISTURAS APP (`compat`). **Nada bloqueia**: sempre termina com "faça o
   teste da jarra".
+- **Insumos planejados × aplicados na própria timeline (v450)** — tocar numa operação ou aplicação da Timeline abre o
+  detalhe **no lugar** (`tlDet`, `tlDetOpHtml`/`tlDetRecHtml`), sem sair da tela: operação → tabela insumo · planejado
+  /ha · aplicado /ha (≠ em vermelho quando a dose aplicada difere; produtos tirados da aplicação riscados; extras
+  marcados), com situação, data e área feita; recomendação → produtos e doses, alvo e área. Tocar de novo fecha. O link
+  **abrir no Campo ›** / **abrir a recomendação ›** dentro do detalhe faz o que a v449 fazia no toque.
 - **Timeline clicável (v449)** — cada item da Timeline (visão geral e do talhão) abre a sua tela: operação prevista ou
   realizada → cartão da operação no Campo, já expandido (planejado × realizado; ação `oqAbrir` com a chave da operação);
   aplicação/recomendação → a recomendação no talhão, já aberta e rolada até ela (`tlRecAbrir`, `RECOM_FOCO`,
