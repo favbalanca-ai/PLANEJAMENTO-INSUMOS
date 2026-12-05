@@ -3570,7 +3570,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-448';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-449';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -13712,7 +13712,7 @@ function recomCard(r,t){
   const sit=recomSit(r), aberto=recomAberto(r), nProd=its.filter(i=>i.produto).length;
   const RSr=(r.status!=='aprovada'&&r.tipo!=='ts')?rastroCalc(r):null;
   const resumo=[nProd?`${nProd} produto(s)`:'sem produtos', area?`${num(area)} ha`:'', r.cultura||'', its.filter(i=>i.produto).slice(0,3).map(i=>i.produto).join(', ')+(nProd>3?'…':''), (RSr&&RSr.rumo!=null)?`📐 rumo ${fmtGrau(RSr.rumo)}${RSr.fonte==='sug'?' (sugerido)':''}`:''].filter(Boolean).join(' · ');
-  return `<div class="recom-card ${st.cls}${aberto?'':' rc-fech'}" data-busca="${esc(recomBuscaTxt(r))}">
+  return `<div class="recom-card ${st.cls}${(aberto||RECOM_FOCO===r.id)?'':' rc-fech'}" data-rid="${esc(r.id)}" data-busca="${esc(recomBuscaTxt(r))}">
     <div class="rc-head" data-act="recomToggle" data-id="${esc(r.id)}" title="${aberto?'Encolher':'Expandir'}"><span class="rc-badge ${st.cls}">${st.ico} ${st.lbl}</span>${recomOrigemTag(r)}
       ${t&&!editable?`<span class="rc-tal">📍 ${esc(tNome(t))}</span>`:''}${(r.nome||r.opNome)?`<span class="rc-op">${esc(r.nome||r.opNome)}</span>`:''}<span class="spacer"></span>
       <span class="mut rc-data${sit.atrasada?' rc-atras':''}" style="font-size:11px">${sit.atrasada?'⚠️ ':''}${esc(fmtData(r.data))}</span><span class="rc-chev">▾</span></div>
@@ -14866,24 +14866,30 @@ function camposEventos(){
   (RECOM&&RECOM.registros||[]).forEach(r0=>{ const r=recomNorm(r0);
     const prods=(r.itens||[]).filter(it=>it.produto).map(it=>it.produto).join(', ');
     if(r.status==='aprovada'){
-      ev.push({ts:(r.aprov&&r.aprov.ts)||_tsC(r),data:r.data,tipo:'aplicacao',talhao:r.talhao,
+      ev.push({ts:(r.aprov&&r.aprov.ts)||_tsC(r),data:r.data,tipo:'aplicacao',talhao:r.talhao,recId:r.id,
         titulo:r.tipo==='ts'?'🧪 Sementes tratadas (TS)':'Aplicação'+(r.opNome?' · '+r.opNome:''), resumo:[r.alvo, prods].filter(Boolean).join(' — ')+(()=>{ const m=mistDeRecom(r.id); return (m&&m.aval&&m.aval.nota)?` · eficácia: ${MIST_NOTAS[m.aval.nota].lbl}`:''; })()});
     } else {
-      ev.push({ts:_tsC(r),data:r.data,tipo:'recomendacao',talhao:r.talhao,
+      ev.push({ts:_tsC(r),data:r.data,tipo:'recomendacao',talhao:r.talhao,recId:r.id,
         titulo:'Recomendação'+(r.janela?' · '+r.janela:''), resumo:[r.alvo, prods].filter(Boolean).join(' — ')});
     }
   });
   talhoesAll().forEach(t=>opsDoTalhao(t).forEach(o=>{ const r=realOf(o.key);
-    if(r&&(r.status==='concluido'||r.status==='parcial')) ev.push({ts:_tsC(r),data:r.data||'',tipo:'operacao',talhao:t.id,
+    if(r&&(r.status==='concluido'||r.status==='parcial')) ev.push({ts:_tsC(r),data:r.data||'',tipo:'operacao',talhao:t.id,key:o.key,
       titulo:r.status==='parcial'?`Operação parcial (${num(opAreaFeita(r))} de ${num(areaDe(t))} ha)`:'Operação concluída'+(opAreaFeita(r)?` (${num(opAreaFeita(r))} ha)`:''), resumo:(o.op&&o.op.nome)?o.op.nome:''}); }));
   ev.sort((a,b)=>(b.ts||0)-(a.ts||0));
   return ev;
 }
+// v449: cada item da timeline abre a sua tela — operação (planejado e realizado no Campo), recomendação/aplicação, ocorrência
+function tlLinkAttrs(e){ if(e.ocId) return ` data-act="ocAbrir" data-id="${esc(e.ocId)}" title="Abrir o registro"`;
+  if(e.key) return ` data-act="oqAbrir" data-key="${esc(e.key)}" title="Abrir a operação no Campo (planejado e realizado)"`;
+  if(e.recId) return ` data-act="tlRecAbrir" data-id="${esc(e.recId)}" data-talhao="${esc(e.talhao||'')}" title="Abrir a recomendação"`;
+  return ''; }
+let RECOM_FOCO='';   // v449: recomendação aberta a partir da timeline
 function tlRow(e){
-  const ti=CAMPO_TIPOS[e.tipo]||{lbl:e.tipo,ico:'•',cor:'#8aa'};
-  return `<div class="tl-row${e.ocId?' lt-click':''}"${e.ocId?` data-act="ocAbrir" data-id="${esc(e.ocId)}" title="Abrir o registro"`:''}>
+  const ti=CAMPO_TIPOS[e.tipo]||{lbl:e.tipo,ico:'•',cor:'#8aa'}, lk=tlLinkAttrs(e);
+  return `<div class="tl-row${lk?' lt-click':''}"${lk}>
     <div class="tl-ico" style="background:${ti.cor}22;color:${ti.cor}">${ti.ico}</div>
-    <div class="tl-body"><div class="tl-top"><b>${esc(e.titulo)}</b><span class="tl-date">${_dtBRc(e.data)||''}</span></div>
+    <div class="tl-body"><div class="tl-top"><b>${esc(e.titulo)}</b><span class="tl-date">${_dtBRc(e.data)||''}</span>${lk?'<span class="lt-seta">›</span>':''}</div>
       <div class="tl-sub">${e.talhao?`<span class="tl-tal">${esc(_talNomeC(e.talhao))}</span>${e.resumo?' · ':''}`:''}${esc(e.resumo||'')}</div></div></div>`;
 }
 // v259: área plantada da fazenda escolhida. Talhão conta como plantado quando o PLANTIO está realizado — recomendação
@@ -15049,8 +15055,8 @@ V.timeline = function(arg){
         dd==null?'<span class="cp-tag">sem data</span>':dd<0?`<span class="cp-tag late">atrasada ${-dd} d</span>`:dd===0?'<span class="cp-tag today">hoje</span>':`<span class="cp-tag">em ${dd} d</span>`;
       const ref=`DAE ${dae||0}${done&&dp&&dp!==dt?` · previsto ${_dtBRc(dp)}`:''}`;
       it.push({tipo:done?'operacao':'prevista',data:dt,ord:2,titulo:o.op.nome,tag,ref,resumo:esc(prTxt),cls:done?'':canc?'fut':(dd!=null&&dd<0&&!and?'late':'fut'),
-        estad:estadioEm(fe,dt)}); });
-    histAll.filter(e=>seqDoEv(e)===seq).forEach(e=>{ const ti=CAMPO_TIPOS[e.tipo]||{}; it.push({tipo:e.tipo,data:_isoEv(e),ord:3,titulo:e.titulo,resumo:esc(e.resumo||''),estad:estadioEm(fe,_isoEv(e)),ocId:e.ocId||''}); });
+        estad:estadioEm(fe,dt),key:o.key}); });   // v449: key → abre a operação no Campo
+    histAll.filter(e=>seqDoEv(e)===seq).forEach(e=>{ const ti=CAMPO_TIPOS[e.tipo]||{}; it.push({tipo:e.tipo,data:_isoEv(e),ord:3,titulo:e.titulo,resumo:esc(e.resumo||''),estad:estadioEm(fe,_isoEv(e)),ocId:e.ocId||'',recId:e.recId||'',talhao:e.talhao||''}); });
     const col=colheitaPrevDe(t.id,seq);
     if(col) it.push({tipo:'marco',data:col,ord:9,titulo:'🌾 Colheita estimada',resumo:`plantio ${fmtDataBR(pl)} + ${cicloDe(t.id,seq)} dias`,cls:col>hojeIso?'fut':''});
     const semData=it.filter(x=>!x.data), comData=it.filter(x=>x.data).sort((a,b)=>a.data.localeCompare(b.data)||a.ord-b.ord);
@@ -15066,7 +15072,7 @@ V.timeline = function(arg){
       return `<div class="tl-wrap lt-it ${x.cls||''}" data-tipo="${x.tipo}" data-search="${srch}">
         <div class="lt-date">${x.data?`<b>${_dtBRc(x.data).slice(0,5)}</b><span>${d!=null?`DAE ${d}`:''}</span>`:'<b>—</b>'}</div>
         <div class="lt-dot" style="background:${ti.cor}">${ti.ico}</div>
-        <div class="lt-card${x.ocId?' lt-click':''}"${x.ocId?` data-act="ocAbrir" data-id="${esc(x.ocId)}" title="Abrir o registro"`:''}><div class="lt-top"><b>${esc(x.titulo)}</b>${x.tag||''}${x.ocId?'<span class="lt-seta">›</span>':''}</div>
+        <div class="lt-card${tlLinkAttrs(x)?' lt-click':''}"${tlLinkAttrs(x)}><div class="lt-top"><b>${esc(x.titulo)}</b>${x.tag||''}${tlLinkAttrs(x)?'<span class="lt-seta">›</span>':''}</div>
           ${x.ref||x.estad?`<div class="lt-ref">${x.ref?esc(x.ref):''}${x.estad?`${x.ref?' · ':''}estádio ~${esc(x.estad.cod)}`:''}</div>`:''}
           ${x.resumo?`<div class="lt-sub">${x.resumo}</div>`:''}</div></div>`; };
     comData.forEach(x=>{ if(!hojePos && x.data>hojeIso){ h+=hojeRow(); hojePos=true; }
@@ -16859,6 +16865,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='ocLimpar'){ const f=ocFormAtual(); if(f && confirm('Limpar este formulário?')){ ocForm[f.tipo+'|'+f.talhao]=ocFormNovo(f.tipo,f.talhao); route({keepScroll:true}); } return; }
     else if(a.act==='ocFotoDel'){ const f=ocFormAtual(); if(f){ f.fotos.splice(+a.i,1); route({keepScroll:true}); } return; }
     else if(a.act==='ocAbrir'){ ocDetalheOpen(a.id); return; }
+    else if(a.act==='tlRecAbrir'){ RECOM_FOCO=a.id; const r=recomById(a.id); location.hash='#/recomendacao/'+encodeURIComponent((r&&r.talhao)||a.talhao||''); setTimeout(()=>{ const c=document.querySelector(`.recom-card[data-rid="${a.id}"]`); if(c) c.scrollIntoView({block:'start', behavior:'smooth'}); }, 150); return; }   // v449
     else if(a.act==='ocGPS'){ ocCaptureGPS(null,false); return; }
     else if(a.act==='ocCompartilhar'){ ocCompartilharPrep(a.id); return; }
     else if(a.act==='ocCompartilharGo'){ ocCompartilharGo(); return; }
