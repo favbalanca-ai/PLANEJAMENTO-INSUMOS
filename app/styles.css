@@ -2855,6 +2855,15 @@ tr.vd-ant td{opacity:.72}
 .pes-det-t tr.pes-det-alerta td{background:#fff8e6}
 @media (max-width:640px){ .pes-det-t td.pes-det-prod{max-width:110px} .pes-det-t{display:block;overflow:auto} }
 
+/* v450: detalhe dos insumos dentro da timeline */
+.lt-det{margin-top:8px;border-top:1px dashed var(--line,#e5e8ec);padding-top:6px;font-size:12px;cursor:default}
+.lt-det-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted,#667)}
+.lt-det-t{width:100%;border-collapse:collapse;margin-top:4px}
+.lt-det-t th{font-size:10.5px;color:var(--muted,#667);text-align:left;padding:2px 4px;font-weight:600}
+.lt-det-t td{padding:3px 4px;border-top:1px solid #eef1f3}.lt-det-t .num{text-align:right;white-space:nowrap}
+.lt-det-t tr.ci-off td{opacity:.55;text-decoration:line-through}.lt-det-t td.lt-dif{color:#8e1a14;font-weight:700}
+.lt-card.lt-open .lt-seta,.tl-row.lt-open .lt-seta{transform:rotate(90deg)}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3432,4 +3441,5 @@ tr.vd-ant td{opacity:.72}
   .nfe-fora-row .mut{font-size:9.5px}
   .pes-det{font-size:9.5px}
   .pes-det-t{font-size:9.5px}
+  .lt-det{font-size:9.5px}
 }

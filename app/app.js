@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-449';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-450';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -11313,9 +11313,23 @@ function camposEventos(){
 }
 // v449: cada item da timeline abre a sua tela — operação (planejado e realizado no Campo), recomendação/aplicação, ocorrência
 function tlLinkAttrs(e){ if(e.ocId) return ` data-act="ocAbrir" data-id="${esc(e.ocId)}" title="Abrir o registro"`;
-  if(e.key) return ` data-act="oqAbrir" data-key="${esc(e.key)}" title="Abrir a operação no Campo (planejado e realizado)"`;
-  if(e.recId) return ` data-act="tlRecAbrir" data-id="${esc(e.recId)}" data-talhao="${esc(e.talhao||'')}" title="Abrir a recomendação"`;
+  if(e.key) return ` data-act="tlDet" data-key="${esc(e.key)}" title="Ver os insumos planejados e aplicados"`;   // v450: abre o detalhe aqui mesmo; "abrir no Campo" fica dentro dele
+  if(e.recId) return ` data-act="tlDet" data-id="${esc(e.recId)}" data-talhao="${esc(e.talhao||'')}" title="Ver os insumos da recomendação"`;
   return ''; }
+// v450: detalhe dentro da timeline — insumos planejados × aplicados da operação, ou os produtos da recomendação, sem sair da tela
+function tlDetOpHtml(key){ const i=key.indexOf('|'), t=findTalhao(key.slice(0,i)); if(!t) return ''; const o=campoOpsDoTalhao(t).find(x=>x.key===key); if(!o) return '';
+  const r=realOf(key)||{status:'pendente', doses:{}, extras:[]}, done=r.status==='concluido'||r.status==='parcial', items=effItems(t.id,o.tagoi,o.op.itens), area=areaDe(t), feita=opAreaFeita(r);
+  const rows=items.map(it=>{ const iid=it.kind==='base'?String(it.ii):'a'+it.ai, fora=itemFora(r,it), rv=(r.doses&&(iid in r.doses)&&r.doses[iid]!==''&&r.doses[iid]!=null)?+r.doses[iid]:null, dif=done&&!fora&&rv!=null&&Math.abs(rv-(+it.dose||0))>1e-9;
+    return `<tr${fora?' class="ci-off"':''}><td>${esc(it.produto||'—')}${fora?' <small class="mut">fora desta aplicação</small>':''}</td><td class="num">${fmtDose(it.dose)} <small>${esc(it.un||'')}</small></td><td class="num${dif?' lt-dif':''}">${fora?'—':done?fmtDose(rv!=null?rv:it.dose)+(dif?' <small title="diferente do planejado">≠</small>':''):'<span class="mut">—</span>'}</td></tr>`; });
+  (r.extras||[]).forEach(ex=>{ if(!ex||!ex.produto) return; rows.push(`<tr><td>${esc(ex.produto)} <small class="pill pill-buy">extra</small></td><td class="num mut">—</td><td class="num">${fmtDose(ex.dose)}</td></tr>`); });
+  const st=done?`${r.status==='parcial'?'parcial':'concluída'}${r.data?' em '+_dtBRc(String(r.data).slice(0,10)):''}${feita?` · ${num(feita)} de ${num(area)} ha`:''}`:r.status==='andamento'?'em andamento':r.status==='cancelado'?'não será realizada':'prevista · doses do planejamento';
+  return `<div class="lt-det"><div class="lt-det-h"><span>${esc(st)}</span><a class="link" data-act="oqAbrir" data-key="${esc(key)}">abrir no Campo ›</a></div>
+    <table class="lt-det-t"><thead><tr><th>Insumo</th><th class="num">Planejado /ha</th><th class="num">Aplicado /ha</th></tr></thead><tbody>${rows.join('')||'<tr><td colspan="3" class="mut">sem insumos</td></tr>'}</tbody></table></div>`; }
+function tlDetRecHtml(id, talhao){ const r0=recomById(id); if(!r0) return ''; const r=recomNorm(r0), its=(r.itens||[]).filter(it=>it&&it.produto);
+  const rows=its.map(it=>`<tr><td>${esc(it.produto)}</td><td class="num">${fmtDose(it.dose)} <small>${esc(it.un||'')}</small></td></tr>`).join('');
+  const st=r.status==='aprovada'?'aplicação aprovada':r.status==='retorno'?'retorno do operador':r.status||'';
+  return `<div class="lt-det"><div class="lt-det-h"><span>${esc(st)}${r.alvo?' · alvo: '+esc(r.alvo):''}${+r.area?' · '+num(+r.area)+' ha':''}</span><a class="link" data-act="tlRecAbrir" data-id="${esc(id)}" data-talhao="${esc(talhao||r.talhao||'')}">abrir a recomendação ›</a></div>
+    <table class="lt-det-t"><thead><tr><th>Insumo</th><th class="num">Dose /ha</th></tr></thead><tbody>${rows||'<tr><td colspan="2" class="mut">sem produtos</td></tr>'}</tbody></table></div>`; }
 let RECOM_FOCO='';   // v449: recomendação aberta a partir da timeline
 function tlRow(e){
   const ti=CAMPO_TIPOS[e.tipo]||{lbl:e.tipo,ico:'•',cor:'#8aa'}, lk=tlLinkAttrs(e);
@@ -13297,6 +13311,8 @@ document.addEventListener('click',e=>{
     else if(a.act==='ocLimpar'){ const f=ocFormAtual(); if(f && confirm('Limpar este formulário?')){ ocForm[f.tipo+'|'+f.talhao]=ocFormNovo(f.tipo,f.talhao); route({keepScroll:true}); } return; }
     else if(a.act==='ocFotoDel'){ const f=ocFormAtual(); if(f){ f.fotos.splice(+a.i,1); route({keepScroll:true}); } return; }
     else if(a.act==='ocAbrir'){ ocDetalheOpen(a.id); return; }
+    else if(a.act==='tlDet'){ const card=act.closest('.lt-card, .tl-row'); if(!card) return; const ex=card.querySelector('.lt-det'); if(ex){ ex.remove(); card.classList.remove('lt-open'); return; }
+      const h=a.key?tlDetOpHtml(a.key):tlDetRecHtml(a.id, a.talhao); if(!h){ toast('Sem detalhe para este item'); return; } card.insertAdjacentHTML('beforeend', h); card.classList.add('lt-open'); return; }   // v450
     else if(a.act==='tlRecAbrir'){ RECOM_FOCO=a.id; const r=recomById(a.id); location.hash='#/recomendacao/'+encodeURIComponent((r&&r.talhao)||a.talhao||''); setTimeout(()=>{ const c=document.querySelector(`.recom-card[data-rid="${a.id}"]`); if(c) c.scrollIntoView({block:'start', behavior:'smooth'}); }, 150); return; }   // v449
     else if(a.act==='ocGPS'){ ocCaptureGPS(null,false); return; }
     else if(a.act==='ocCompartilhar'){ ocCompartilharPrep(a.id); return; }
