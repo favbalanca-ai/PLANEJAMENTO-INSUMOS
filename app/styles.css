@@ -2845,6 +2845,16 @@ tr.vd-ant td{opacity:.72}
 .nfe-onde{display:flex;gap:8px;align-items:center;padding:8px 14px 0}.nfe-onde .txt{flex:1;min-width:0}
 .nfe-onde-res{margin:6px 14px 10px}.nfe-onde-row .nfe-row-act{display:flex;gap:6px;flex-wrap:wrap}
 
+/* v448: estoque de grãos — detalhe por safra e alerta de incoerência */
+.pes-inc-tag{font-size:11px;font-weight:700;color:#8e1a14;background:#fdecea;border-radius:6px;padding:1px 6px;margin-left:4px;white-space:nowrap}
+.pes-det-row td{padding-top:0!important;border-top:0!important}.pes-det{margin:0 0 6px;font-size:12px}.pes-det summary{cursor:pointer;color:var(--brand,#2e7d6b);font-weight:600}
+.pes-det-t{width:100%;border-collapse:collapse;margin-top:6px;font-size:11.5px;font-weight:400}
+.pes-det-t th{text-align:left;color:var(--muted,#667);font-size:10.5px;padding:3px 6px;border-bottom:1px solid var(--line,#e5e8ec)}
+.pes-det-t td{padding:3px 6px;border-top:1px solid #eef1f3;vertical-align:top}.pes-det-t th.num,.pes-det-t td.num{text-align:right;white-space:nowrap}
+.pes-det-t td.pes-det-prod{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pes-det-t tr.pes-det-alerta td{background:#fff8e6}
+@media (max-width:640px){ .pes-det-t td.pes-det-prod{max-width:110px} .pes-det-t{display:block;overflow:auto} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3420,4 +3430,6 @@ tr.vd-ant td{opacity:.72}
   .pn-links{font-size:9.5px}
   .pn-link{font-size:10.5px}
   .nfe-fora-row .mut{font-size:9.5px}
+  .pes-det{font-size:9.5px}
+  .pes-det-t{font-size:9.5px}
 }
