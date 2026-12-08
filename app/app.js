@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-454';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-455';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -14029,7 +14029,7 @@ function exportCotacaoPDF(){
   const groups={}; rows.forEach(r=>{const k=r.empresa||'(sem fornecedor)';(groups[k]=groups[k]||[]).push(r);});
   const order=Object.keys(groups).sort((a,b)=>(a==='(sem fornecedor)')-(b==='(sem fornecedor)')||a.localeCompare(b,'pt'));
   const hojeIso=_hojeISO(), hoje=fmtDataBR(hojeIso), base='COT-'+hojeIso.replace(/-/g,'').slice(2);
-  const emps=cotaEmpSel.size?[...cotaEmpSel].join(', '):'todos os empreendimentos';
+  const emps=(cotaEmpSel.size?[...cotaEmpSel].join(', '):'todos os empreendimentos')+(comprasSemEstoque?' · quantidades sem descontar o estoque (estoque ignorado)':'');   // v455
   let h='<div class="dm">';
   if(order.length>1){
     h+=`<div class="dm-head"><div><div class="dm-kicker">Planejamento de Safra 2026/2027</div><h1>Cotação de insumos</h1><div class="dm-sub">gerado em ${hoje} · ${esc(emps)}</div></div>
@@ -14103,7 +14103,7 @@ function exportDemandaEmpPDF(){
   <div class="dm-kpis">
     <div class="dm-kpi k1"><small>Valor da demanda</small><b>${brl0(vDem)}</b><i>${rows.length} insumos</i></div>
     <div class="dm-kpi k2"><small>A comprar</small><b>${brl0(vBuy)}</b><i>${nBuy} itens</i></div>
-    <div class="dm-kpi k3"><small>Coberto por estoque</small><b>${brl0(vEst)}</b><i>saldo que atende a demanda</i></div>
+    ${comprasSemEstoque?`<div class="dm-kpi k3"><small>Estoque</small><b>ignorado</b><i>a comprar = demanda − já aplicado</i></div>`:`<div class="dm-kpi k3"><small>Coberto por estoque</small><b>${brl0(vEst)}</b><i>saldo que atende a demanda</i></div>`}
     <div class="dm-kpi ${nSem?'k4':'k3'}"><small>Itens sem preço</small><b>${nSem}</b><i>${nSem?'valor subestimado':'tudo com preço'}</i></div>
   </div>
   <h2 class="dm-h2">Resumo por classe</h2>
@@ -14119,13 +14119,13 @@ function exportDemandaEmpPDF(){
     const rs=c.rs.slice().sort((a,b)=>b.demanda*b.preco-a.demanda*a.preco||a.produto.localeCompare(b.produto,'pt'));
     h+=`<div class="dm-cls"><div class="dm-cls-h"><b>${esc(c.k)}</b><span>${rs.length} ${rs.length===1?'item':'itens'} · demanda ${brl0(c.dem)} · a comprar ${brl0(c.buy)}</span></div>
       <table class="dm-t dm-det"><colgroup><col style="width:25%"><col style="width:15%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col style="width:5%"><col style="width:9%"><col style="width:11%"></colgroup>
-      <thead><tr><th>Insumo</th><th>Fornecedor</th><th class="num">Demanda</th><th class="num">Estoque</th><th class="num">Ped.+cam.</th><th class="num">A comprar</th><th>Un</th><th class="num">Preço</th><th class="num">Valor</th></tr></thead><tbody>
+      <thead><tr><th>Insumo</th><th>Fornecedor</th><th class="num">Demanda</th><th class="num">Estoque${comprasSemEstoque?' <small>(ignorado)</small>':''}</th><th class="num">Ped.+cam.</th><th class="num">A comprar</th><th>Un</th><th class="num">Preço</th><th class="num">Valor</th></tr></thead><tbody>
       ${rs.map(r=>`<tr class="${r.comprar>0?'buy':''}"><td><b>${esc(r.produto)}</b></td><td class="mut">${esc(r.empresa||'—')}</td><td class="num">${num(r.demanda)}</td><td class="num">${num(r.saldo)}</td><td class="num">${(r.pedido+(r.caminho||0))>0?num(r.pedido+(r.caminho||0)):'—'}</td>
         <td class="num"><b>${r.comprar>0?num(r.comprar):'—'}</b></td><td>${esc(r.un||'')}</td><td class="num">${r.preco>0?brl(r.preco):'<span class="dm-np">s/ preço</span>'}</td><td class="num">${r.valor>0?brl0(r.valor):'—'}</td></tr>`).join('')}
       </tbody><tfoot><tr><th colspan="8">Subtotal ${esc(c.k)}</th><th class="num">${brl0(c.buy)}</th></tr></tfoot></table></div>`;
   });
   h+=`<div class="dm-total"><span>TOTAL A COMPRAR</span><b>${brl0(vBuy)}</b></div>
-  <div class="dm-foot">A comprar = máx(0; demanda ainda não aplicada − saldo em estoque − em pedido − a caminho). A caminho = NF-e a entregar + em trânsito + pendências de recebimento. Estoque = saldo real (inicial + compras − aplicado). Valores pelo preço de referência do app.</div>
+  <div class="dm-foot">${comprasSemEstoque?'<b>Estoque ignorado:</b> A comprar = demanda ainda não aplicada, sem descontar saldo em estoque, em pedido e a caminho (as colunas Estoque e Ped.+cam. são só informativas).':'A comprar = máx(0; demanda ainda não aplicada − saldo em estoque − em pedido − a caminho)'}. A caminho = NF-e a entregar + em trânsito + pendências de recebimento. Estoque = saldo real (inicial + compras − aplicado). Valores pelo preço de referência do app.</div>
   <div class="dm-sign"><div>Responsável<br>_______________________</div><div>Aprovação<br>_______________________</div><div>Data<br>____/____/______</div></div></div>`;
   printDoc(h);
   toast('Gerando relatório de demanda — escolha "Salvar como PDF"');
