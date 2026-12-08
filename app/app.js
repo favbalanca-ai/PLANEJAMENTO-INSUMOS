@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-455';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-456';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -997,7 +997,7 @@ function calcCompras(empSet, talSet, opts){
     if(d<=0 && est<=0 && ped<=0 && sai<=0 && ent<=0 && caminho<=0) continue;
     if((p.classe||'').toUpperCase().startsWith('MÁQUINA')) continue;
     // a comprar = máx(0; demanda restante − saldo − em pedido − a entregar − em trânsito − pendências abertas) (NF-e fase 3)
-    const comprar=semEst?restante:Math.max(0, restante - saldo - ped - caminho), preco=precoDe(nome), valor=comprar*preco;
+    const comprar=semEst?d:Math.max(0, restante - saldo - ped - caminho), preco=precoDe(nome), valor=comprar*preco;   // v456: ignorar estoque = demanda inteira (nem o já aplicado é descontado)
     let status = comprar>0 ? (preco>0?'COMPRAR':'SEM_PRECO') : (d>0&&!semEst?(caminho>0&&saldo+ped<restante?'CAMINHO':'ESTOQUE'):'SEM_DEMANDA');
     rows.push({...p, demanda:d, estoque:est, entrada:ent, saida:sai, saldo, pedido:ped, aEntregar:ne.aEntregar, emTransito:ne.emTransito, pendencias:ne.pendencias, avariado:ne.avariado, caminho, comprar, preco, valor, status});
   }
@@ -5250,7 +5250,7 @@ V.compras = function(){
     <td class="num c-more" data-th="Valor">${r.valor>0?brl(r.valor):'—'}</td>
     <td class="c-more" data-th="Fornecedor">${esc(r.empresa||'—')}</td>
     <td class="c-more" data-th="Status">${pill(r.status)}</td>
-    <td class="c-more sm-only cp-conta" data-th="Conta">${r.saida>0?`(${num(r.demanda)} − ${num(r.saida)} aplicado)`:num(r.demanda)}${comprasSemEstoque?' (estoque ignorado)':` − ${num(r.saldo)} estoque${r.pedido>0?` − ${num(r.pedido)} pedido`:''}${r.caminho>0?` − ${num(r.caminho)} a caminho`:''}`} = <b>${num(r.comprar)}</b></td></tr>`;
+    <td class="c-more sm-only cp-conta" data-th="Conta">${comprasSemEstoque?(num(r.demanda)+' demanda inteira (estoque e já aplicado ignorados)'):((r.saida>0?`(${num(r.demanda)} − ${num(r.saida)} aplicado)`:num(r.demanda))+` − ${num(r.saldo)} estoque`+(r.pedido>0?` − ${num(r.pedido)} pedido`:'')+(r.caminho>0?` − ${num(r.caminho)} a caminho`:''))} = <b>${num(r.comprar)}</b></td></tr>`;
   const groupsHtml=classes.map(cl=>{
     const g=groups[cl].slice().sort((a,b)=>(b.demanda*b.preco)-(a.demanda*a.preco)||b.demanda-a.demanda||(a.produto||'').localeCompare(b.produto||''));   // v451: ordem pela demanda do planejamento
     const sub=g.reduce((a,r)=>a+r.valor,0), subDem=g.reduce((a,r)=>a+r.demanda*r.preco,0), n=g.length, key=`cg|${cl}`, collapsed=collapsedOps.has(key);
@@ -5283,7 +5283,7 @@ V.compras = function(){
   <div class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Filtrar por classe</h2>
       <span class="sub">${comprasClsSel.size?`${comprasClsSel.size} classe(s)`:'todas as classes'}</span>
       <div class="spacer"></div><label class="dem-only"><input type="checkbox" id="compras-socomprar"${comprasSoComprar?' checked':''}> só itens a comprar</label>
-      <label class="dem-only${comprasSemEstoque?' on':''}" title="A comprar passa a ser a demanda inteira (menos o já aplicado), sem descontar estoque, em pedido e a caminho"><input type="checkbox" id="compras-semestoque"${comprasSemEstoque?' checked':''}> ignorar estoque</label></div>
+      <label class="dem-only${comprasSemEstoque?' on':''}" title="A comprar passa a ser a demanda inteira do planejamento, sem descontar estoque, já aplicado, em pedido e a caminho"><input type="checkbox" id="compras-semestoque"${comprasSemEstoque?' checked':''}> ignorar estoque</label></div>
     <div class="classe-filter" id="compras-clsf" style="margin:12px 14px">
       <button class="chip-f ${comprasClsSel.size===0?'on':''}" data-clsf="">Todas <b>${base.filter(r=>!comprasSoComprar||r.comprar>0).length}</b></button>
       ${clsKeys.map(k=>`<button class="chip-f ${comprasClsSel.has(k)?'on':''}" data-clsf="${esc(k)}" title="${brl0(clsVal[k]||0)} de demanda">${esc(labels[k]||k)} <b>${clsCount[k]}</b></button>`).join('')}
@@ -5296,7 +5296,7 @@ V.compras = function(){
   <div class="toolbar"><div class="search"><input id="q-compra" placeholder="Buscar produto, classe ou fornecedor…"></div>
     <button class="btn btn-primary btn-sm" id="btn-dem-emp-pdf" title="Relatório em PDF da demanda com os filtros atuais (empreendimento, talhão, classe)">🖨 Relatório PDF${filtro?' (filtro)':''}</button>
     ${podeTela('proximos')?`<a class="btn btn-outline btn-sm" data-go="#/proximos" title="O que as operações previstas vão consumir nos próximos 15/30/60 dias">📆 Próximos dias</a>`:''}<a class="btn btn-outline btn-sm" data-go="#/cotacao" title="Só o que falta comprar, por fornecedor, com preços">🏷️ A comprar (Cotação)</a>
-    <div class="spacer"></div><span class="badge badge-muted">${filtro?'Demanda só do que foi selecionado. ':''}${comprasSemEstoque?'<b>Estoque ignorado:</b> A comprar = Demanda − já aplicado (sem descontar estoque, em pedido e a caminho). ':'A comprar = máx(0; Demanda − Estoque − Em pedido − A caminho). '} A caminho = NF-e a entregar + em trânsito + pendências de recebimento. A coluna Estoque mostra o saldo real (inicial + compras − aplicado). Estoque e Em pedido são editados na aba Estoque.</span></div>
+    <div class="spacer"></div><span class="badge badge-muted">${filtro?'Demanda só do que foi selecionado. ':''}${comprasSemEstoque?'<b>Estoque ignorado:</b> A comprar = Demanda inteira do planejamento (sem descontar estoque, já aplicado, em pedido e a caminho). ':'A comprar = máx(0; Demanda − Estoque − Em pedido − A caminho). '} A caminho = NF-e a entregar + em trânsito + pendências de recebimento. A coluna Estoque mostra o saldo real (inicial + compras − aplicado). Estoque e Em pedido são editados na aba Estoque.</span></div>
   <div id="compras-groups">${groupsHtml||'<div class="empty">Sem itens para as culturas selecionadas.</div>'}</div>
   <div class="compras-total"><span>TOTAL A COMPRAR</span><b>${brl0(totalCompra)}</b></div>`;
 };
@@ -5340,13 +5340,13 @@ V.cotacao = function(){
     </div></div>
   <div class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Filtrar por classe</h2>
       <span class="sub">${cotaClasseSel.size?`${cotaClasseSel.size} selecionada(s)`:'todas'}</span>
-      <div class="spacer"></div><label class="dem-only${comprasSemEstoque?' on':''}" title="Qtd passa a ser a demanda inteira (menos o já aplicado), sem descontar estoque, em pedido e a caminho — a mesma caixa da Demanda"><input type="checkbox" id="cot-semestoque"${comprasSemEstoque?' checked':''}> ignorar estoque</label></div>
+      <div class="spacer"></div><label class="dem-only${comprasSemEstoque?' on':''}" title="Qtd passa a ser a demanda inteira do planejamento, sem descontar estoque, já aplicado, em pedido e a caminho — a mesma caixa da Demanda"><input type="checkbox" id="cot-semestoque"${comprasSemEstoque?' checked':''}> ignorar estoque</label></div>
     <div class="classe-filter" id="cot-clsf" style="margin:12px 14px">
       <button class="chip-f ${cotaClasseSel.size===0?'on':''}" data-cotclsf="">Todas</button>
       ${classList.map(c=>`<button class="chip-f ${cotaClasseSel.has(c)?'on':''}" data-cotclsf="${esc(c)}">${esc(c==='—'?'(sem classe)':c)} <span style="opacity:.55">${clsCount[c]}</span></button>`).join('')}
     </div></div>
   <div class="toolbar"><div class="search"><input id="q-cot" placeholder="Buscar produto, classe ou fornecedor…"></div>
-    <span class="badge badge-muted">${order.length} fornecedor(es) · ${brl0(totalGeral)}${filtroTxt?` · filtro: ${filtroTxt}`:''}${comprasSemEstoque?' · <b>estoque ignorado</b> (Qtd = demanda − já aplicado)':''} · preço ref. = planilha (PORTIFÓLIO), vinda do módulo Preços após <b>Publicar preços</b></span>
+    <span class="badge badge-muted">${order.length} fornecedor(es) · ${brl0(totalGeral)}${filtroTxt?` · filtro: ${filtroTxt}`:''}${comprasSemEstoque?' · <b>estoque ignorado</b> (Qtd = demanda inteira do planejamento)':''} · preço ref. = planilha (PORTIFÓLIO), vinda do módulo Preços após <b>Publicar preços</b></span>
     ${nDif?`<span class="badge cot-dif-badge" title="O módulo Preços tem outro valor para estes produtos. Publique os preços e sincronize; se continuar diferente, a célula VALOR do PORTIFÓLIO foi digitada por cima da fórmula (rode ligarPrecos no Apps Script).">⚠️ ${nDif} preço(s) diferente(s) do módulo Preços</span>${podeTela('precos')?`<button class="btn btn-outline btn-sm" data-go="#/precos">$ Abrir Preços</button>`:''}`:''}
     <div class="spacer"></div>
     <button class="btn btn-outline btn-sm" id="btn-cot-pdf">🖨 PDF (filtro)</button>
@@ -14084,7 +14084,7 @@ function exportDemandaEmpPDF(){
   const filtros=[ comprasEmpSel.size?`Empreendimento: ${[...comprasEmpSel].join(', ')}`:'Todos os empreendimentos',
     comprasTalSel.size?`Talhão: ${[...comprasTalSel].map(id=>tNome(id)).join(', ')}`:'Todos os talhões',
     comprasClsSel.size?`Classe: ${[...comprasClsSel].map(k=>labels[k]||k).join(', ')}`:'Todas as classes',
-    comprasSoComprar?'Só itens a comprar':'', comprasSemEstoque?'Estoque ignorado (a comprar = demanda − já aplicado)':'' ].filter(Boolean);
+    comprasSoComprar?'Só itens a comprar':'', comprasSemEstoque?'Estoque ignorado (a comprar = demanda inteira do planejamento)':'' ].filter(Boolean);
   // grupos por classe
   const g={}; rows.forEach(r=>{ const k=lbl(r); (g[k]=g[k]||[]).push(r); });
   const cls=Object.keys(g).map(k=>({k, rs:g[k], dem:g[k].reduce((a,r)=>a+r.demanda*r.preco,0), buy:g[k].reduce((a,r)=>a+r.valor,0)})).sort((a,b)=>b.dem-a.dem||a.k.localeCompare(b.k));
@@ -14103,7 +14103,7 @@ function exportDemandaEmpPDF(){
   <div class="dm-kpis">
     <div class="dm-kpi k1"><small>Valor da demanda</small><b>${brl0(vDem)}</b><i>${rows.length} insumos</i></div>
     <div class="dm-kpi k2"><small>A comprar</small><b>${brl0(vBuy)}</b><i>${nBuy} itens</i></div>
-    ${comprasSemEstoque?`<div class="dm-kpi k3"><small>Estoque</small><b>ignorado</b><i>a comprar = demanda − já aplicado</i></div>`:`<div class="dm-kpi k3"><small>Coberto por estoque</small><b>${brl0(vEst)}</b><i>saldo que atende a demanda</i></div>`}
+    ${comprasSemEstoque?`<div class="dm-kpi k3"><small>Estoque</small><b>ignorado</b><i>a comprar = demanda inteira</i></div>`:`<div class="dm-kpi k3"><small>Coberto por estoque</small><b>${brl0(vEst)}</b><i>saldo que atende a demanda</i></div>`}
     <div class="dm-kpi ${nSem?'k4':'k3'}"><small>Itens sem preço</small><b>${nSem}</b><i>${nSem?'valor subestimado':'tudo com preço'}</i></div>
   </div>
   <h2 class="dm-h2">Resumo por classe</h2>
@@ -14125,7 +14125,7 @@ function exportDemandaEmpPDF(){
       </tbody><tfoot><tr><th colspan="8">Subtotal ${esc(c.k)}</th><th class="num">${brl0(c.buy)}</th></tr></tfoot></table></div>`;
   });
   h+=`<div class="dm-total"><span>TOTAL A COMPRAR</span><b>${brl0(vBuy)}</b></div>
-  <div class="dm-foot">${comprasSemEstoque?'<b>Estoque ignorado:</b> A comprar = demanda ainda não aplicada, sem descontar saldo em estoque, em pedido e a caminho (as colunas Estoque e Ped.+cam. são só informativas).':'A comprar = máx(0; demanda ainda não aplicada − saldo em estoque − em pedido − a caminho)'}. A caminho = NF-e a entregar + em trânsito + pendências de recebimento. Estoque = saldo real (inicial + compras − aplicado). Valores pelo preço de referência do app.</div>
+  <div class="dm-foot">${comprasSemEstoque?'<b>Estoque ignorado:</b> A comprar = demanda inteira do planejamento, sem descontar saldo em estoque, já aplicado, em pedido e a caminho (as colunas Estoque e Ped.+cam. são só informativas).':'A comprar = máx(0; demanda ainda não aplicada − saldo em estoque − em pedido − a caminho)'}. A caminho = NF-e a entregar + em trânsito + pendências de recebimento. Estoque = saldo real (inicial + compras − aplicado). Valores pelo preço de referência do app.</div>
   <div class="dm-sign"><div>Responsável<br>_______________________</div><div>Aprovação<br>_______________________</div><div>Data<br>____/____/______</div></div></div>`;
   printDoc(h);
   toast('Gerando relatório de demanda — escolha "Salvar como PDF"');
