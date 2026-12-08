@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-452';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-453';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -984,7 +984,8 @@ function areaUsoProduto(empSet, talSet){
 // estados da NF-e por produto (planilha): a entregar (contratos) · em trânsito · pendências abertas · avariado
 function nfeEstadosDe(p){ const e=(DATA&&DATA.nfe_estados)||{}, g=k=>+((e[k]||{})[p]||0);
   return {aEntregar:g('aEntregar'), emTransito:g('emTransito'), pendencias:g('pendencias'), avariado:g('avariado')}; }
-function calcCompras(empSet, talSet){
+function calcCompras(empSet, talSet, opts){
+  const semEst=!!(opts&&opts.semEstoque);   // v453: ignorar estoque, em pedido e a caminho — a comprar = demanda que falta aplicar
   const dem = calcDemanda(empSet, talSet);
   const saidas = estoqueSaidas();            // já aplicado por produto (recom. aprovadas)
   const entradas = estoqueEntradas();        // comprado por produto (compras registradas)
@@ -996,8 +997,8 @@ function calcCompras(empSet, talSet){
     if(d<=0 && est<=0 && ped<=0 && sai<=0 && ent<=0 && caminho<=0) continue;
     if((p.classe||'').toUpperCase().startsWith('MÁQUINA')) continue;
     // a comprar = máx(0; demanda restante − saldo − em pedido − a entregar − em trânsito − pendências abertas) (NF-e fase 3)
-    const comprar=Math.max(0, restante - saldo - ped - caminho), preco=precoDe(nome), valor=comprar*preco;
-    let status = comprar>0 ? (preco>0?'COMPRAR':'SEM_PRECO') : (d>0?(caminho>0&&saldo+ped<restante?'CAMINHO':'ESTOQUE'):'SEM_DEMANDA');
+    const comprar=semEst?restante:Math.max(0, restante - saldo - ped - caminho), preco=precoDe(nome), valor=comprar*preco;
+    let status = comprar>0 ? (preco>0?'COMPRAR':'SEM_PRECO') : (d>0&&!semEst?(caminho>0&&saldo+ped<restante?'CAMINHO':'ESTOQUE'):'SEM_DEMANDA');
     rows.push({...p, demanda:d, estoque:est, entrada:ent, saida:sai, saldo, pedido:ped, aEntregar:ne.aEntregar, emTransito:ne.emTransito, pendencias:ne.pendencias, avariado:ne.avariado, caminho, comprar, preco, valor, status});
   }
   return rows;
@@ -5165,13 +5166,14 @@ V.equipe=function(){
 const comprasTalSel = new Set();   // filtro de talhão da Demanda de Compras — sessão
 const comprasClsSel = new Set();   // filtro de CLASSE da Demanda (chave normalizada) — sessão
 let comprasSoComprar=false;         // só itens com "a comprar" > 0
+let comprasSemEstoque=false;        // v453: desconsidera estoque / em pedido / a caminho (a comprar = demanda)
 // classe normalizada: junta variações de grafia (BIOLÓGICO / BIOLÓGICOS / BIOLÓGICOs)
 function classeKey(c){ let k=String(c||'').trim().toUpperCase(); if(!k) return '(SEM CLASSE)'; if(k.length>3 && /S$/.test(k)) k=k.slice(0,-1); return k; }
 function classeLabels(rows){ const cnt={}; rows.forEach(r=>{ const k=classeKey(r.classe), l=String(r.classe||'').trim().toUpperCase()||'(sem classe)'; (cnt[k]=cnt[k]||{})[l]=((cnt[k]||{})[l]||0)+1; });
   const out={}; Object.keys(cnt).forEach(k=>{ out[k]=Object.entries(cnt[k]).sort((a,b)=>b[1]-a[1])[0][0]; }); return out; }
 // linhas da Demanda com TODOS os filtros da tela (empreendimento, talhão, classe, só a comprar)
 function comprasFiltradas(base){
-  base=base||calcCompras(comprasEmpSel.size?comprasEmpSel:null, comprasTalSel.size?comprasTalSel:null);
+  base=base||calcCompras(comprasEmpSel.size?comprasEmpSel:null, comprasTalSel.size?comprasTalSel:null, {semEstoque:comprasSemEstoque});
   return base.filter(r=>(!comprasClsSel.size||comprasClsSel.has(classeKey(r.classe))) && (!comprasSoComprar||r.comprar>0));
 }
 // ===== v436: INSUMOS DOS PRÓXIMOS DIAS — o que as operações previstas (data = plantio previsto + DAE) vão consumir nos
@@ -5220,11 +5222,11 @@ V.compras = function(){
   const sel=comprasEmpSel, tsel=comprasTalSel;
   const emps=empList().filter(e=>e&&e!=='—');
   const talhoes=talhoesAll();
-  const base=calcCompras(sel.size?sel:null, tsel.size?tsel:null), labels=classeLabels(base);
+  const base=calcCompras(sel.size?sel:null, tsel.size?tsel:null, {semEstoque:comprasSemEstoque}), labels=classeLabels(base);
   const all=comprasFiltradas(base);   // reaproveita a conta (antes calculava a demanda 2x)
   const totalCompra=all.reduce((a,r)=>a+r.valor,0);
   const valDemanda=all.reduce((a,r)=>a+r.demanda*r.preco,0);
-  const filtro=(sel.size||tsel.size||comprasClsSel.size||comprasSoComprar);
+  const filtro=(sel.size||tsel.size||comprasClsSel.size||comprasSoComprar||comprasSemEstoque);
   const clsCount={}, clsVal={}; base.filter(r=>!comprasSoComprar||r.comprar>0).forEach(r=>{ const k=classeKey(r.classe); clsCount[k]=(clsCount[k]||0)+1; clsVal[k]=(clsVal[k]||0)+r.demanda*r.preco; });
   const clsKeys=Object.keys(clsCount).sort((a,b)=>(clsVal[b]||0)-(clsVal[a]||0)||a.localeCompare(b));
   const itens=all.filter(r=>r.comprar>0).length;
@@ -5248,7 +5250,7 @@ V.compras = function(){
     <td class="num c-more" data-th="Valor">${r.valor>0?brl(r.valor):'—'}</td>
     <td class="c-more" data-th="Fornecedor">${esc(r.empresa||'—')}</td>
     <td class="c-more" data-th="Status">${pill(r.status)}</td>
-    <td class="c-more sm-only cp-conta" data-th="Conta">${r.saida>0?`(${num(r.demanda)} − ${num(r.saida)} aplicado)`:num(r.demanda)} − ${num(r.saldo)} estoque${r.pedido>0?` − ${num(r.pedido)} pedido`:''}${r.caminho>0?` − ${num(r.caminho)} a caminho`:''} = <b>${num(r.comprar)}</b></td></tr>`;
+    <td class="c-more sm-only cp-conta" data-th="Conta">${r.saida>0?`(${num(r.demanda)} − ${num(r.saida)} aplicado)`:num(r.demanda)}${comprasSemEstoque?' (estoque ignorado)':` − ${num(r.saldo)} estoque${r.pedido>0?` − ${num(r.pedido)} pedido`:''}${r.caminho>0?` − ${num(r.caminho)} a caminho`:''}`} = <b>${num(r.comprar)}</b></td></tr>`;
   const groupsHtml=classes.map(cl=>{
     const g=groups[cl].slice().sort((a,b)=>(b.demanda*b.preco)-(a.demanda*a.preco)||b.demanda-a.demanda||(a.produto||'').localeCompare(b.produto||''));   // v451: ordem pela demanda do planejamento
     const sub=g.reduce((a,r)=>a+r.valor,0), subDem=g.reduce((a,r)=>a+r.demanda*r.preco,0), n=g.length, key=`cg|${cl}`, collapsed=collapsedOps.has(key);
@@ -5280,7 +5282,8 @@ V.compras = function(){
     </div></div>
   <div class="panel" style="margin-bottom:14px"><div class="panel-head"><h2>Filtrar por classe</h2>
       <span class="sub">${comprasClsSel.size?`${comprasClsSel.size} classe(s)`:'todas as classes'}</span>
-      <div class="spacer"></div><label class="dem-only"><input type="checkbox" id="compras-socomprar"${comprasSoComprar?' checked':''}> só itens a comprar</label></div>
+      <div class="spacer"></div><label class="dem-only"><input type="checkbox" id="compras-socomprar"${comprasSoComprar?' checked':''}> só itens a comprar</label>
+      <label class="dem-only${comprasSemEstoque?' on':''}" title="A comprar passa a ser a demanda inteira (menos o já aplicado), sem descontar estoque, em pedido e a caminho"><input type="checkbox" id="compras-semestoque"${comprasSemEstoque?' checked':''}> ignorar estoque</label></div>
     <div class="classe-filter" id="compras-clsf" style="margin:12px 14px">
       <button class="chip-f ${comprasClsSel.size===0?'on':''}" data-clsf="">Todas <b>${base.filter(r=>!comprasSoComprar||r.comprar>0).length}</b></button>
       ${clsKeys.map(k=>`<button class="chip-f ${comprasClsSel.has(k)?'on':''}" data-clsf="${esc(k)}" title="${brl0(clsVal[k]||0)} de demanda">${esc(labels[k]||k)} <b>${clsCount[k]}</b></button>`).join('')}
@@ -5288,12 +5291,12 @@ V.compras = function(){
   <div class="dem-bar${filtro?' is-filtered':''}">
     <div class="dem-volwrap" hidden><span class="dem-lbl">Volume do insumo</span><b class="dem-vol"></b></div>
     <div><span class="dem-lbl">Valor da demanda${filtro?' (filtro)':''}</span><b class="dem-val">${brl0(valDemanda)}</b></div>
-    <div class="dem-buy"><span class="dem-lbl">A comprar</span><b>${brl0(totalCompra)}</b></div>
+    <div class="dem-buy"><span class="dem-lbl">A comprar${comprasSemEstoque?' (sem estoque)':''}</span><b>${brl0(totalCompra)}</b></div>
   </div>
   <div class="toolbar"><div class="search"><input id="q-compra" placeholder="Buscar produto, classe ou fornecedor…"></div>
     <button class="btn btn-primary btn-sm" id="btn-dem-emp-pdf" title="Relatório em PDF da demanda com os filtros atuais (empreendimento, talhão, classe)">🖨 Relatório PDF${filtro?' (filtro)':''}</button>
     ${podeTela('proximos')?`<a class="btn btn-outline btn-sm" data-go="#/proximos" title="O que as operações previstas vão consumir nos próximos 15/30/60 dias">📆 Próximos dias</a>`:''}<a class="btn btn-outline btn-sm" data-go="#/cotacao" title="Só o que falta comprar, por fornecedor, com preços">🏷️ A comprar (Cotação)</a>
-    <div class="spacer"></div><span class="badge badge-muted">${filtro?'Demanda só do que foi selecionado. ':''}A comprar = máx(0; Demanda − Estoque − Em pedido − A caminho). A caminho = NF-e a entregar + em trânsito + pendências de recebimento. A coluna Estoque mostra o saldo real (inicial + compras − aplicado). Estoque e Em pedido são editados na aba Estoque.</span></div>
+    <div class="spacer"></div><span class="badge badge-muted">${filtro?'Demanda só do que foi selecionado. ':''}${comprasSemEstoque?'<b>Estoque ignorado:</b> A comprar = Demanda − já aplicado (sem descontar estoque, em pedido e a caminho). ':'A comprar = máx(0; Demanda − Estoque − Em pedido − A caminho). '} A caminho = NF-e a entregar + em trânsito + pendências de recebimento. A coluna Estoque mostra o saldo real (inicial + compras − aplicado). Estoque e Em pedido são editados na aba Estoque.</span></div>
   <div id="compras-groups">${groupsHtml||'<div class="empty">Sem itens para as culturas selecionadas.</div>'}</div>
   <div class="compras-total"><span>TOTAL A COMPRAR</span><b>${brl0(totalCompra)}</b></div>`;
 };
@@ -13162,6 +13165,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='pn-maq'){ PN_UI.maq=e.target.value; route({keepScroll:true}); return; }
   if(e.target.id==='pn-lembrar'){ PN_UI.lembrar=!!e.target.checked; return; }
   if(e.target.id==='compras-socomprar'){ comprasSoComprar=!!e.target.checked; route({keepScroll:true}); return; }
+  if(e.target.id==='compras-semestoque'){ comprasSemEstoque=!!e.target.checked; route({keepScroll:true}); return; }   // v453
   if(e.target.id==='tl-talhao'){ location.hash='#/timeline'+(e.target.value?'/'+encodeURIComponent(e.target.value):''); return; }
   if(e.target.matches('[data-recf]')){ recomSetField(e.target); return; }
   if(e.target.classList&&e.target.classList.contains('lim-vinc')){ const v=e.target.value, de=e.target.dataset.id; if(v) limVincular(de, v); return; }   // v395
@@ -14069,7 +14073,7 @@ function exportCotacaoPDF(){
 function exportDemandaEmpPDF(){
   const rows=comprasFiltradas();
   if(!rows.length){ toast('Nada para o filtro atual'); return; }
-  const base=calcCompras(comprasEmpSel.size?comprasEmpSel:null, comprasTalSel.size?comprasTalSel:null), labels=classeLabels(base);
+  const base=calcCompras(comprasEmpSel.size?comprasEmpSel:null, comprasTalSel.size?comprasTalSel:null, {semEstoque:comprasSemEstoque}), labels=classeLabels(base);
   const lbl=r=>labels[classeKey(r.classe)]||r.classe||'(sem classe)';
   const hoje=fmtDataBR(_hojeISO());
   const vDem=rows.reduce((a,r)=>a+r.demanda*r.preco,0), vBuy=rows.reduce((a,r)=>a+r.valor,0), vEst=rows.reduce((a,r)=>a+Math.min(Math.max(0,r.saldo),Math.max(0,r.demanda-(r.saida||0)))*r.preco,0);
@@ -14077,7 +14081,7 @@ function exportDemandaEmpPDF(){
   const filtros=[ comprasEmpSel.size?`Empreendimento: ${[...comprasEmpSel].join(', ')}`:'Todos os empreendimentos',
     comprasTalSel.size?`Talhão: ${[...comprasTalSel].map(id=>tNome(id)).join(', ')}`:'Todos os talhões',
     comprasClsSel.size?`Classe: ${[...comprasClsSel].map(k=>labels[k]||k).join(', ')}`:'Todas as classes',
-    comprasSoComprar?'Só itens a comprar':'' ].filter(Boolean);
+    comprasSoComprar?'Só itens a comprar':'', comprasSemEstoque?'Estoque ignorado (a comprar = demanda − já aplicado)':'' ].filter(Boolean);
   // grupos por classe
   const g={}; rows.forEach(r=>{ const k=lbl(r); (g[k]=g[k]||[]).push(r); });
   const cls=Object.keys(g).map(k=>({k, rs:g[k], dem:g[k].reduce((a,r)=>a+r.demanda*r.preco,0), buy:g[k].reduce((a,r)=>a+r.valor,0)})).sort((a,b)=>b.dem-a.dem||a.k.localeCompare(b.k));

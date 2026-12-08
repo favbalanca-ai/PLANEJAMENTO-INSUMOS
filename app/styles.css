@@ -2868,6 +2868,9 @@ tr.vd-ant td{opacity:.72}
 /* v452: unidade trocada no app e ainda não publicada na planilha (PORTIFÓLIO UN) */
 .pr-un.pr-un-app{border-color:var(--amber);background:var(--amber-soft);color:var(--amber);font-weight:600}
 
+/* v453: filtro "ignorar estoque" da Demanda ligado */
+.dem-only.on{color:var(--amber);background:var(--amber-soft);padding:2px 8px;border-radius:999px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
