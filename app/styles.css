@@ -2871,6 +2871,15 @@ tr.vd-ant td{opacity:.72}
 /* v453: filtro "ignorar estoque" da Demanda ligado */
 .dem-only.on{color:var(--amber);background:var(--amber-soft);padding:2px 8px;border-radius:999px}
 
+/* v457: seleção de produtos na Cotação (o que vai para o PDF/CSV) */
+.cot-ck{width:30px;text-align:center;padding-left:6px;padding-right:0}
+.cot-ck input{width:17px;height:17px;accent-color:var(--teal);cursor:pointer;vertical-align:middle}
+tr.cot-off td{opacity:.45}
+tr.cot-off td:first-child{opacity:1}
+tr.cot-off td b{text-decoration:line-through}
+.cot-sel-btns{display:inline-flex;gap:4px}
+.cot-sel-btns .btn{padding:2px 8px;font-size:11.5px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3449,4 +3458,5 @@ tr.vd-ant td{opacity:.72}
   .pes-det{font-size:9.5px}
   .pes-det-t{font-size:9.5px}
   .lt-det{font-size:9.5px}
+  .cot-sel-btns .btn{font-size:9.5px}
 }

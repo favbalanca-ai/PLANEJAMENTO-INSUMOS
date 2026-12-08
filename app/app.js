@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-456';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-457';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -1546,6 +1546,7 @@ V.talhao = function(id){
 const cotaEmpSel = new Set();      // filtro da Cotação (vazio = todos) — sessão
 const cotaFornSel = new Set();     // filtro por fornecedor da Cotação (vazio = todos) — sessão
 const cotaClasseSel = new Set();   // filtro por classe da Cotação (vazio = todas) — sessão
+const cotaExcl = new Set();        // v457: produtos DESMARCADOS na Cotação (ficam fora do PDF/CSV) — sessão
 const comprasEmpSel = new Set();   // filtro de empreendimento da Demanda de Compras — sessão
 const painelEmpSel = new Set();    // filtro de empreendimento do Painel — sessão
 let precoQ = '';                   // busca do Portfólio (Preços) — sessão
@@ -5302,6 +5303,7 @@ V.compras = function(){
 };
 
 // aplica os filtros de fornecedor e classe da Cotação a uma lista de linhas
+function cotaSelecionados(rows){ return rows.filter(r=>!cotaExcl.has(r.produto)); }   // v457: só os marcados vão para o PDF/CSV
 function cotaFiltraForClasse(rows){
   return rows.filter(r=>(!cotaFornSel.size||cotaFornSel.has(r.empresa||'(sem fornecedor)')) && (!cotaClasseSel.size||cotaClasseSel.has(r.classe||'—')));
 }
@@ -5323,6 +5325,7 @@ V.cotacao = function(){
   rows.forEach(r=>{const k=r.empresa||'(sem fornecedor)';(groups[k]=groups[k]||[]).push(r);});
   const order=Object.keys(groups).sort((a,b)=>(a==='(sem fornecedor)')-(b==='(sem fornecedor)')||a.localeCompare(b));
   const totalGeral=rows.reduce((a,r)=>a+r.valor,0);
+  const selRows=cotaSelecionados(rows), nSel=selRows.length, totalSel=selRows.reduce((a,r)=>a+r.valor,0);   // v457
   const filtroTxt=[cotaFornSel.size?`${cotaFornSel.size} fornecedor(es)`:'', cotaClasseSel.size?`${cotaClasseSel.size} classe(s)`:''].filter(Boolean).join(' · ');
   const nDif=rows.filter(r=>precoDifere(r.produto,r.preco)).length;   // v405: itens cujo preço no módulo Preços é outro
   return `
@@ -5346,25 +5349,28 @@ V.cotacao = function(){
       ${classList.map(c=>`<button class="chip-f ${cotaClasseSel.has(c)?'on':''}" data-cotclsf="${esc(c)}">${esc(c==='—'?'(sem classe)':c)} <span style="opacity:.55">${clsCount[c]}</span></button>`).join('')}
     </div></div>
   <div class="toolbar"><div class="search"><input id="q-cot" placeholder="Buscar produto, classe ou fornecedor…"></div>
-    <span class="badge badge-muted">${order.length} fornecedor(es) · ${brl0(totalGeral)}${filtroTxt?` · filtro: ${filtroTxt}`:''}${comprasSemEstoque?' · <b>estoque ignorado</b> (Qtd = demanda inteira do planejamento)':''} · preço ref. = planilha (PORTIFÓLIO), vinda do módulo Preços após <b>Publicar preços</b></span>
+    <span class="badge badge-muted">${order.length} fornecedor(es) · ${nSel<rows.length?`<b>${nSel} de ${rows.length} itens marcados</b> · ${brl0(totalSel)} (de ${brl0(totalGeral)})`:`${rows.length} itens · ${brl0(totalGeral)}`}${filtroTxt?` · filtro: ${filtroTxt}`:''}${comprasSemEstoque?' · <b>estoque ignorado</b> (Qtd = demanda inteira do planejamento)':''} · preço ref. = planilha (PORTIFÓLIO), vinda do módulo Preços após <b>Publicar preços</b></span>
     ${nDif?`<span class="badge cot-dif-badge" title="O módulo Preços tem outro valor para estes produtos. Publique os preços e sincronize; se continuar diferente, a célula VALOR do PORTIFÓLIO foi digitada por cima da fórmula (rode ligarPrecos no Apps Script).">⚠️ ${nDif} preço(s) diferente(s) do módulo Preços</span>${podeTela('precos')?`<button class="btn btn-outline btn-sm" data-go="#/precos">$ Abrir Preços</button>`:''}`:''}
     <div class="spacer"></div>
-    <button class="btn btn-outline btn-sm" id="btn-cot-pdf">🖨 PDF (filtro)</button>
+    ${nSel<rows.length?`<button class="btn btn-outline btn-sm" data-act="cotSelTodos" title="Marcar de novo todos os produtos">☑ Marcar todos</button>`:''}
+    <button class="btn btn-outline btn-sm" id="btn-cot-pdf" title="Gera a solicitação de cotação só com os produtos marcados">🖨 PDF (${nSel} ${nSel===1?'item':'itens'})</button>
     <button class="btn btn-outline btn-sm" id="btn-cot-csv">⬇ CSV</button></div>
   <div id="cot-groups">${order.map(forn=>{
     const its=groups[forn].sort((a,b)=>b.valor-a.valor);
-    const sub=its.reduce((a,r)=>a+r.valor,0);
-    return `<div class="panel"><div class="panel-head"><h2>${esc(forn)}</h2><span class="sub">${its.length} itens · ${brl0(sub)}</span></div>
-    <div class="table-wrap"><table><thead><tr><th>Produto</th><th>Classe</th><th class="num">Dose/ha</th><th class="num">Qtd</th><th>Un</th><th class="num">Preço ref.</th><th class="num">Custo/ha</th><th class="num">Valor ref.</th></tr></thead>
+    const itsSel=cotaSelecionados(its), sub=itsSel.reduce((a,r)=>a+r.valor,0);
+    return `<div class="panel"><div class="panel-head"><h2>${esc(forn)}</h2><span class="sub">${itsSel.length<its.length?`${itsSel.length} de ${its.length} itens marcados`:`${its.length} itens`} · ${brl0(sub)}</span>
+      <div class="spacer"></div><span class="cot-sel-btns"><button class="btn btn-outline btn-sm" data-act="cotSelTodos" data-forn="${esc(forn)}" title="Marcar todos os produtos deste fornecedor">☑ todos</button><button class="btn btn-outline btn-sm" data-act="cotSelNenhum" data-forn="${esc(forn)}" title="Desmarcar todos os produtos deste fornecedor">☐ nenhum</button></span></div>
+    <div class="table-wrap"><table><thead><tr><th class="cot-ck" title="Marque só o que quer cotar agora"></th><th>Produto</th><th>Classe</th><th class="num">Dose/ha</th><th class="num">Qtd</th><th>Un</th><th class="num">Preço ref.</th><th class="num">Custo/ha</th><th class="num">Valor ref.</th></tr></thead>
     <tbody>${its.map(r=>{ const dha=doseHaDe(r), cha=dha*(r.preco||0);
-      return `<tr data-search="${esc((r.produto+' '+r.classe+' '+forn).toLowerCase())}"><td><b>${esc(r.produto)}</b></td><td><span class="classe-tag">${esc(r.classe)}</span></td>
+      const off=cotaExcl.has(r.produto);
+      return `<tr data-search="${esc((r.produto+' '+r.classe+' '+forn).toLowerCase())}"${off?' class="cot-off"':''}><td class="cot-ck"><input type="checkbox" data-cotsel="${esc(r.produto)}"${off?'':' checked'} title="${off?'Fora da cotação — marque para incluir':'Na cotação — desmarque para deixar de fora'}"></td><td><b>${esc(r.produto)}</b></td><td><span class="classe-tag">${esc(r.classe)}</span></td>
       <td class="num">${dha>0?num(dha):'—'}</td>
       <td class="num">${num(r.comprar)}</td>
       <td>${esc(r.un)}</td>
       <td class="num">${r.preco>0?brl(r.preco):'<span class="pill pill-noprice">s/ preço</span>'}${(()=>{ const m=precoDifere(r.produto,r.preco); return m?`<br><small class="cot-dif" title="valor à vista no módulo Preços; a planilha ainda está com ${r.preco>0?brl(r.preco):'nada'}">Preços: ${brl(m)} · publicar</small>`:''; })()}</td>
       <td class="num">${cha>0?brl(cha):'—'}</td>
       <td class="num">${brl(r.valor)}</td></tr>`; }).join('')}</tbody>
-    <tfoot class="tfoot"><tr><td colspan="7">Subtotal ${esc(forn)}</td><td class="num">${brl0(sub)}</td></tr></tfoot></table></div></div>`;
+    <tfoot class="tfoot"><tr><td colspan="8">Subtotal ${esc(forn)}${itsSel.length<its.length?' <small class="mut">(só os marcados)</small>':''}</td><td class="num">${brl0(sub)}</td></tr></tfoot></table></div></div>`;
   }).join('')}</div>`;
 };
 
@@ -13168,6 +13174,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='pn-maq'){ PN_UI.maq=e.target.value; route({keepScroll:true}); return; }
   if(e.target.id==='pn-lembrar'){ PN_UI.lembrar=!!e.target.checked; return; }
   if(e.target.id==='compras-socomprar'){ comprasSoComprar=!!e.target.checked; route({keepScroll:true}); return; }
+  if(e.target.dataset && e.target.dataset.cotsel!=null){ if(e.target.checked) cotaExcl.delete(e.target.dataset.cotsel); else cotaExcl.add(e.target.dataset.cotsel); route({keepScroll:true}); return; }   // v457
   if(e.target.id==='compras-semestoque'||e.target.id==='cot-semestoque'){ comprasSemEstoque=!!e.target.checked; route({keepScroll:true}); return; }   // v453 · v454: a Cotação usa a mesma caixa
   if(e.target.id==='tl-talhao'){ location.hash='#/timeline'+(e.target.value?'/'+encodeURIComponent(e.target.value):''); return; }
   if(e.target.matches('[data-recf]')){ recomSetField(e.target); return; }
@@ -13549,6 +13556,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='recomReabrir'){ const r=recomById(a.id); if(r){ r.status='rascunho'; r.aprov=null; try{ mistRemoverDeRecom(a.id); }catch(e){} clearSaida(r); if(r.tipo==='ts') tsMarcaSalva(r,false); if(r.opKey){ clearOpSaida(r.opKey); const rl=realEnsure(r.opKey); rl.status='andamento'; delete rl.baixa; stampReal(r.opKey); } saveRecom(); route(); toast('Reaberta para edição'); } }
     else if(a.act==='recomDel'){ if(ask('Remover esta recomendação?')){ const r=recomById(a.id); if(r&&r.saidaPushed) clearSaida(r); try{ mistRemoverDeRecom(a.id); }catch(e){} if(r&&r.tipo==='ts'){ r.status='rascunho'; tsMarcaSalva(r,false); } recomApagar(a.id); saveRecom(); route(); toast('Removido'); } }
     else if(a.act==='prPublicar'){ publicarPlanejamento(); }
+    else if(a.act==='cotSelTodos'||a.act==='cotSelNenhum'){ const rows=cotaFiltraForClasse(cotaBase()).filter(r=>!a.forn||(r.empresa||'(sem fornecedor)')===a.forn); rows.forEach(r=>{ if(a.act==='cotSelTodos') cotaExcl.delete(r.produto); else cotaExcl.add(r.produto); }); route({keepScroll:true}); }   // v457
     else if(a.act==='relCsv'){ exportCampoCsv(); }
     else if(a.act==='mistAvaliar'){ mistAvalAbrir(a.id); }
     else if(a.act==='mistNota'){ if(mistAvalForm){ mistAvalForm.nota=a.val; mistAvalRender(); } }
@@ -13994,7 +14002,7 @@ function download(name,content,type){
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function exportCotacaoCSV(){
-  const rows=cotaFiltraForClasse(cotaBase())
+  const rows=cotaSelecionados(cotaFiltraForClasse(cotaBase()))
     .sort((a,b)=>(a.empresa||'').localeCompare(b.empresa||'')||b.valor-a.valor);
   const areaOcc=areaUsoProduto(cotaEmpSel.size?cotaEmpSel:null);
   let csv='FORNECEDOR;PRODUTO;CLASSE;DOSE_HA;QTD;UN;PRECO_REF;CUSTO_HA;VALOR_REF\n';
@@ -14024,8 +14032,8 @@ function printDoc(html){
 // por classe com princípio ativo e volume; colunas em branco para o fornecedor preencher preço/total/marca;
 // condições comerciais e assinaturas. Sem preço de referência (não vaza o preço interno).
 function exportCotacaoPDF(){
-  const rows=cotaFiltraForClasse(cotaBase());
-  if(!rows.length){ toast('Nada a cotar para o filtro atual'); return; }
+  const todos=cotaFiltraForClasse(cotaBase()), rows=cotaSelecionados(todos);
+  if(!rows.length){ toast(todos.length?'Nenhum produto marcado — marque os que quer cotar':'Nada a cotar para o filtro atual'); return; }
   const groups={}; rows.forEach(r=>{const k=r.empresa||'(sem fornecedor)';(groups[k]=groups[k]||[]).push(r);});
   const order=Object.keys(groups).sort((a,b)=>(a==='(sem fornecedor)')-(b==='(sem fornecedor)')||a.localeCompare(b,'pt'));
   const hojeIso=_hojeISO(), hoje=fmtDataBR(hojeIso), base='COT-'+hojeIso.replace(/-/g,'').slice(2);
