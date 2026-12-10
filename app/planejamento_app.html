@@ -2906,6 +2906,36 @@ input.cell.cot-qtd{width:92px;text-align:right;font-weight:600}
 input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft);color:var(--amber)}
 .cot-calc{display:block;font-size:10.5px;color:var(--muted);text-align:right}
 
+/* v459: quadro "Na calda" — nome e setas numa linha; no celular vira cartão (total à esquerda, por tanque à direita) */
+.tk-head{display:flex;align-items:center;gap:8px}
+.tk-name{flex:1;min-width:0;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tk-name b{font-weight:600}
+.app-tk .tk-ord{margin:0}
+@media (max-width:640px){
+  .app-tk thead{display:none}
+  .app-tk tr{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+  .app-tk tr:last-child{border-bottom:0}
+  .app-tk td,.app-tk td.num{display:block;border:0;padding:0;text-align:left;font-size:.85rem}
+  .app-tk td.tk-c1{grid-column:1/-1}
+  .app-tk td.num::before{content:attr(data-th);display:block;font-size:.65rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:2px;font-weight:600}
+  .app-tk td.tk-c3{text-align:right}
+  .app-tk td.tk-c2{font-size:1rem;font-weight:600}
+  .app-tk .tk-name{font-size:.95rem}
+  .app-tk .tk-dose{display:block;margin-top:2px;font-size:.75rem}
+  .app-tk .tk-in{width:118px;font-weight:600}
+  .app-tk .tk-emb{white-space:normal;display:block;margin-top:3px;font-size:.72rem}
+  .app-tk .tk-ord{display:inline-flex;margin:0}
+  .app-tk .tk-mv{gap:6px}
+  .app-tk .tk-mv .op-mv{width:36px;height:36px;font-size:13px}
+  /* menos recuo acumulado no celular: cartão → operação → aplicação (eram 90 px de cada lado; a tabela ficava com 246 px) */
+  .cp-card{padding-left:8px;padding-right:8px}
+  .cp-det-in{padding-left:4px;padding-right:4px}
+  .camp-app-in{padding-left:6px;padding-right:6px}
+  .cp-row{grid-template-columns:24px minmax(0,1fr);gap:6px}
+  .cp-row::before{left:11px}
+  .cp-row .cp-n{width:24px;height:24px;font-size:11px}
+}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3486,6 +3516,7 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .lt-det{font-size:9.5px}
   .cot-sel-btns .btn{font-size:9.5px}
   .cot-pct{font-size:10px}
+  .app-tk .tk-mv .op-mv{font-size:10.5px}
 }
 
 </style>
@@ -3607,7 +3638,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-458';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-459';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -11311,14 +11342,15 @@ function campoAppOut(talId, tagoi, opItens, r){
   const podeOrd=liq.length>1;   // v368: ordem de mistura editável (▲ ▼) quando há mais de um insumo na calda
   const liqRows=liq.map((x,i)=>{ const total=x.dose*area, porT=x.dose*haPorTanque, dif=(x.plan!=null&&x.plan>0&&Math.abs(x.dose/x.plan-1)>=0.0005)?(x.dose/x.plan-1)*100:null;   // só mostra a diferença a partir de 0,05%
     const ref=x.ei!=null?`data-ei="${x.ei}"`:`data-iid="${esc(x.iid)}"`, tr=tankRef(x);
-    const ord=podeOrd?`<span class="tk-ord"><span class="op-ord" title="ordem de mistura no tanque">${i+1}</span><span class="tk-mv"><button class="icon-btn op-mv" data-act="tankItUp" data-key="${esc(key)}" data-ref="${esc(tr)}" title="Antes na ordem de mistura"${i===0?' disabled':''}>▲</button><button class="icon-btn op-mv" data-act="tankItDown" data-key="${esc(key)}" data-ref="${esc(tr)}" title="Depois na ordem de mistura"${i===liq.length-1?' disabled':''}>▼</button></span></span>`:'';
-    return `<tr><td>${ord}${esc(x.produto)}${x.compl?` ${complTag(x.compl)}`:''}<br><small class="mut tk-dose">${fmtDose(x.dose)} ${esc(x.un)}/ha${dif!=null?` · <b class="${dif>0?'tk-up':'tk-down'}">${dif>0?'+':''}${nf1.format(dif)}%</b> vs planejado (${fmtDose(x.plan)})`:''}</small></td>
-      <td class="num">${fmtDose(total)}<small> ${esc(x.un)}</small></td>
-      <td class="num">${haPorTanque?`<input class="cell tk-in${dif!=null?' edited':''}" inputmode="decimal" data-edit="tankDose" data-key="${esc(key)}" ${ref} value="${fmtDose(porT)}" title="Volume deste produto em 1 tanque — digite o valor redondo que vai usar; a dose/ha realizada acompanha">`:'—'}${haPorTanque?`<small> ${esc(x.un)}</small>`:''}${(()=>{ const e=haPorTanque?embDe(x.produto):null; return e?`<br><small class="tk-emb" title="Embalagem cadastrada na bula do produto">📦 ${esc(embTxt(porT,e))}</small>`:''; })()}</td></tr>`; }).join('');
+    const ordN=podeOrd?`<span class="tk-ord"><span class="op-ord" title="ordem de mistura no tanque">${i+1}</span></span>`:'';   // v459: número à esquerda, setas à direita
+    const ord=podeOrd?`<span class="tk-mv"><button class="icon-btn op-mv" data-act="tankItUp" data-key="${esc(key)}" data-ref="${esc(tr)}" title="Antes na ordem de mistura"${i===0?' disabled':''}>▲</button><button class="icon-btn op-mv" data-act="tankItDown" data-key="${esc(key)}" data-ref="${esc(tr)}" title="Depois na ordem de mistura"${i===liq.length-1?' disabled':''}>▼</button></span>`:'';
+    return `<tr><td class="tk-c1"><div class="tk-head"><span class="tk-name">${ordN}<b>${esc(x.produto)}</b>${x.compl?` ${complTag(x.compl)}`:''}</span>${ord}</div><small class="mut tk-dose">${fmtDose(x.dose)} ${esc(x.un)}/ha${dif!=null?` · <b class="${dif>0?'tk-up':'tk-down'}">${dif>0?'+':''}${nf1.format(dif)}%</b> vs planejado (${fmtDose(x.plan)})`:''}</small></td>
+      <td class="num tk-c2" data-th="Total na área">${fmtDose(total)}<small> ${esc(x.un)}</small></td>
+      <td class="num tk-c3" data-th="Por tanque">${haPorTanque?`<input class="cell tk-in${dif!=null?' edited':''}" inputmode="decimal" data-edit="tankDose" data-key="${esc(key)}" ${ref} value="${fmtDose(porT)}" title="Volume deste produto em 1 tanque — digite o valor redondo que vai usar; a dose/ha realizada acompanha">`:'—'}${haPorTanque?`<small> ${esc(x.un)}</small>`:''}${(()=>{ const e=haPorTanque?embDe(x.produto):null; return e?`<br><small class="tk-emb" title="Embalagem cadastrada na bula do produto">📦 ${esc(embTxt(porT,e))}</small>`:''; })()}</td></tr>`; }).join('');
   const solRows=sol.map(x=>{ const total=x.dose*area;
-    return `<tr><td>${esc(x.produto)}</td>
-      <td class="num">${fmtDose(x.dose)}<small> ${esc(x.un)}/ha</small></td>
-      <td class="num">${fmtDose(total)}<small> ${esc(x.un)}</small></td></tr>`; }).join('');
+    return `<tr><td class="tk-c1"><div class="tk-head"><span class="tk-name"><b>${esc(x.produto)}</b></span></div></td>
+      <td class="num tk-c2" data-th="Dose/ha">${fmtDose(x.dose)}<small> ${esc(x.un)}/ha</small></td>
+      <td class="num tk-c3" data-th="Total na área">${fmtDose(total)}<small> ${esc(x.un)}</small></td></tr>`; }).join('');
   let html=`<div class="app-stats">
       ${stat(areaTxt?'Área a aplicar':'Área do talhão',num(area)+' ha'+(areaTxt?`<br><small class="app-area-dif">${esc(areaTxt)}</small>`:''))}
       ${opAreaFeita(r)&&r.status!=='concluido'?stat('Já aplicados',num(opAreaFeita(r))+' ha<br><small class="app-area-dif">restam '+num(opRestante(t,r))+' ha</small>'):''}
@@ -11328,13 +11360,13 @@ function campoAppOut(talId, tagoi, opItens, r){
     </div>`;
   if(liq.length){
     html+=`<div class="app-secttl">💧 Na calda (tanque) — ${app.tipo==='aereo'?'aéreo (air tractor)':'pulverizador'}</div>
-      <table class="app-ins"><thead><tr><th>Insumo</th><th class="num">Total na área</th><th class="num">Por tanque</th></tr></thead>
+      <table class="app-ins app-tk"><thead><tr><th>Insumo</th><th class="num">Total na área</th><th class="num">Por tanque</th></tr></thead>
         <tbody>${liqRows}</tbody></table>
       ${vazao&&tanque?`<p class="app-note">1 tanque cobre <b>${nf1.format(haPorTanque)} ha</b> (tanque ÷ vazão). Pode <b>digitar o volume por tanque</b> que vai usar (ex.: 27,5 em vez de 27,503): a dose realizada por ha acompanha. <button class="btn btn-outline btn-sm" data-act="tankRound" data-key="${esc(key)}" title="Produto com embalagem na bula: meia embalagem mais próxima (19,5 L c/ 5 L → 20 L; 31 kg c/ 15 kg → 30 kg). Sem embalagem: 0,5 L acima de 10 L · 0,1 L entre 1 e 10 L · 0,01 L abaixo de 1 L">⚖ Arredondar por tanque / embalagem</button></p>`:'<p class="app-note mut">Informe vazão (L/ha) e volume do tanque (L) para calcular tanques e volume por tanque.</p>'}`;
   }
   if(sol.length){
     html+=`<div class="app-secttl">📦 Sólidos — distribuição</div>
-      <table class="app-ins"><thead><tr><th>Insumo</th><th class="num">Dose/ha</th><th class="num">Total na área</th></tr></thead>
+      <table class="app-ins app-tk"><thead><tr><th>Insumo</th><th class="num">Dose/ha</th><th class="num">Total na área</th></tr></thead>
         <tbody>${solRows}</tbody></table>`;
   }
   if(!all.length) html+='<p class="app-note mut">Preencha as doses realizadas para ver os volumes.</p>';

@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-458';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-459';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -7706,14 +7706,15 @@ function campoAppOut(talId, tagoi, opItens, r){
   const podeOrd=liq.length>1;   // v368: ordem de mistura editável (▲ ▼) quando há mais de um insumo na calda
   const liqRows=liq.map((x,i)=>{ const total=x.dose*area, porT=x.dose*haPorTanque, dif=(x.plan!=null&&x.plan>0&&Math.abs(x.dose/x.plan-1)>=0.0005)?(x.dose/x.plan-1)*100:null;   // só mostra a diferença a partir de 0,05%
     const ref=x.ei!=null?`data-ei="${x.ei}"`:`data-iid="${esc(x.iid)}"`, tr=tankRef(x);
-    const ord=podeOrd?`<span class="tk-ord"><span class="op-ord" title="ordem de mistura no tanque">${i+1}</span><span class="tk-mv"><button class="icon-btn op-mv" data-act="tankItUp" data-key="${esc(key)}" data-ref="${esc(tr)}" title="Antes na ordem de mistura"${i===0?' disabled':''}>▲</button><button class="icon-btn op-mv" data-act="tankItDown" data-key="${esc(key)}" data-ref="${esc(tr)}" title="Depois na ordem de mistura"${i===liq.length-1?' disabled':''}>▼</button></span></span>`:'';
-    return `<tr><td>${ord}${esc(x.produto)}${x.compl?` ${complTag(x.compl)}`:''}<br><small class="mut tk-dose">${fmtDose(x.dose)} ${esc(x.un)}/ha${dif!=null?` · <b class="${dif>0?'tk-up':'tk-down'}">${dif>0?'+':''}${nf1.format(dif)}%</b> vs planejado (${fmtDose(x.plan)})`:''}</small></td>
-      <td class="num">${fmtDose(total)}<small> ${esc(x.un)}</small></td>
-      <td class="num">${haPorTanque?`<input class="cell tk-in${dif!=null?' edited':''}" inputmode="decimal" data-edit="tankDose" data-key="${esc(key)}" ${ref} value="${fmtDose(porT)}" title="Volume deste produto em 1 tanque — digite o valor redondo que vai usar; a dose/ha realizada acompanha">`:'—'}${haPorTanque?`<small> ${esc(x.un)}</small>`:''}${(()=>{ const e=haPorTanque?embDe(x.produto):null; return e?`<br><small class="tk-emb" title="Embalagem cadastrada na bula do produto">📦 ${esc(embTxt(porT,e))}</small>`:''; })()}</td></tr>`; }).join('');
+    const ordN=podeOrd?`<span class="tk-ord"><span class="op-ord" title="ordem de mistura no tanque">${i+1}</span></span>`:'';   // v459: número à esquerda, setas à direita
+    const ord=podeOrd?`<span class="tk-mv"><button class="icon-btn op-mv" data-act="tankItUp" data-key="${esc(key)}" data-ref="${esc(tr)}" title="Antes na ordem de mistura"${i===0?' disabled':''}>▲</button><button class="icon-btn op-mv" data-act="tankItDown" data-key="${esc(key)}" data-ref="${esc(tr)}" title="Depois na ordem de mistura"${i===liq.length-1?' disabled':''}>▼</button></span>`:'';
+    return `<tr><td class="tk-c1"><div class="tk-head"><span class="tk-name">${ordN}<b>${esc(x.produto)}</b>${x.compl?` ${complTag(x.compl)}`:''}</span>${ord}</div><small class="mut tk-dose">${fmtDose(x.dose)} ${esc(x.un)}/ha${dif!=null?` · <b class="${dif>0?'tk-up':'tk-down'}">${dif>0?'+':''}${nf1.format(dif)}%</b> vs planejado (${fmtDose(x.plan)})`:''}</small></td>
+      <td class="num tk-c2" data-th="Total na área">${fmtDose(total)}<small> ${esc(x.un)}</small></td>
+      <td class="num tk-c3" data-th="Por tanque">${haPorTanque?`<input class="cell tk-in${dif!=null?' edited':''}" inputmode="decimal" data-edit="tankDose" data-key="${esc(key)}" ${ref} value="${fmtDose(porT)}" title="Volume deste produto em 1 tanque — digite o valor redondo que vai usar; a dose/ha realizada acompanha">`:'—'}${haPorTanque?`<small> ${esc(x.un)}</small>`:''}${(()=>{ const e=haPorTanque?embDe(x.produto):null; return e?`<br><small class="tk-emb" title="Embalagem cadastrada na bula do produto">📦 ${esc(embTxt(porT,e))}</small>`:''; })()}</td></tr>`; }).join('');
   const solRows=sol.map(x=>{ const total=x.dose*area;
-    return `<tr><td>${esc(x.produto)}</td>
-      <td class="num">${fmtDose(x.dose)}<small> ${esc(x.un)}/ha</small></td>
-      <td class="num">${fmtDose(total)}<small> ${esc(x.un)}</small></td></tr>`; }).join('');
+    return `<tr><td class="tk-c1"><div class="tk-head"><span class="tk-name"><b>${esc(x.produto)}</b></span></div></td>
+      <td class="num tk-c2" data-th="Dose/ha">${fmtDose(x.dose)}<small> ${esc(x.un)}/ha</small></td>
+      <td class="num tk-c3" data-th="Total na área">${fmtDose(total)}<small> ${esc(x.un)}</small></td></tr>`; }).join('');
   let html=`<div class="app-stats">
       ${stat(areaTxt?'Área a aplicar':'Área do talhão',num(area)+' ha'+(areaTxt?`<br><small class="app-area-dif">${esc(areaTxt)}</small>`:''))}
       ${opAreaFeita(r)&&r.status!=='concluido'?stat('Já aplicados',num(opAreaFeita(r))+' ha<br><small class="app-area-dif">restam '+num(opRestante(t,r))+' ha</small>'):''}
@@ -7723,13 +7724,13 @@ function campoAppOut(talId, tagoi, opItens, r){
     </div>`;
   if(liq.length){
     html+=`<div class="app-secttl">💧 Na calda (tanque) — ${app.tipo==='aereo'?'aéreo (air tractor)':'pulverizador'}</div>
-      <table class="app-ins"><thead><tr><th>Insumo</th><th class="num">Total na área</th><th class="num">Por tanque</th></tr></thead>
+      <table class="app-ins app-tk"><thead><tr><th>Insumo</th><th class="num">Total na área</th><th class="num">Por tanque</th></tr></thead>
         <tbody>${liqRows}</tbody></table>
       ${vazao&&tanque?`<p class="app-note">1 tanque cobre <b>${nf1.format(haPorTanque)} ha</b> (tanque ÷ vazão). Pode <b>digitar o volume por tanque</b> que vai usar (ex.: 27,5 em vez de 27,503): a dose realizada por ha acompanha. <button class="btn btn-outline btn-sm" data-act="tankRound" data-key="${esc(key)}" title="Produto com embalagem na bula: meia embalagem mais próxima (19,5 L c/ 5 L → 20 L; 31 kg c/ 15 kg → 30 kg). Sem embalagem: 0,5 L acima de 10 L · 0,1 L entre 1 e 10 L · 0,01 L abaixo de 1 L">⚖ Arredondar por tanque / embalagem</button></p>`:'<p class="app-note mut">Informe vazão (L/ha) e volume do tanque (L) para calcular tanques e volume por tanque.</p>'}`;
   }
   if(sol.length){
     html+=`<div class="app-secttl">📦 Sólidos — distribuição</div>
-      <table class="app-ins"><thead><tr><th>Insumo</th><th class="num">Dose/ha</th><th class="num">Total na área</th></tr></thead>
+      <table class="app-ins app-tk"><thead><tr><th>Insumo</th><th class="num">Dose/ha</th><th class="num">Total na área</th></tr></thead>
         <tbody>${solRows}</tbody></table>`;
   }
   if(!all.length) html+='<p class="app-note mut">Preencha as doses realizadas para ver os volumes.</p>';
