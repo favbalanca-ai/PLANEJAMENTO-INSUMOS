@@ -2889,6 +2889,36 @@ input.cell.cot-qtd{width:92px;text-align:right;font-weight:600}
 input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft);color:var(--amber)}
 .cot-calc{display:block;font-size:10.5px;color:var(--muted);text-align:right}
 
+/* v459: quadro "Na calda" — nome e setas numa linha; no celular vira cartão (total à esquerda, por tanque à direita) */
+.tk-head{display:flex;align-items:center;gap:8px}
+.tk-name{flex:1;min-width:0;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tk-name b{font-weight:600}
+.app-tk .tk-ord{margin:0}
+@media (max-width:640px){
+  .app-tk thead{display:none}
+  .app-tk tr{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}
+  .app-tk tr:last-child{border-bottom:0}
+  .app-tk td,.app-tk td.num{display:block;border:0;padding:0;text-align:left;font-size:.85rem}
+  .app-tk td.tk-c1{grid-column:1/-1}
+  .app-tk td.num::before{content:attr(data-th);display:block;font-size:.65rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:2px;font-weight:600}
+  .app-tk td.tk-c3{text-align:right}
+  .app-tk td.tk-c2{font-size:1rem;font-weight:600}
+  .app-tk .tk-name{font-size:.95rem}
+  .app-tk .tk-dose{display:block;margin-top:2px;font-size:.75rem}
+  .app-tk .tk-in{width:118px;font-weight:600}
+  .app-tk .tk-emb{white-space:normal;display:block;margin-top:3px;font-size:.72rem}
+  .app-tk .tk-ord{display:inline-flex;margin:0}
+  .app-tk .tk-mv{gap:6px}
+  .app-tk .tk-mv .op-mv{width:36px;height:36px;font-size:13px}
+  /* menos recuo acumulado no celular: cartão → operação → aplicação (eram 90 px de cada lado; a tabela ficava com 246 px) */
+  .cp-card{padding-left:8px;padding-right:8px}
+  .cp-det-in{padding-left:4px;padding-right:4px}
+  .camp-app-in{padding-left:6px;padding-right:6px}
+  .cp-row{grid-template-columns:24px minmax(0,1fr);gap:6px}
+  .cp-row::before{left:11px}
+  .cp-row .cp-n{width:24px;height:24px;font-size:11px}
+}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3469,4 +3499,5 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .lt-det{font-size:9.5px}
   .cot-sel-btns .btn{font-size:9.5px}
   .cot-pct{font-size:10px}
+  .app-tk .tk-mv .op-mv{font-size:10.5px}
 }
