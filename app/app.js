@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-459';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-460';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -4832,7 +4832,7 @@ function realizadoApplyPulled(map){
   OV.realizado=OV.realizado||{}; let changed=false;
   const pend=/*v429*/realizadoSig()!==lastRealizadoSig && !!lastRealizadoSig; for(const k in map){ const inc=map[k]; if(!inc || typeof inc!=='object') continue;
     const loc=OV.realizado[k], iu=+inc._u||0, lu=+(loc&&loc._u)||0;
-    if(!loc || iu>lu){ OV.realizado[k]=inc; changed=true; } }
+    if(!loc || iu>lu){ OV.realizado[k]=inc; changed=true; try{ if(realDataAuto(k, inc)){ inc._u=tsAgora(); scheduleRealizadoPush(); } }catch(e){} } }   // v460: data automática no que chega sem data
   /* pend calculado antes da mesclagem (v429) */   // havia coisa local ainda não enviada?
   if(changed){ saveOverrides(); if(!pend) lastRealizadoSig=realizadoSig(); }
   if(pend) scheduleRealizadoPush();
@@ -7344,6 +7344,16 @@ function opsDoTalhao(t){
   return out;
 }
 function realOf(key){ return OV.realizado[key]||null; }
+// v460: data de execução automática — operação concluída/parcial ou com baixa no estoque sem data ganha a data da
+// etapa, senão o dia da última alteração (_u), senão hoje. Cobre todos os caminhos (modal, retorno do operador,
+// recomendação, planilha/outro aparelho) sem a dona precisar digitar.
+function realDataAuto(key, r){ r=r||realOf(key); if(!r) return false;
+  const temBaixa=!!(r.baixa && Object.keys(r.baixa).some(p=>+r.baixa[p]>0));
+  if(!(r.status==='concluido'||r.status==='parcial'||temBaixa)) return false;
+  if(typeof _isISO==='function' ? _isISO(r.data) : /^\d{4}-\d{2}-\d{2}$/.test(String(r.data||''))) return false;
+  let d=(r.etapaAtual&&r.etapaAtual.data)||''; if(!d && r.etapas&&r.etapas.length) d=r.etapas[r.etapas.length-1].data||'';
+  if(!d && +r._u>0){ const x=new Date(+r._u); if(isFinite(x)) d=`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; }
+  r.data=d||_hojeISO(); return true; }
 function realEnsure(key){ return OV.realizado[key] || (OV.realizado[key]={status:'pendente',data:'',obs:'',doses:{},extras:[],app:{},_u:tsAgora()}); }
 function appEmpty(app){ return !app || !Object.keys(app).some(k=>app[k]!=null && app[k]!==''); }
 function realClean(key){ const r=OV.realizado[key]; if(r && r.status==='pendente' && !r.data && !r.obs
@@ -12458,6 +12468,7 @@ V.campo = function(arg){
   const nAtras=ops.filter(o=>{ if(stOf(o)!=='pendente') return false; const d=diasAte(opDataPlan(t.id,o.tagoi,o.op.dap)); return d!=null&&d<0; }).length;
   const opsHtml=visiveis.map((o,idx)=>{
     const r=realOf(o.key)||{status:'pendente',data:'',obs:'',doses:{},extras:[]};
+    try{ if(realOf(o.key) && realDataAuto(o.key, r)){ stampReal(o.key); } }catch(e){}   // v460
     const items=effItems(t.id,o.tagoi,o.op.itens), areaOp=opAreaDe(t, r), mostraEst=r.status!=='concluido', ckOp=culturaKey(o.seq==='safrinha'?empSafDe(t):empDe(t));   // v350: saldo do estoque por insumo (concluída já baixou) · v353: cultura da operação p/ a dose da bula
     const insRows=items.map(it=>{
       const iid=it.kind==='base'?String(it.ii):'a'+it.ai;
@@ -13381,6 +13392,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='realStatus'){ if(a.val==='concluido'){ finalizarOpModal(a.key); return; }
       const r=realEnsure(a.key); const was=r.status; r.status=a.val;
       if(was==='concluido' && a.val!=='concluido'){ clearOpSaida(a.key); delete r.baixa; }
+      try{ realDataAuto(a.key, r); }catch(e){}   // v460
       realClean(a.key); stampReal(a.key); route(); }
     else if(a.act==='opFinalizar'){ finalizarOpModal(a.key); return; }
     else if(a.act==='opRestante'){ const r=realEnsure(a.key), t=findTalhao(a.key.slice(0,a.key.indexOf('|'))); if(!t) return;   // nova etapa com a área que falta
