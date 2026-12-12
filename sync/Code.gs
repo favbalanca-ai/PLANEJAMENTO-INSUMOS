@@ -631,10 +631,14 @@ function _astCompacta_(o, prof){ if (prof > 5) return null; if (Array.isArray(o)
 // o app guarda o parecer na recomendação (e o risco vai para a aba MISTURAS APP quando a aplicação é aprovada).
 function misturaIa_(p){
   var key = iaChave_(); if (!key) return { erro:'IA desligada: falta ANTHROPIC_KEY nas Propriedades do Script' };
-  var prods = (p && Array.isArray(p.produtos) ? p.produtos : []).map(function(x){ x = x || {}; return { produto:S(x.produto).slice(0, 80), ativo:S(x.ativo).slice(0, 160), classe:S(x.classe).slice(0, 40), formulacao:S(x.formulacao).slice(0, 60), ph:S(x.ph).slice(0, 30), conc:S(x.conc).slice(0, 60), grupo:S(x.grupo).slice(0, 120), obs:S(x.obs).slice(0, 300), dose:N(x.dose), un:S(x.un).slice(0, 10) }; }).filter(function(x){ return x.produto; });
+  var prods = (p && Array.isArray(p.produtos) ? p.produtos : []).map(function(x){ x = x || {}; var o = { produto:S(x.produto).slice(0, 80), ativo:S(x.ativo).slice(0, 160), classe:S(x.classe).slice(0, 40), formulacao:S(x.formulacao).slice(0, 60), ph:S(x.ph).slice(0, 30), conc:S(x.conc).slice(0, 60), grupo:S(x.grupo).slice(0, 120), obs:S(x.obs).slice(0, 300), dose:N(x.dose), un:S(x.un).slice(0, 10) };
+    var f = x.fispq; if (f && typeof f === 'object'){ var L = function(a){ return (Array.isArray(a) ? a : []).map(function(s){ return S(s).slice(0, 80); }).filter(Boolean).slice(0, 10); };   // v463: dados da FISPQ (seções 3, 9 e 10)
+      o.fispq = { ph_produto:S(f.ph).slice(0, 80), densidade:S(f.densidade).slice(0, 60), solubilidade_agua:S(f.solubilidade).slice(0, 120), ponto_fulgor:S(f.pontoFulgor).slice(0, 60), inflamavel:!!f.inflamavel, corrosivo:!!f.corrosivo, oxidante:!!f.oxidante, solventes:L(f.solventes), materiais_incompativeis:L(f.incompativeis), reacoes_perigosas:S(f.reacoes).slice(0, 220), obs_mistura:S(f.obsMistura).slice(0, 220) }; }
+    return o; }).filter(function(x){ return x.produto; });
   if (prods.length < 2) return { erro:'mande pelo menos 2 produtos' };
   var nomes = prods.map(function(x){ return x.produto; });
   var system = 'Você é engenheiro(a) agrônomo(a) especialista em tecnologia de aplicação e mistura de tanque de defensivos, fertilizantes foliares e adjuvantes no Brasil. Avalie a compatibilidade FÍSICA (floculação, precipitação, separação, espuma, entupimento) e QUÍMICA (hidrólise por pH, degradação, perda de efeito, fitotoxicidade) da calda descrita, usando as fichas das bulas enviadas (formulação, ingredientes ativos, pH ideal, observações de compatibilidade) e o conhecimento técnico. ' +
+    'Quando um produto trouxer "fispq" (dados da FISPQ: pH do produto, solubilidade, solventes, materiais incompatíveis, reatividade), use-os como fonte principal para a compatibilidade física e química e cite-os no motivo. ' +
     'Avalie primeiro a CALDA COMPLETA como um conjunto (todos os produtos juntos, nas doses e no volume de calda informados: carga total de formulações, óleo + fungicidas, número de produtos, pH resultante, condições de aplicação), e só depois cada par. ' +
     'Responda SOMENTE com JSON válido, sem markdown: {"veredito":"aprovada|cuidados|nao_recomendada","risco":"baixo|medio|alto","resumo":"veredito da calda inteira em até 220 caracteres, linguagem simples e direta","pontos":["até 5 pontos-chave da calda inteira (o que pesa a favor e contra), até 140 caracteres cada"],"jarra":"o que observar no teste da jarra desta calda, até 160 caracteres","pares":[{"a":"produto","b":"produto","risco":"baixo|medio|alto","motivo":"até 160 caracteres","fazer":"o que fazer, até 160 caracteres"}],"ordem":["nome de cada produto na ordem de adição no tanque"],"ph":"faixa de pH recomendada para a calda e como corrigir, até 120 caracteres","avisos":["até 3 avisos curtos"]}. ' +
     '"veredito": aprovada = pode misturar normalmente; cuidados = pode misturar seguindo os cuidados listados; nao_recomendada = aplicar separado ou trocar produto. ' +
@@ -666,6 +670,52 @@ function _misturaIaSaneia_(d, nomes){ d = d && typeof d === 'object' ? d : {};
   var veredito = /nao|separad|reprov/.test(vs) ? 'nao_recomendada' : /cuidado|ressalva|restri|atenc/.test(vs) ? 'cuidados' : /aprov|ok|viavel|normal/.test(vs) ? 'aprovada' : (rg === 'alto' ? 'nao_recomendada' : rg === 'medio' ? 'cuidados' : 'aprovada');
   var pontos = (Array.isArray(d.pontos) ? d.pontos : []).map(function(s){ return S(s).slice(0, 160); }).filter(Boolean).slice(0, 6);
   return { parecer:{ risco:rg, veredito:veredito, resumo:resumo, pontos:pontos, jarra:S(d.jarra).slice(0, 200), pares:pares, ordem:ordem, ph:S(d.ph).slice(0, 160), avisos:(Array.isArray(d.avisos) ? d.avisos : []).map(function(s){ return S(s).slice(0, 160); }).filter(Boolean).slice(0, 4) } };
+}
+// ===== v463 (Code.gs h): LER A FISPQ EM PDF COM A IA → dados físico-químicos e de reatividade que pesam na mistura de tanque =====
+// payload __fispqIa: { produto, b64 (PDF escolhido no aparelho) | url (link do Drive já anexado na ficha), nome }.
+// Devolve { fispq:{ph, phNum, densidade, solubilidade, viscosidade, pontoFulgor, inflamavel, corrosivo, oxidante, estado,
+// composicao:[{nome, conc, funcao}], solventes:[], incompativeis:[], reacoes, armazenamento, obsMistura}, resumo }.
+// Nada é gravado na planilha: o app guarda em `fq` na ficha da bula (aba BULAS APP, coluna JSON).
+function fispqIa_(p){
+  var key = iaChave_(); if (!key) return { erro:'IA desligada: falta ANTHROPIC_KEY nas Propriedades do Script' };
+  var produto = S(p && p.produto); if (!produto) return { erro:'produto não informado' };
+  var blob = null;
+  if (p.b64){ try { blob = Utilities.newBlob(Utilities.base64Decode(S(p.b64)), 'application/pdf', S(p.nome) || 'fispq.pdf'); } catch (e) { return { erro:'PDF ilegível' }; } }
+  else if (p.url){ var m = String(p.url).match(/[-\w]{25,}/); if (!m) return { erro:'o link da FISPQ precisa ser do Drive (anexe o PDF primeiro)' };
+    try { blob = DriveApp.getFileById(m[0]).getBlob(); } catch (e) { return { erro:'não consegui abrir o PDF no Drive: ' + e }; } }
+  else return { erro:'mande o PDF da FISPQ (arquivo) ou o link dela no Drive' };
+  var bytes = blob.getBytes(); if (bytes.length > 20 * 1024 * 1024) return { erro:'PDF grande demais (máximo 20 MB)' };
+  if (!(bytes.length > 4 && bytes[0] === 37 && bytes[1] === 80)) return { erro:'o arquivo não é um PDF' };
+  var b64 = Utilities.base64Encode(bytes);
+  var system = 'Você lê a FISPQ / FDS (Ficha de Informações de Segurança de Produtos Químicos, ABNT NBR 14725 / GHS) de um produto agrícola, em PDF, para o sistema de mistura de tanque de uma fazenda. Extraia só o que pesa na compatibilidade da calda: seção 3 (composição), seção 9 (propriedades físico-químicas), seção 10 (estabilidade e reatividade), seção 7 (manuseio e armazenamento) e seção 2 (perigos). ' +
+    'Responda SOMENTE com JSON válido e compacto, sem markdown. Se um campo não existir, deixe vazio, 0, false ou lista vazia. Formato: ' +
+    '{"estado":"líquido|sólido|pó|gel|outro","ph":"pH como está na ficha, com a condição (ex.: 4,5 a 5,5 em solução 1%)","ph_num":0,"densidade":"ex.: 1,12 g/mL a 20 °C","solubilidade":"solubilidade em água como na ficha","viscosidade":"","ponto_fulgor":"ex.: 62 °C ou não inflamável","inflamavel":false,"corrosivo":false,"oxidante":false,' +
+    '"composicao":[{"nome":"","conc":"","funcao":"ingrediente ativo|solvente|tensoativo|outro"}],"solventes":["solventes presentes, ex.: xileno, nafta aromática, água"],"incompativeis":["materiais incompatíveis da seção 10, um por item, ex.: agentes oxidantes fortes"],"reacoes":"reações perigosas e condições a evitar, até 200 caracteres","armazenamento":"incompatibilidades de armazenamento, até 120 caracteres","obs_mistura":"qualquer frase da ficha sobre mistura, compatibilidade ou pH da calda, até 200 caracteres"}. ' +
+    'ph_num = valor médio numérico do pH (0 se não houver). Não invente: copie o que está na ficha.';
+  var doc = { type:'document', source:{ type:'base64', media_type:'application/pdf', data:b64 } }, pergunta = 'Extraia os dados desta FISPQ. O produto no sistema chama-se "' + produto.replace(/"/g, '') + '".';
+  var payload = { model:IA_MODELO, max_tokens:2500, system:system, messages:[{ role:'user', content:[doc, { type:'text', text:pergunta }] }] };
+  var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
+  catch (e) { return { erro:'IA sem resposta: ' + e }; }
+  var code = resp.getResponseCode(), body = resp.getContentText();
+  if (code !== 200){ var em = ''; try { em = JSON.parse(body).error.message; } catch (e2) {} return { erro:'IA recusou (HTTP ' + code + '): ' + (em || body).slice(0, 200) }; }
+  var j; try { j = JSON.parse(body); } catch (e3) { return { erro:'IA respondeu fora do formato' }; }
+  var texto = ((j.content || []).map(function(c){ return c.text || ''; }).join('')).replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim(); texto = texto.slice(texto.indexOf('{'));
+  var d; try { d = JSON.parse(texto.slice(0, texto.lastIndexOf('}') + 1)); } catch (e4) { d = _jsonRepara_(texto); }
+  if (!d) return { erro:'IA respondeu fora do formato' };
+  return _fispqIaSaneia_(d);
+}
+// só aceita o que faz sentido: textos curtos, listas até 12 itens, pH numérico entre 0 e 14
+function _fispqIaSaneia_(d){ d = d && typeof d === 'object' ? d : {};
+  var lista = function(a, n){ return (Array.isArray(a) ? a : []).map(function(x){ return S(typeof x === 'string' ? x : (x && x.nome) || '').slice(0, 80); }).filter(Boolean).slice(0, n || 12); };
+  var bool = function(v){ return v === true || /^(true|sim|yes|1)$/i.test(S(v)); };
+  var phNum = _numIa_(S(d.ph_num).replace(/[^\d.,]/g, '')); if (!(phNum > 0 && phNum <= 14)){ var mm = S(d.ph).replace(/\d+(?:[.,]\d+)?\s*%/g, '').match(/\d+(?:[.,]\d+)?/g); phNum = 0; if (mm && mm.length){ var vals = mm.slice(0, 2).map(function(x){ return +String(x).replace(',', '.'); }).filter(function(x){ return x > 0 && x <= 14; }); if (vals.length) phNum = Math.round((vals.reduce(function(a, b){ return a + b; }, 0) / vals.length) * 10) / 10; } }
+  var comp = (Array.isArray(d.composicao) ? d.composicao : []).map(function(x){ x = x || {}; return { nome:S(x.nome).slice(0, 80), conc:S(x.conc).slice(0, 30), funcao:S(x.funcao).slice(0, 30) }; }).filter(function(x){ return x.nome; }).slice(0, 12);
+  var fq = { estado:S(d.estado).slice(0, 20), ph:S(d.ph).slice(0, 80), phNum:phNum, densidade:S(d.densidade).slice(0, 60), solubilidade:S(d.solubilidade).slice(0, 120), viscosidade:S(d.viscosidade).slice(0, 60), pontoFulgor:S(d.ponto_fulgor).slice(0, 60),
+    inflamavel:bool(d.inflamavel), corrosivo:bool(d.corrosivo), oxidante:bool(d.oxidante), composicao:comp, solventes:lista(d.solventes, 10), incompativeis:lista(d.incompativeis, 12), reacoes:S(d.reacoes).slice(0, 220), armazenamento:S(d.armazenamento).slice(0, 140), obsMistura:S(d.obs_mistura).slice(0, 220) };
+  var tem = fq.ph || fq.densidade || fq.solubilidade || fq.incompativeis.length || fq.solventes.length || comp.length || fq.reacoes;
+  if (!tem) return { erro:'a IA não encontrou dados de FISPQ no PDF (é mesmo uma FISPQ?)' };
+  var resumo = [fq.ph ? 'pH ' + fq.ph : '', fq.solubilidade ? 'solubilidade: ' + fq.solubilidade.slice(0, 40) : '', fq.incompativeis.length ? fq.incompativeis.length + ' incompatível(is)' : '', fq.solventes.length ? 'solventes: ' + fq.solventes.slice(0, 3).join(', ') : ''].filter(Boolean).join(' · ');
+  return { fispq:fq, resumo:resumo };
 }
 // baixa um PDF (bula / FISPQ) de um LINK da web e guarda na pasta "Bulas" — o navegador do app não consegue
 // baixar de outros sites (CORS); a planilha consegue. Só aceita PDF de verdade (começa com "%PDF") até 15 MB.
@@ -3378,7 +3428,7 @@ var MOD_DADOS = {
 // quem pode GRAVAR cada tipo (payload __x) — módulos
 var GRAVA_MOD = { __precos:['precos'], __flatPrecos:['precos'], __entradas:['admin'], __entrada:['admin'], __saida:['campo','planejamento'], __titulo:['admin'], __cadFin:['admin'], __baixa:['admin'], __finArquivo:['admin'], __concilia:['admin'], __bancoIa:['admin'], __fechamento:['admin'], __maqCad:['maquinas','planejamento'], __conjunto:['planejamento','maquinas','campo'], __abastecimento:['maquinas','campo'], __osMaq:['maquinas'], __checklist:['maquinas','campo'],
   __tarefas:['tarefas','campo','planejamento'], __realizado:['campo','planejamento','tarefas'], __result:['planejamento'], __opplan:['planejamento','campo'],
-  __limites:['campo','planejamento'], __experimentos:['campo','planejamento'], __afericao:['campo','planejamento'], __stand:['campo','planejamento'], __ocorrencia:['campo','planejamento'], __monit:['campo','planejamento'], __campoFoto:['campo','planejamento','maquinas'], __bula:['precos','planejamento','campo'], __bulaArquivo:['precos','planejamento','campo'], __bulaBaixar:['precos','planejamento','campo'], __bulaIa:['precos','planejamento','campo'], __vozIa:['maquinas','campo','planejamento'], __vozAudio:['maquinas','campo','planejamento'], __assistenteIa:['planejamento','campo','precos','admin','tarefas','maquinas'], __misturaIa:['campo','planejamento','precos'], __safraFecho:['planejamento','admin'], __bens:['planejamento','admin'], __atividades:['planejamento','admin'], __transferencia:['planejamento','campo','admin'], __movAvulso:['planejamento','campo','admin'], __contagem:['planejamento','admin'], __renomearProduto:['admin'], __mistura:['campo','planejamento'], __produtividade:['campo','planejamento'], __nfeClassifica:['admin'], __nfeUpload:['admin'], __nfeDepara:['admin'], __nfeReabrir:['admin'], __nfeProdutor:['admin'],
+  __limites:['campo','planejamento'], __experimentos:['campo','planejamento'], __afericao:['campo','planejamento'], __stand:['campo','planejamento'], __ocorrencia:['campo','planejamento'], __monit:['campo','planejamento'], __campoFoto:['campo','planejamento','maquinas'], __bula:['precos','planejamento','campo'], __bulaArquivo:['precos','planejamento','campo'], __bulaBaixar:['precos','planejamento','campo'], __bulaIa:['precos','planejamento','campo'], __fispqIa:['precos','planejamento','campo'], __vozIa:['maquinas','campo','planejamento'], __vozAudio:['maquinas','campo','planejamento'], __assistenteIa:['planejamento','campo','precos','admin','tarefas','maquinas'], __misturaIa:['campo','planejamento','precos'], __safraFecho:['planejamento','admin'], __bens:['planejamento','admin'], __atividades:['planejamento','admin'], __transferencia:['planejamento','campo','admin'], __movAvulso:['planejamento','campo','admin'], __contagem:['planejamento','admin'], __renomearProduto:['admin'], __mistura:['campo','planejamento'], __produtividade:['campo','planejamento'], __nfeClassifica:['admin'], __nfeUpload:['admin'], __nfeDepara:['admin'], __nfeReabrir:['admin'], __nfeProdutor:['admin'],
   __recebimento:['admin'], __pendencia:['admin'], __nfeFoto:['admin'], __nfeVenda:['admin'], __recomLink:['campo','planejamento'], __recom:['campo','planejamento','admin'], __manutAjuste:['admin','maquinas'] };   // v443: peças das notas também pelo módulo Máquinas   // v401   // Receber nota é só do Administrativo
 // edições de campo (lista) — por tipo; o que não está aqui é só do Planejamento
 var EDIT_MOD = { estoque:['admin','planejamento'], pedido:['admin','planejamento'], custoIni:['admin','planejamento'], preco:['precos','planejamento'], addprod:['precos','planejamento'],
@@ -3535,8 +3585,8 @@ function cacheGen_(k){ try { return CacheService.getScriptCache().get(k) || ''; 
 function cacheNovaGen_(keys){ try { var o = {}, g = String(Date.now()) + Math.random(); keys.forEach(function(k){ o[k] = g; }); CacheService.getScriptCache().putAll(o, 21600); } catch (e) {} }
 // que chaves do pacote APP cada gravação (payload __x) muda. Fora da lista = todas (seguro). [] = nenhuma (login, fotos, link curto…)
 var NFE_KEYS_ = ['nfe_resumo','nfe_estados','movimentacao','compras_app','depara_nfe','financeiro','manutencao','vendas','abast_app'];   // v429: diesel da nota mexe no tanque   // financeiro: classificar/cancelar nota mexe nos títulos
-var SEM_TRAVA_ = { __campoFoto:1, __bulaArquivo:1, __bulaBaixar:1, __nfeFoto:1, __finArquivo:1, __bancoIa:1, __bulaIa:1, __misturaIa:1 };   // só Drive/UrlFetch: não precisam da trava de gravação · v351: leitura da bula (rede) · v357: parecer da mistura
-var APP_INVALIDA_ = { __login:[], __trocarPin:[], __usuarios:[], __recomLink:[], __campoFoto:[], __bulaArquivo:[], __bulaBaixar:[], __nfeFoto:[], __bulaIa:['catalogo_extra'], __vozIa:[], __vozAudio:[], __assistenteIa:[], __misturaIa:[],
+var SEM_TRAVA_ = { __campoFoto:1, __bulaArquivo:1, __bulaBaixar:1, __nfeFoto:1, __finArquivo:1, __bancoIa:1, __bulaIa:1, __fispqIa:1, __misturaIa:1 };   // só Drive/UrlFetch: não precisam da trava de gravação · v351: leitura da bula (rede) · v357: parecer da mistura
+var APP_INVALIDA_ = { __login:[], __trocarPin:[], __usuarios:[], __recomLink:[], __campoFoto:[], __bulaArquivo:[], __bulaBaixar:[], __nfeFoto:[], __bulaIa:['catalogo_extra'], __fispqIa:[], __vozIa:[], __vozAudio:[], __assistenteIa:[], __misturaIa:[],
   __retorno:['retornos'], __entradas:['movimentacao','compras_app'], __entrada:['movimentacao','compras_app'], __saida:['movimentacao'],
   __tarefas:['tarefas_app'], __realizado:['realizado_app'], __result:['result_app'], __nfeDepara:['depara_nfe'],
   __nfeClassifica:NFE_KEYS_, __nfeUpload:NFE_KEYS_, __recebimento:NFE_KEYS_, __pendencia:NFE_KEYS_, __nfeReabrir:NFE_KEYS_, __nfeProdutor:NFE_KEYS_, __nfeVenda:NFE_KEYS_, __manutAjuste:['manutencao','depara_nfe'],   // v443
@@ -3583,7 +3633,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-g';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-h';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3877,6 +3927,10 @@ function gravaUm_(payload, acc, cfg, out){
       var bi = bulaIa_(payload.__bulaIa);   // grava CATÁLOGO EXTRA → invalida só catalogo_extra (APP_INVALIDA_)
       if (bi && !bi.erro){ out.ok = 1; out.bula = bi.bula; out.extra = bi.extra; out.resumo = bi.resumo; if (bi.aviso) out.msgs.push(bi.aviso); }
       else { out.fail = 1; out.msgs.push('bula: ' + ((bi && bi.erro) || 'não li')); }
+    } else if (payload && payload.__fispqIa){         // v463: lê a FISPQ em PDF com a IA → dados para a mistura (o app guarda na ficha da bula)
+      var fqi = fispqIa_(payload.__fispqIa);
+      if (fqi && !fqi.erro){ out.ok = 1; out.fispq = fqi.fispq; out.resumo = fqi.resumo; }
+      else { out.fail = 1; out.msgs.push('FISPQ: ' + ((fqi && fqi.erro) || 'não li')); }
     } else if (payload && payload.__recom){   // v401: recomendações compartilhadas — mapa id → registro (merge por _u; del = apagada)
       var rc1 = writeMapApp(RECOM_APP_SHEET, payload.__recom); out.ok = rc1.rows;
     } else if (payload && payload.__atividades){   // v438: safras, atividades e safra de origem das vendas — mapa id → registro (merge por _u; del = apagado)
