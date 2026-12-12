@@ -644,15 +644,31 @@ function misturaIa_(p){
     '"veredito": aprovada = pode misturar normalmente; cuidados = pode misturar seguindo os cuidados listados; nao_recomendada = aplicar separado ou trocar produto. ' +
     'Use exatamente os nomes de produto recebidos. Inclua em "pares" TODOS os pares; se um par não tem problema conhecido, risco "baixo" com motivo curto. Quando faltar informação (formulação ou ativo desconhecidos), diga isso no motivo e não invente. Não há garantia sem teste da jarra: lembre isso em "avisos".';
   var dados = { cultura:S(p.cultura).slice(0, 60), alvo:S(p.alvo).slice(0, 80), volume_calda_L_ha:N(p.calda), adjuvante_ph_informado:S(p.adjuvante).slice(0, 120), produtos:prods, avisos_das_regras_do_app:(Array.isArray(p.regras) ? p.regras : []).slice(0, 12).map(function(s){ return S(s).slice(0, 240); }), historico_na_fazenda:S(p.historico).slice(0, 300) };
-  var payload = { model:IA_MODELO, max_tokens:3500, system:system, messages:[{ role:'user', content:JSON.stringify(dados) }] };
-  var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
-  catch (e) { return { erro:'IA sem resposta: ' + e }; }
-  var code = resp.getResponseCode(), body = resp.getContentText();
-  if (code !== 200) return { erro:'IA recusou (HTTP ' + code + '): ' + body.slice(0, 160) };
-  var d; try { var j = JSON.parse(body), texto = ((j.content || []).map(function(c){ return c.text || ''; }).join('')).replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim(); d = JSON.parse(texto.slice(texto.indexOf('{'), texto.lastIndexOf('}') + 1)); }
-  catch (e) { return { erro:'IA respondeu fora do formato' }; }
+  // v464 (Code.gs i): resposta cresce com o nº de pares (7 produtos = 21 pares) — limite de saída proporcional, JSON cortado é
+  // reparado (_jsonRepara_) e, se ainda assim não der, segunda chamada compacta (só pares com risco médio/alto, textos curtos).
+  var nPar = prods.length * (prods.length - 1) / 2, maxTok = Math.min(12000, 2500 + 450 * nPar);
+  var chamada = function(sys, mt){   // devolve { d, cortada } ou { erro }
+    var payload = { model:IA_MODELO, max_tokens:mt, system:sys, messages:[{ role:'user', content:JSON.stringify(dados) }] };
+    var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
+    catch (e) { return { erro:'IA sem resposta: ' + e }; }
+    var code = resp.getResponseCode(), body = resp.getContentText();
+    if (code !== 200){ var em = ''; try { em = JSON.parse(body).error.message; } catch (e2) {} return { erro:'IA recusou (HTTP ' + code + '): ' + (em || body).slice(0, 160) }; }
+    var j; try { j = JSON.parse(body); } catch (e3) { return { erro:'IA respondeu fora do formato (resposta ilegível)' }; }
+    var texto = ((j.content || []).map(function(c){ return c.text || ''; }).join('')).replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim(); texto = texto.slice(texto.indexOf('{'));
+    var d; try { d = JSON.parse(texto.slice(0, texto.lastIndexOf('}') + 1)); } catch (e4) { d = _jsonRepara_(texto); }
+    var cortada = j.stop_reason === 'max_tokens';
+    if (!d) return { erro:cortada ? 'resposta da IA cortada no limite de tamanho (' + mt + ' tokens, ' + nPar + ' pares)' : 'IA respondeu fora do formato (' + texto.slice(0, 60).replace(/\s+/g, ' ') + '…)', cortada:cortada };
+    return { d:d, cortada:cortada };
+  };
+  var c1 = chamada(system, maxTok), d = c1.d, aviso = '';
+  if (!d){
+    var systemCurto = system.replace('Inclua em "pares" TODOS os pares; se um par não tem problema conhecido, risco "baixo" com motivo curto.', 'Em "pares" liste SÓ os pares com risco medio ou alto (omita os de risco baixo), com "motivo" e "fazer" de até 90 caracteres.');
+    var c2 = chamada(systemCurto, 4000);
+    if (!c2.d) return { erro:c1.erro + ' · 2ª tentativa compacta: ' + c2.erro };
+    d = c2.d; aviso = 'Calda com muitos produtos: a IA listou só os pares com risco médio ou alto (' + c1.erro + ').';
+  } else if (c1.cortada) aviso = 'A resposta da IA foi cortada no fim: a lista de pares pode estar incompleta.';
   var r = _misturaIaSaneia_(d, nomes); if (r.erro) return r;
-  r.parecer.modelo = IA_MODELO;
+  r.parecer.modelo = IA_MODELO; if (aviso) r.aviso = aviso;
   return r;
 }
 // só aceita o que faz sentido: risco em {baixo, medio, alto}; pares e ordem só com os produtos enviados; textos curtos
@@ -3633,7 +3649,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-h';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-i';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3959,7 +3975,7 @@ function gravaUm_(payload, acc, cfg, out){
       if (va && !va.erro){ out.ok = 1; out.texto = va.texto; out.campos = va.campos || null; } else { out.fail = 1; out.msgs.push('áudio: ' + ((va && va.erro) || 'sem resposta')); }
     } else if (payload && payload.__misturaIa){       // v357: parecer da IA sobre a compatibilidade da calda (nada gravado na planilha)
       var mx = misturaIa_(payload.__misturaIa);
-      if (mx && !mx.erro){ out.ok = 1; out.parecer = mx.parecer; } else { out.fail = 1; out.msgs.push('mistura: ' + ((mx && mx.erro) || 'sem parecer')); }
+      if (mx && !mx.erro){ out.ok = 1; out.parecer = mx.parecer; if (mx.aviso) out.msgs.push(mx.aviso); } else { out.fail = 1; out.msgs.push('mistura: ' + ((mx && mx.erro) || 'sem parecer')); }
     } else if (payload && payload.__bulaArquivo){     // bula / FISPQ em PDF → Drive (pasta "Bulas")
       out.arquivo = bulaArquivo_(payload.__bulaArquivo); out.ok = out.arquivo && out.arquivo.url ? 1 : 0; semCache = true;
       if (!out.ok){ out.fail = 1; out.msgs.push('bula: ' + ((out.arquivo && out.arquivo.erro) || 'não gravou no Drive')); }   // v326: motivo no log do app
