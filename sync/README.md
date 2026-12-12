@@ -349,6 +349,14 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Rótulo de fertilizante / adjuvante (v467 · Code.gs 2026.12.02-j)
+
+- `__bulaIa` aceita `tipo:"rotulo"`: `bulaIa_` usa um prompt de rótulo / ficha técnica (nutrientes e componentes como
+  `ingredientes`, registro MAPA em texto, natureza física, densidade, `ph_produto`, doses por cultura, obs de
+  mistura), 6000 tokens. `_bulaIaSaneia_(d, produto, rotulo)`: sem exigir ingrediente ativo; formulação pela
+  natureza física quando falta; devolve `fqRotulo {ph, phNum, densidade, estado, obsMistura, fonte:"rótulo"}`, que o
+  app guarda em `fq` quando não há FISPQ. Bula sem ingrediente ativo é relida automaticamente como rótulo (aviso).
+
 ### Parecer cortado em caldas grandes (v464 · Code.gs 2026.12.02-i)
 
 - `misturaIa_`: `max_tokens` = 2500 + 450 por par (máx. 12000); JSON cortado passa por `_jsonRepara_`; se ainda

@@ -499,7 +499,14 @@ function bulaIa_(p){
     '"culturas":[{"cultura":"nome da cultura como na bula","alvos":["nome comum do alvo"],"dose_min":0,"dose_max":0,"dose_un":"ex.: L/ha, mL/ha, g/ha, kg/ha, mL/100 kg de sementes","volume_calda":"ex.: 100 a 200 L/ha","carencia_dias":0,"num_aplicacoes":"","intervalo_dias":""}],' +
     '"obs":"compatibilidade, mistura, restrições — até 300 caracteres"}. Liste todas as culturas da tabela de indicações (até 30) e, em cada uma, até 15 alvos pelo NOME COMUM (sem nome científico; priorize os principais). Dose na unidade da bula (produto comercial, não ingrediente ativo). Carência em dias por cultura ("sem restrição" = 0).';
   var systemCurto = 'Você lê a BULA (rótulo) de um agrotóxico registrado no Brasil, em PDF. Responda SOMENTE com JSON válido e compacto, sem markdown. Formato: {"marca":"","registro":"só dígitos","titular":"","ingredientes":[{"nome":"","grupo_quimico":"","conc":""}],"classe":"","formulacao":"","tox_categoria":"","tox_texto":"","ambiental":"","grupo_resistencia":"","modo_acao":"","ph_calda":"","reentrada_horas":0,"embalagens":[],"culturas":[{"cultura":"","alvos":[],"dose_min":0,"dose_max":0,"dose_un":"","volume_calda":"","carencia_dias":0}],"obs":""}. Em culturas, liste só as 8 principais, SEM alvos (alvos:[]), com dose e carência.';
-  var doc = { type:'document', source:{ type:'base64', media_type:'application/pdf', data:b64 } }, pergunta = 'Extraia os dados desta bula. O produto no sistema chama-se "' + produto.replace(/"/g, '') + '".';
+  // v467 (Code.gs j): RÓTULO / FICHA TÉCNICA de fertilizante, adjuvante, inoculante ou bioestimulante (sem ingrediente ativo de agrotóxico)
+  var systemRotulo = 'Você lê o RÓTULO ou a FICHA TÉCNICA de um fertilizante (foliar, mineral, organomineral, bioestimulante), adjuvante, inoculante ou produto biológico registrado no Brasil (MAPA), em PDF, para o sistema de uma fazenda de grãos. Responda SOMENTE com JSON válido e compacto, sem markdown. Números com ponto decimal. Se um campo não existir, deixe vazio, 0 ou lista vazia. ' +
+    'Formato: {"marca":"nome comercial","registro":"registro no MAPA como está no rótulo (ex.: SP-12345 10000-1)","titular":"empresa","ingredientes":[{"nome":"nutriente ou componente, ex.: Nitrogênio (N), Enxofre (S), Zinco (Zn), Boro (B), extrato de algas, L-aminoácidos","grupo_quimico":"fonte, ex.: sulfato, nitrato, quelato EDTA","conc":"garantia, ex.: 8% m/v ou 80 g/L"}],' +
+    '"classe":"Fertilizante|Adjuvante|Inoculante|Bioestimulante|Outro","formulacao":"ex.: SL - líquido solúvel, SC - suspensão concentrada, pó solúvel","natureza_fisica":"fluido|sólido","densidade":"ex.: 1,25 g/mL","ph_produto":"pH do produto como no rótulo","ph_calda":"pH recomendado da calda, se houver","embalagens":["ex.: 20 L"],' +
+    '"culturas":[{"cultura":"","alvos":[],"dose_min":0,"dose_max":0,"dose_un":"ex.: L/ha, mL/ha, kg/ha","volume_calda":"","carencia_dias":0,"num_aplicacoes":"","intervalo_dias":"","epoca":"estádio ou momento de aplicação"}],"obs":"compatibilidade, mistura e restrições (ex.: não misturar com produtos alcalinos, cálcio, cobre; fazer teste de compatibilidade) — até 300 caracteres"}. ' +
+    'Liste todos os nutrientes garantidos e os componentes declarados (algas, aminoácidos, ácidos húmicos…). Doses na unidade do rótulo. Carência de fertilizante costuma ser 0.';
+  var rotulo = S(p.tipo) === 'rotulo';
+  var doc = { type:'document', source:{ type:'base64', media_type:'application/pdf', data:b64 } }, pergunta = (rotulo ? 'Extraia os dados deste rótulo / ficha técnica.' : 'Extraia os dados desta bula.') + ' O produto no sistema chama-se "' + produto.replace(/"/g, '') + '".';
   var chamada = function(sys, maxTok){   // devolve { d } ou { erro }
     var payload = { model:IA_MODELO, max_tokens:maxTok, system:sys, messages:[{ role:'user', content:[doc, { type:'text', text:pergunta }] }] };
     var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
@@ -514,33 +521,44 @@ function bulaIa_(p){
     if (j.stop_reason === 'max_tokens') d._cortada = true;
     return { d:d };
   };
-  var c1 = chamada(system, 12000), d = c1.d, aviso = '';
-  if (!d){ var c2 = chamada(systemCurto, 4000); if (!c2.d) return { erro:c1.erro + ' (tentei de novo só com a ficha: ' + c2.erro + ')' }; d = c2.d; aviso = 'Bula extensa: a IA preencheu a ficha e as doses das principais culturas, sem a lista de alvos (' + c1.erro + ').'; }
+  var c1 = chamada(rotulo ? systemRotulo : system, rotulo ? 6000 : 12000), d = c1.d, aviso = '';
+  if (!d){ var c2 = chamada(rotulo ? systemRotulo : systemCurto, 4000); if (!c2.d) return { erro:c1.erro + ' (tentei de novo só com a ficha: ' + c2.erro + ')' }; d = c2.d; aviso = rotulo ? '' : 'Bula extensa: a IA preencheu a ficha e as doses das principais culturas, sem a lista de alvos (' + c1.erro + ').'; }
   else if (d._cortada) aviso = 'Bula extensa: a lista de culturas/alvos pode ter ficado incompleta.';
-  var r = _bulaIaSaneia_(d, produto); if (r.erro) return r; if (aviso) r.aviso = aviso;
+  var r = _bulaIaSaneia_(d, produto, rotulo);
+  if (r.erro && !rotulo && /ingrediente ativo/.test(r.erro)){   // v467: bula sem ingrediente ativo → deve ser rótulo de fertilizante/adjuvante: lê de novo como rótulo
+    var c3 = chamada(systemRotulo, 6000); if (c3.d){ var r3 = _bulaIaSaneia_(c3.d, produto, true); if (!r3.erro){ r = r3; rotulo = true; aviso = 'O PDF não é bula de agrotóxico: foi lido como rótulo de fertilizante / adjuvante.'; } } }
+  if (r.erro) return r; if (aviso) r.aviso = aviso;
   try { var ex = {}; ex[r.extra.key] = r.extra; var lkx = LockService.getScriptLock(); if (!lkx.tryLock(8000)) throw new Error('planilha ocupada'); try { writeMapApp(CATEXTRA_SHEET, ex); } finally { lkx.releaseLock(); } } catch (e) { r.aviso = (r.aviso ? r.aviso + ' · ' : '') + 'catálogo extra não gravado: ' + e; }   // v429: grava com a trava (o resto da leitura da bula roda fora dela)
   return r;
 }
 // só aceita o que faz sentido; monta a ficha (campos de BULA_CAMPOS do app) e o registro do catálogo (formato do produtos.json)
-function _bulaIaSaneia_(d, produto){ d = d && typeof d === 'object' ? d : {};
+function _bulaIaSaneia_(d, produto, rotulo){ d = d && typeof d === 'object' ? d : {};
   var num = function(v){ return _numIa_(S(v).replace(/[^\d.,\-]/g, '')); };   // v429: "0.5" é meio, não cinco (ponto decimal do prompt)
   var ings = (Array.isArray(d.ingredientes) ? d.ingredientes : []).map(function(x){ x = x || {}; return { nome:S(x.nome).slice(0, 80), grupo:S(x.grupo_quimico).slice(0, 60), conc:S(x.conc).slice(0, 30) }; }).filter(function(x){ return x.nome; });
-  if (!ings.length) return { erro:'a IA não encontrou o ingrediente ativo na bula' };
+  if (!ings.length && !rotulo) return { erro:'a IA não encontrou o ingrediente ativo na bula' };
+  if (rotulo && !ings.length && !S(d.classe) && !(Array.isArray(d.culturas) && d.culturas.length)) return { erro:'a IA não encontrou composição, classe nem doses no rótulo' };
   var culturas = (Array.isArray(d.culturas) ? d.culturas : []).map(function(c){ c = c || {}; return { cultura:S(c.cultura).slice(0, 60), alvos:(Array.isArray(c.alvos) ? c.alvos : []).map(function(a){ if (typeof a === 'string') return [S(a).slice(0, 80), '']; a = a || {}; return [S(a.alvo).slice(0, 80), S(a.nome_cientifico).slice(0, 80)]; }).filter(function(a){ return a[0]; }),   // v382: alvo pode vir só como texto
       doseMin:num(c.dose_min), doseMax:num(c.dose_max), doseUn:S(c.dose_un).slice(0, 30), calda:S(c.volume_calda).slice(0, 60), carencia:num(c.carencia_dias), nApl:S(c.num_aplicacoes).slice(0, 30), intervalo:S(c.intervalo_dias).slice(0, 30) }; }).filter(function(c){ return c.cultura; });
   var dmin = 0, dmax = 0, dun = '', car = null; culturas.forEach(function(c){ if (c.doseMin > 0 && (!dmin || c.doseMin < dmin)) dmin = c.doseMin; if (c.doseMax > dmax) dmax = c.doseMax; if (!dun && c.doseUn) dun = c.doseUn; if (c.carencia > 0 && (car == null || c.carencia > car)) car = c.carencia; });
   var toxCat = S(d.tox_categoria).replace(/\D/g, '').slice(0, 1), toxTxt = S(d.tox_texto).slice(0, 80), tox = toxCat ? (toxCat + (toxTxt ? ' — ' + toxTxt : '')) : toxTxt;
-  var reg = S(d.registro).replace(/\D/g, '').slice(0, 8), marca = S(d.marca).slice(0, 80) || produto, emb = S((d.embalagens || [])[0]), me = emb.match(/^(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)/);
+  var reg = rotulo ? S(d.registro).replace(/\s+/g, ' ').slice(0, 30) : S(d.registro).replace(/\D/g, '').slice(0, 8), marca = S(d.marca).slice(0, 80) || produto, emb = S((d.embalagens || [])[0]), me = emb.match(/^(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)/);
   var ficha = { ia:ings.map(function(x){ return x.nome; }).join(' + '), conc:ings.map(function(x){ return x.conc; }).filter(Boolean).join(' + '), ph:S(d.ph_calda).slice(0, 30), doseMin:dmin || '', doseMax:dmax || '', doseUn:dun,
     carencia:car == null ? '' : car, reentrada:num(d.reentrada_horas) || '', tox:tox, grupo:[S(d.classe), S(d.grupo_resistencia), S(d.modo_acao)].filter(Boolean).join(' · ').slice(0, 120), form:S(d.formulacao).slice(0, 60), reg:reg,
     emb:me ? num(me[1]) : '', embUn:me ? me[2] : '', obs:S(d.obs).slice(0, 300) };
+  if (rotulo){ if (!ficha.form && S(d.natureza_fisica)) ficha.form = /fluid|liq/i.test(S(d.natureza_fisica)) ? 'SL - líquido' : 'pó / granulado'; if (!ficha.ph) ficha.ph = S(d.ph_calda).slice(0, 30); }
   var extra = { key:reg ? 'r:' + reg : 'p:' + produto.toUpperCase(), r:reg || ('BULA-' + produto.toUpperCase().replace(/[^A-Z0-9]+/g, '-').slice(0, 30)), m:[marca].concat(marca.toUpperCase() !== produto.toUpperCase() ? [produto] : []), f:ficha.form,
     ia:ings.map(function(x){ return x.nome + (x.grupo ? ' (' + x.grupo + ')' : '') + (x.conc ? ' (' + x.conc + ')' : ''); }).join(' + '), t:S(d.titular).slice(0, 100), c:S(d.classe).slice(0, 40) || 'Outro',
     tox:toxCat ? 'Categoria ' + toxCat + (toxTxt ? ' – ' + toxTxt : '') : toxTxt, amb:S(d.ambiental).slice(0, 80), org:'', ma:S(d.modo_acao).slice(0, 60), cu:culturas.map(function(c){ return c.cultura; }),
     alvos:{}, doses:culturas.map(function(c){ return { cu:c.cultura, min:c.doseMin, max:c.doseMax, un:c.doseUn, calda:c.calda, car:c.carencia, nApl:c.nApl, int:c.intervalo }; }), fonte:'bula lida pela IA', produto:produto, _u:Date.now() };
   culturas.forEach(function(c){ if (c.alvos.length) extra.alvos[c.cultura] = c.alvos; });
   var resumo = ficha.ia + (reg ? ' · reg. ' + reg : '') + ' · ' + culturas.length + ' cultura(s), ' + culturas.reduce(function(s, c){ return s + c.alvos.length; }, 0) + ' alvo(s)';
-  return { bula:ficha, extra:extra, resumo:resumo };
+  var out = { bula:ficha, extra:extra, resumo:resumo };
+  if (rotulo){   // v467: pH e densidade do produto (rótulo) valem para a mistura como se viessem da FISPQ (o app guarda em fq se não houver FISPQ)
+    var phP = S(d.ph_produto).slice(0, 80), mm = phP.replace(/\d+(?:[.,]\d+)?\s*%/g, '').match(/\d+(?:[.,]\d+)?/g), phN = 0;
+    if (mm && mm.length){ var vals = mm.slice(0, 2).map(function(x){ return +String(x).replace(',', '.'); }).filter(function(x){ return x > 0 && x <= 14; }); if (vals.length) phN = Math.round((vals.reduce(function(a, b){ return a + b; }, 0) / vals.length) * 10) / 10; }
+    out.fqRotulo = { ph:phP, phNum:phN, densidade:S(d.densidade).slice(0, 60), estado:S(d.natureza_fisica).slice(0, 20), obsMistura:S(d.obs).slice(0, 220), fonte:'rótulo' };
+    out.resumo = ficha.ia + (reg ? ' · reg. ' + reg : '') + (phP ? ' · pH ' + phP : '') + ' · ' + culturas.length + ' cultura(s)'; }
+  return out;
 }
 // ===== v357: PARECER DA IA SOBRE A MISTURA DE TANQUE (compatibilidade da calda) =====
 // ===== v421: LANÇAMENTO POR VOZ — payload __vozIa: { texto, maquinas:[{id, nome, grupo}] } → { campos:{tipo, maq, hor, litros, comb, origem, valor, desc} } =====
@@ -3649,7 +3667,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-i';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-j';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3941,7 +3959,7 @@ function gravaUm_(payload, acc, cfg, out){
       if (out.arquivo && out.arquivo.url) out.ok = 1; else { out.fail = 1; out.msgs.push((out.arquivo && out.arquivo.erro) || 'não baixou'); }
     } else if (payload && payload.__bulaIa){          // v351: lê a bula em PDF com a IA → campos da ficha + CATÁLOGO EXTRA
       var bi = bulaIa_(payload.__bulaIa);   // grava CATÁLOGO EXTRA → invalida só catalogo_extra (APP_INVALIDA_)
-      if (bi && !bi.erro){ out.ok = 1; out.bula = bi.bula; out.extra = bi.extra; out.resumo = bi.resumo; if (bi.aviso) out.msgs.push(bi.aviso); }
+      if (bi && !bi.erro){ out.ok = 1; out.bula = bi.bula; out.extra = bi.extra; out.resumo = bi.resumo; if (bi.fqRotulo) out.fqRotulo = bi.fqRotulo; if (bi.aviso) out.msgs.push(bi.aviso); }
       else { out.fail = 1; out.msgs.push('bula: ' + ((bi && bi.erro) || 'não li')); }
     } else if (payload && payload.__fispqIa){         // v463: lê a FISPQ em PDF com a IA → dados para a mistura (o app guarda na ficha da bula)
       var fqi = fispqIa_(payload.__fispqIa);
