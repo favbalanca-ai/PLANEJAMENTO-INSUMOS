@@ -349,6 +349,16 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Veredito da calda inteira (v462 · Code.gs 2026.12.02-g)
+
+- O prompt pede primeiro a avaliação da **calda completa** (todos os produtos, doses e volume) e só depois os
+  pares. Resposta ganha `veredito` (`aprovada` | `cuidados` | `nao_recomendada`), `pontos` (até 5 pontos-chave da
+  calda inteira) e `jarra` (o que observar no teste da jarra); `max_tokens` 3500.
+- `_misturaIaSaneia_`: veredito em texto livre vira uma das 3 opções (não/separado → `nao_recomendada`;
+  cuidado/ressalva → `cuidados`; aprovada/viável → `aprovada`); sem veredito, deriva do risco. `pontos` até 6
+  itens de 160 caracteres; `jarra` até 200. O app mostra o veredito em destaque e trata pareceres antigos (sem
+  veredito) derivando do risco. Nada muda na planilha.
+
 ## Correção: IA recusava com "temperature is deprecated" (v352)
 
 - Os modelos Claude 5 (o app usa `claude-haiku-5-5`) respondem HTTP 400 a qualquer valor de `temperature` diferente do
