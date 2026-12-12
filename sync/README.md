@@ -349,6 +349,13 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Parecer cortado em caldas grandes (v464 · Code.gs 2026.12.02-i)
+
+- `misturaIa_`: `max_tokens` = 2500 + 450 por par (máx. 12000); JSON cortado passa por `_jsonRepara_`; se ainda
+  falhar, 2ª chamada com prompt compacto (só pares com risco médio/alto, textos de até 90 caracteres, 4000 tokens).
+  Erros dizem o motivo (cortada no limite de N tokens / fora do formato com o início do texto). `aviso` vai em
+  `out.msgs` junto com o parecer.
+
 ### FISPQ lida pela IA (v463 · Code.gs 2026.12.02-h)
 
 - `__fispqIa` `{produto, b64 | url (Drive), nome}` (mesmos módulos, sem trava e sem invalidar cache, como `__bulaIa`)
