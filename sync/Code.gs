@@ -557,6 +557,7 @@ function _bulaIaSaneia_(d, produto, rotulo){ d = d && typeof d === 'object' ? d 
     var phP = S(d.ph_produto).slice(0, 80), mm = phP.replace(/\d+(?:[.,]\d+)?\s*%/g, '').match(/\d+(?:[.,]\d+)?/g), phN = 0;
     if (mm && mm.length){ var vals = mm.slice(0, 2).map(function(x){ return +String(x).replace(',', '.'); }).filter(function(x){ return x > 0 && x <= 14; }); if (vals.length) phN = Math.round((vals.reduce(function(a, b){ return a + b; }, 0) / vals.length) * 10) / 10; }
     out.fqRotulo = { ph:phP, phNum:phN, densidade:S(d.densidade).slice(0, 60), estado:S(d.natureza_fisica).slice(0, 20), obsMistura:S(d.obs).slice(0, 220), fonte:'rótulo' };
+    out.comp = ings.map(function(x){ return { nome:x.nome, conc:x.conc, grupo:x.grupo }; });   // v469 (Code.gs k): nutrientes e componentes para o cadastro de composição do app
     out.resumo = ficha.ia + (reg ? ' · reg. ' + reg : '') + (phP ? ' · pH ' + phP : '') + ' · ' + culturas.length + ' cultura(s)'; }
   return out;
 }
@@ -3667,7 +3668,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-j';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-k';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3959,7 +3960,7 @@ function gravaUm_(payload, acc, cfg, out){
       if (out.arquivo && out.arquivo.url) out.ok = 1; else { out.fail = 1; out.msgs.push((out.arquivo && out.arquivo.erro) || 'não baixou'); }
     } else if (payload && payload.__bulaIa){          // v351: lê a bula em PDF com a IA → campos da ficha + CATÁLOGO EXTRA
       var bi = bulaIa_(payload.__bulaIa);   // grava CATÁLOGO EXTRA → invalida só catalogo_extra (APP_INVALIDA_)
-      if (bi && !bi.erro){ out.ok = 1; out.bula = bi.bula; out.extra = bi.extra; out.resumo = bi.resumo; if (bi.fqRotulo) out.fqRotulo = bi.fqRotulo; if (bi.aviso) out.msgs.push(bi.aviso); }
+      if (bi && !bi.erro){ out.ok = 1; out.bula = bi.bula; out.extra = bi.extra; out.resumo = bi.resumo; if (bi.fqRotulo) out.fqRotulo = bi.fqRotulo; if (bi.comp) out.comp = bi.comp; if (bi.aviso) out.msgs.push(bi.aviso); }
       else { out.fail = 1; out.msgs.push('bula: ' + ((bi && bi.erro) || 'não li')); }
     } else if (payload && payload.__fispqIa){         // v463: lê a FISPQ em PDF com a IA → dados para a mistura (o app guarda na ficha da bula)
       var fqi = fispqIa_(payload.__fispqIa);

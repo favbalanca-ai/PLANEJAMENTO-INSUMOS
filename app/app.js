@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-468';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-469';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -8786,6 +8786,27 @@ function bulaMapaUsar(r){ const d=AGROFIT.dados, p=d&&d._porReg[r], ov=document.
   const box=document.getElementById('bula-mapa'); if(box) box.innerHTML=`<span class="lim-ok">✔ ${(p.m||[])[0]} (reg. ${esc(p.r)}): ${n} campo(s) preenchido(s) — confira e Salvar.</span>`; }
 // ===== v351: LER A BULA EM PDF COM A IA (planilha, __bulaIa) → preenche a ficha e põe o produto no catálogo (complemento) =====
 let bulaIaLendo=false;
+// ===== v469: composição do fertilizante foliar — cadastro simples de nutrientes e componentes (garantias do rótulo) =====
+const NUT_LISTA=[['N','Nitrogênio (N)','N'],['P','Fósforo (P₂O₅)','P'],['K','Potássio (K₂O)','K'],['Ca','Cálcio (Ca)','Ca'],['Mg','Magnésio (Mg)','Mg'],['S','Enxofre (S)','S'],['B','Boro (B)','B'],['Cu','Cobre (Cu)','Cu'],['Fe','Ferro (Fe)','Fe'],['Mn','Manganês (Mn)','Mn'],['Mo','Molibdênio (Mo)','Mo'],['Zn','Zinco (Zn)','Zn'],['Co','Cobalto (Co)','Co'],['Ni','Níquel (Ni)','Ni'],['Si','Silício (Si)','Si'],
+  ['AA','Aminoácidos (total)','Aminoácidos'],['AAL','L-aminoácidos livres','L-aminoácidos'],['ALG','Extrato de algas','Algas'],['AH','Ácidos húmicos','Á. húmicos'],['AF','Ácidos fúlvicos','Á. fúlvicos'],['CO','Carbono orgânico','C orgânico'],['MO','Matéria orgânica','Mat. orgânica'],['OUT','Outro componente','Outro']];
+const NUT_UN=['% m/v','% m/m','g/L','g/kg'];
+function nutLbl(k){ const n=NUT_LISTA.find(x=>x[0]===k); return n?n[1]:k; }
+function nutCurto(k){ const n=NUT_LISTA.find(x=>x[0]===k); return n?n[2]:k; }
+// "Nitrogênio (N)" / "Zinco (Zn)" / "extrato de algas" → chave da lista; "8% m/v" / "80 g/L" → teor e unidade
+function nutChaveDe(nome){ const n=_agNorm(nome); if(/l-?amino|amino.*livre/.test(n)) return 'AAL'; if(/amino/.test(n)) return 'AA'; if(/alga/.test(n)) return 'ALG'; if(/humic/.test(n)) return 'AH'; if(/fulvic/.test(n)) return 'AF'; if(/carbono org/.test(n)) return 'CO'; if(/materia org/.test(n)) return 'MO';
+  if(/nitrog|\(n\)/.test(n)) return 'N'; if(/fosfor|p2o5|\(p\)/.test(n)) return 'P'; if(/potass|k2o|\(k\)/.test(n)) return 'K'; if(/calcio/.test(n)) return 'Ca'; if(/magnes/.test(n)) return 'Mg'; if(/enxofre|\(s\)/.test(n)) return 'S'; if(/\bboro\b/.test(n)) return 'B'; if(/cobre/.test(n)) return 'Cu'; if(/ferro/.test(n)) return 'Fe'; if(/mangan/.test(n)) return 'Mn'; if(/molibd/.test(n)) return 'Mo'; if(/zinco/.test(n)) return 'Zn'; if(/cobalto/.test(n)) return 'Co'; if(/niquel/.test(n)) return 'Ni'; if(/silic/.test(n)) return 'Si'; return 'OUT'; }
+function nutTeorDe(conc){ const t=String(conc||''); const m=t.match(/\d+(?:[.,]\d+)?/); const v=m?numBR(m[0]):''; const un=/g\s*\/\s*kg/i.test(t)?'g/kg':/g\s*\/\s*l/i.test(t)?'g/L':/m\s*\/\s*m/i.test(t)?'% m/m':'% m/v'; return {v:(v===''||isNaN(v))?'':v, un}; }
+function nutDeIa(lista){ return (lista||[]).map(x=>{ const k=nutChaveDe(x.nome), t=nutTeorDe(x.conc); return {k, nome:k==='OUT'?String(x.nome||'').slice(0,60):'', v:t.v, un:t.un}; }).filter(x=>x.k!=='OUT'||x.nome); }
+function nutResumo(comp){ return (comp||[]).filter(c=>c&&c.k).map(c=>`${c.k==='OUT'?(c.nome||'outro'):nutCurto(c.k)}${c.v!==''&&c.v!=null?` ${fmtDose(c.v)}${String(c.un||'').startsWith('%')?'%':' '+(c.un||'')}`:''}`).join(' + '); }
+function nutRowsHtml(comp){ return (comp||[]).map((c,i)=>`<div class="nut-row" data-nut="${esc(c.k)}"><span class="nut-nome">${c.k==='OUT'?`<input class="txt" data-nut-nome value="${esc(c.nome||'')}" placeholder="nome do componente">`:esc(nutLbl(c.k))}</span><input class="cell" inputmode="decimal" data-nut-v value="${c.v!==''&&c.v!=null?esc(String(c.v).replace('.',',')):''}" placeholder="teor"><select class="sel" data-nut-un>${NUT_UN.map(u=>`<option${u===(c.un||'% m/v')?' selected':''}>${u}</option>`).join('')}</select><button type="button" class="icon-btn" data-act="nutDel" data-i="${i}" title="Tirar">✕</button></div>`).join(''); }
+function nutBoxHtml(comp){ const has=new Set((comp||[]).map(c=>c.k));
+  return `<div class="nut-box" id="nut-box"><div class="nut-h"><b>🌿 Composição do fertilizante</b><small class="mut">garantias do rótulo — toque num nutriente para adicionar; a leitura do rótulo pela IA preenche sozinha</small></div>
+    <div class="nut-chips">${NUT_LISTA.map(([k,l,c])=>`<button type="button" class="chip-f${(has.has(k)&&k!=='OUT')?' on':''}" data-act="nutAdd" data-k="${k}" title="${esc(l)}">${esc(c)}</button>`).join('')}</div>
+    <div class="nut-rows" id="nut-rows">${nutRowsHtml(comp)}</div>
+    <div class="nut-sum mut" id="nut-sum">${(comp||[]).length?esc(nutResumo(comp)):'Nenhum nutriente cadastrado.'}</div></div>`; }
+function nutLer(ov){ ov=ov||document.getElementById('bula-ov'); if(!ov) return null; const rows=[...ov.querySelectorAll('#nut-rows .nut-row')]; if(!rows.length && !ov.querySelector('#nut-box')) return null;
+  return rows.map(r=>{ const k=r.dataset.nut, nomeEl=r.querySelector('[data-nut-nome]'), v=String(r.querySelector('[data-nut-v]').value||'').trim(); return {k, nome:nomeEl?nomeEl.value.trim():'', v:v===''?'':numBR(v), un:r.querySelector('[data-nut-un]').value}; }).filter(c=>c.k&&(c.k!=='OUT'||c.nome||c.v!=='')); }
+function nutSet(comp){ const box=document.getElementById('nut-box'); if(!box) return; box.outerHTML=nutBoxHtml(comp); }
 // v467: fertilizante, adjuvante, biológico e condicionador não têm bula de agrotóxico — a IA lê o RÓTULO / ficha técnica
 function bulaEhRotulo(p){ const P=PROD[p]||{}, b=bulaDe(p)||{}; const t=_agNorm([P.classe, b.grupo, b.form].join(' ')); return /nutri|fertil|foliar|adjuv|biolog|inocul|condicion|bioestim|espalhante|\boleo\b/.test(t); }
 async function bulaIaLer(file){ const p=bulaEditProd, ov=document.getElementById('bula-ov'); if(!p||!ov||bulaIaLendo) return; const box=document.getElementById('bula-mapa');
@@ -8802,6 +8823,7 @@ async function bulaIaLer(file){ const p=bulaEditProd, ov=document.getElementById
   if(!(r&&r.bula)){ const m=permAviso((r&&r.msgs&&r.msgs[0])||'sem resposta da planilha'); if(box) box.innerHTML=`<span class="bula-warn">${esc(m)}</span>`; toast('Não li a bula: '+m); return; }
   const ov2=document.getElementById('bula-ov'); if(!ov2||bulaEditProd!==p) return;
   let n=0; for(const f in r.bula){ const i=ov2.querySelector(`input[data-bula="${f}"]`), v=r.bula[f]; if(!i||v===''||v==null) continue; const s=String(v); if(i.value.trim()!==s){ i.value=s; i.classList.add('edited'); n++; } }
+  if(Array.isArray(r.comp)&&r.comp.length&&document.getElementById('nut-box')){ const lista=nutDeIa(r.comp); if(lista.length){ nutSet(lista); n++; } }   // v469: nutrientes do rótulo entram no cadastro
   if(r.fqRotulo && (r.fqRotulo.ph||r.fqRotulo.densidade||r.fqRotulo.obsMistura)){   // v467: pH / densidade do rótulo valem para a mistura (sem apagar uma FISPQ já lida)
     const atual=(bulaFqPend&&bulaFqPend.prod===bulaKey(p))?bulaFqPend.fq:((bulaDe(p)||{}).fq||null); const fq=Object.assign({}, r.fqRotulo, atual||{}); if(!fq.ph&&r.fqRotulo.ph) fq.ph=r.fqRotulo.ph; if(!fq.phNum&&r.fqRotulo.phNum) fq.phNum=r.fqRotulo.phNum; if(!fq.densidade) fq.densidade=r.fqRotulo.densidade; fq._u=tsAgora();
     bulaFqPend={prod:bulaKey(p), fq}; const bx=document.getElementById('bula-fispq'); if(bx) bx.innerHTML=`<span class="lim-ok" style="margin:0">✔ pH e densidade do rótulo entram na mistura — toque em Salvar.</span>${fispqResumoHtml(fq,'agora')}`; }
@@ -8908,6 +8930,7 @@ function bulaFechar(){ bulaEditProd=null; bulaFqPend=null; bulaRender(); }
 function bulaRender(){
   let ov=document.getElementById('bula-ov'); if(!bulaEditProd){ if(ov) ov.remove(); return; }
   const cur={}; if(ov) ov.querySelectorAll('input[data-bula]').forEach(i=>{ cur[i.dataset.bula]=i.value; });   // o que já foi digitado não se perde ao redesenhar (anexo, sincronização)
+  if(ov){ const c=nutLer(ov); if(c) cur.comp=c; }   // v469: composição do fertilizante também
   if(!ov){ ov=document.createElement('div'); ov.id='bula-ov'; ov.className='modal-ov'; ov.addEventListener('click',e=>{ if(e.target===ov) bulaFechar(); }); document.body.appendChild(ov); }
   const p=bulaEditProd, r=bulaDe(p)||{}, P=PROD[p]||{}, k=bulaKey(p), val=f=>(f in cur)?cur[f]:(r[f]==null?'':r[f]);
   const pend=t=>bulaArqPend.find(x=>bulaKey(x.prod)===k&&x.tipo===t);
@@ -8917,7 +8940,7 @@ function bulaRender(){
   ov.innerHTML=`<div class="modal-box bula-box"><div class="modal-head"><h3>📘 Bula — ${esc(p)}</h3><button class="icon-btn" data-act="bulaFechar" title="Fechar">✕</button></div>
     <div class="mut" style="font-size:12px">${[P.classe, P.empresa, P.un?'un. '+P.un:'', P.ativos?'planilha: '+P.ativos:''].filter(Boolean).map(esc).join(' · ')||'produto fora do portfólio da planilha'}</div>
     <div class="bula-web" style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" data-act="bulaMapa" title="Procura o produto no catálogo do Ministério e preenche ingrediente ativo, concentração, classe tox., formulação e registro">🏛️ Buscar no catálogo MAPA</button><button type="button" class="btn btn-primary btn-sm" data-act="bulaIa" title="${bulaEhRotulo(p)?'A planilha lê o PDF do rótulo / ficha técnica com a IA e preenche a ficha: nutrientes e componentes, registro, formulação, densidade, pH, doses por cultura e observações de mistura. ':''}A planilha lê o PDF da bula com a IA e preenche a ficha: ativo, concentração, registro, classe, formulação, doses por cultura, carência, reentrada, pH. O produto entra no catálogo MAPA do app como complemento.">🤖 ${bulaEhRotulo(p)?'Ler o rótulo com a IA':'Ler a bula com a IA'}</button><input type="file" accept="application/pdf,.pdf" data-bulaia="1" hidden><div id="bula-mapa" class="bula-mapa"></div></div>
-    <div class="bula-body"><div class="app-grid bula-grid">${BULA_CAMPOS.map(([f,l,t,ph])=>`<label${f==='obs'||t==='url'?' class="w2"':''}>${l}<input ${t==='num'?'class="cell" inputmode="decimal"':'class="txt"'} data-bula="${f}" value="${esc(val(f))}" placeholder="${esc(ph)}">${t==='url'?`<span class="bula-web"><button type="button" class="btn btn-outline btn-sm" data-act="bulaBuscar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="Abre a busca na web já montada com o nome do produto">🔎 Buscar na web</button><button type="button" class="btn btn-outline btn-sm" data-act="bulaBaixar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="A planilha baixa o PDF deste link e guarda na pasta Bulas do Drive">⬇ Baixar e anexar pelo link</button></span>`:''}</label>`).join('')}</div>
+    <div class="bula-body">${bulaEhRotulo(p)?nutBoxHtml(('comp' in cur)?cur.comp:(r.comp||[])):''}<div class="app-grid bula-grid">${BULA_CAMPOS.map(([f,l,t,ph])=>`<label${f==='obs'||t==='url'?' class="w2"':''}>${l}<input ${t==='num'?'class="cell" inputmode="decimal"':'class="txt"'} data-bula="${f}" value="${esc(val(f))}" placeholder="${esc(ph)}">${t==='url'?`<span class="bula-web"><button type="button" class="btn btn-outline btn-sm" data-act="bulaBuscar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="Abre a busca na web já montada com o nome do produto">🔎 Buscar na web</button><button type="button" class="btn btn-outline btn-sm" data-act="bulaBaixar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="A planilha baixa o PDF deste link e guarda na pasta Bulas do Drive">⬇ Baixar e anexar pelo link</button></span>`:''}</label>`).join('')}</div>
       ${arq('bula','Bula')}${arq('fispq','FISPQ')}
       <div class="bula-arq"><span>🧾 Dados da FISPQ para a mistura</span><button type="button" class="btn btn-primary btn-sm" data-act="fispqIa" title="A planilha lê o PDF da FISPQ com a IA: pH do produto, densidade, solubilidade, solventes, materiais incompatíveis e reatividade — a análise de mistura e o parecer da IA passam a usar"${syncUrl()?'':' disabled'}>🤖 Ler a FISPQ com a IA</button><input type="file" accept="application/pdf,.pdf" data-fispqia hidden></div>
       <div id="bula-fispq">${(bulaFqPend&&bulaFqPend.prod===k)?`<span class="lim-ok" style="margin:0">✔ FISPQ lida — toque em Salvar.</span>${fispqResumoHtml(bulaFqPend.fq,'agora')}`:(r.fq?fispqResumoHtml(r.fq, r.fq._u?fmtDataBR(_dISO(r.fq._u)):''):'<span class="mut" style="font-size:11px">Sem FISPQ lida. Anexe o PDF (ou o link do Drive) e toque em "Ler a FISPQ com a IA".</span>')}</div>
@@ -8928,6 +8951,7 @@ function bulaSalvar(){ const p=bulaEditProd, ov=document.getElementById('bula-ov
   const r=Object.assign({}, BULAS.reg[k]||{}, {produto:p}); delete r.del;
   ov.querySelectorAll('input[data-bula]').forEach(i=>{ const f=i.dataset.bula, t=(BULA_CAMPOS.find(c=>c[0]===f)||[])[2], v=i.value.trim(); r[f]=(t==='num')?(v===''?'':numBR(v)):v; });
   if(bulaFqPend&&bulaFqPend.prod===k){ r.fq=bulaFqPend.fq; bulaFqPend=null; }   // v463: dados da FISPQ lidos pela IA
+  const comp=nutLer(ov); if(comp){ r.comp=comp; if(!String(r.ia||'').trim()&&comp.length) r.ia=nutResumo(comp); }   // v469: composição do fertilizante; vira o "ingrediente ativo" se estiver vazio
   r._u=tsAgora(); BULAS.reg[k]=r; saveBulas(); bulaFechar(); route({keepScroll:true}); toast('Bula salva'+(syncUrl()?' — sincronizando com a planilha':'')); }
 function bulaExcluir(){ const p=bulaEditProd; if(!p||!ask('Apagar a ficha de bula deste produto?')) return; const k=bulaKey(p);
   BULAS.reg[k]={produto:p, del:true, _u:tsAgora()}; bulaArqPend=bulaArqPend.filter(x=>bulaKey(x.prod)!==k); saveBulaArq(); saveBulas(); bulaFechar(); route({keepScroll:true}); toast('Ficha apagada'); }
@@ -9523,7 +9547,8 @@ document.addEventListener('input', e=>{ const el=e.target; if(!el.matches) retur
   if(el.matches('input[data-af]') && el.dataset.af!=='nAm'){ const f=afFormAtual(); if(f){ f[el.dataset.af]=el.value; afAtualizaRes(f); } }
   else if(el.matches('[data-oc]') && el.type!=='checkbox' && el.tagName!=='SELECT'){ const f=ocFormAtual(); if(f){ f[el.dataset.oc]=el.value; const fl=document.getElementById('oc-falta'); if(fl){ const x=ocFalta(f); fl.textContent=x.length?'Falta: '+x.join(', '):''; } } }
   else if(el.matches('input[data-pr]') && el.dataset.i==null){ const f=prFormAtual(); if(f){ f[el.dataset.pr]=el.value; if(el.dataset.pr==='estab') f.estabStand=false; prAtualiza(f); } }   // v452: os campos de Preços também usam data-pr (com data-i) — não são do formulário de produtividade
-  else if(el.matches('[data-afam]')){ const f=afFormAtual(); if(f){ f.am[+el.dataset.afam]=el.value; afAtualizaRes(f); } } });
+  else if(el.matches('[data-afam]')){ const f=afFormAtual(); if(f){ f.am[+el.dataset.afam]=el.value; afAtualizaRes(f); } }
+  else if(el.matches('[data-nut-v],[data-nut-nome]')){ const c=nutLer()||[], sm=document.getElementById('nut-sum'); if(sm) sm.textContent=c.length?nutResumo(c):'Nenhum nutriente cadastrado.'; } });   // v469
 document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ novaAcaoFechar(); standTrenaFechar(); prTecFechar(); } });
 window.addEventListener('hashchange', ()=>{ prTecFechar(); standTrenaFechar(); });
 /* ============ RECOMENDAÇÃO DE APLICAÇÃO (receituário → envio → retorno → aprovação) ============
@@ -10000,7 +10025,8 @@ function mistInfo(produto){ const p=String(produto||'').trim(), b=bulaDe(p)||{},
   const classe=String(pr.classe||(ag?agClasseApp(ag.c):'')||'').toUpperCase(), ativo=String(b.ia||pr.ativos||(ag?agrofitIaSplit(ag.ia).ia:'')||''), formTxt=String(b.form||(ag?ag.f:'')||''), grupo=String(b.grupo||(ag?ag.ma:'')||'');
   const fq=(b.fq&&typeof b.fq==='object')?b.fq:null;   // v463: FISPQ lida pela IA
   const fqTok=fq?_agNorm([(fq.solventes||[]).join(' '), (fq.composicao||[]).map(c=>c.nome).join(' ')].join(' ')):'';
-  const tok=_agNorm([p, ativo, grupo, classe, formTxt, fqTok].join(' ')), fonteForm=b.form?'bula':ag?'MAPA':'';
+  const compTok=_agNorm((b.comp||[]).map(c=>c.k==='OUT'?c.nome:nutLbl(c.k)).join(' '));   // v469: nutrientes cadastrados (Ca, Zn, Mn, B…) entram nas regras
+  const tok=_agNorm([p, ativo, grupo, classe, formTxt, fqTok, compTok].join(' ')), fonteForm=b.form?'bula':ag?'MAPA':'';
   let tipo=mistFormSigla(formTxt);
   const oleo=/\boleo\b|ester (metilico|de soja)|metil ?ester|\bod\b.*dispersao oleosa|lecitina/.test(tok)&&!/sem oleo/.test(tok);
   if(/sulfato de amonio|condicionador|sequestrante|redutor de ph|corretor de ph|regulador de ph|antiespumante/.test(tok)) tipo='COND';
@@ -13316,6 +13342,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='pn-maq'){ PN_UI.maq=e.target.value; route({keepScroll:true}); return; }
   if(e.target.id==='pn-lembrar'){ PN_UI.lembrar=!!e.target.checked; return; }
   if(e.target.id==='compras-socomprar'){ comprasSoComprar=!!e.target.checked; route({keepScroll:true}); return; }
+  if(e.target.matches&&e.target.matches('[data-nut-un]')){ const c=nutLer()||[], sm=document.getElementById('nut-sum'); if(sm) sm.textContent=c.length?nutResumo(c):'Nenhum nutriente cadastrado.'; return; }   // v469
   if(e.target.id==='cot-pct'){ const v=numBR(e.target.value); cotaPct=(isFinite(v)&&v>0)?Math.min(1000,v):100; route({keepScroll:true}); return; }   // v458
   if(e.target.dataset && e.target.dataset.cotqtd!=null){ const k=e.target.dataset.cotqtd, t=String(e.target.value).trim(), v=numBR(t);
     if(t===''||!isFinite(v)||v<0){ delete cotaQtd[k]; } else { const calc=(cotaBase().find(r=>r.produto===k)||{}).comprarCalc; if(calc!=null && Math.abs(v-Math.round(calc*cotaPct)/100)<0.005) delete cotaQtd[k]; else cotaQtd[k]=v; }
@@ -13746,6 +13773,8 @@ document.addEventListener('click',e=>{
     else if(a.act==='agCult'){ AGROFIT.cultFicha=a.cult; route({keepScroll:true}); }
     else if(a.act==='agWeb'){ window.open('https://www.google.com/search?q='+encodeURIComponent(a.cv!=null?`"${a.cv}" cultivar características`:`"${a.q}" bula pdf`), '_blank', 'noopener'); }
     else if(a.act==='bulaBaixar'){ bulaBaixar(a.tipo); }
+    else if(a.act==='nutAdd'){ const c=nutLer()||[]; if(a.k==='OUT'||!c.some(x=>x.k===a.k)) c.push({k:a.k, nome:'', v:'', un:'% m/v'}); nutSet(c); const last=document.querySelector('#nut-rows .nut-row:last-child [data-nut-nome], #nut-rows .nut-row:last-child [data-nut-v]'); if(last) last.focus(); }   // v469
+    else if(a.act==='nutDel'){ const c=nutLer()||[]; c.splice(+a.i,1); nutSet(c); }
     else if(a.act==='bulaSalvar'){ bulaSalvar(); }
     else if(a.act==='bulaFechar'){ bulaFechar(); }
     else if(a.act==='bulaExcluir'){ bulaExcluir(); }
@@ -14896,7 +14925,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.12.02-j'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-k'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){
