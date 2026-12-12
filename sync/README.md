@@ -349,6 +349,17 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### FISPQ lida pela IA (v463 · Code.gs 2026.12.02-h)
+
+- `__fispqIa` `{produto, b64 | url (Drive), nome}` (mesmos módulos, sem trava e sem invalidar cache, como `__bulaIa`)
+  → `fispqIa_`: abre o PDF (arquivo ou Drive), pede à IA só as seções que pesam na mistura (3, 9, 10, 7 e 2) e devolve
+  `{fispq:{estado, ph, phNum, densidade, solubilidade, viscosidade, pontoFulgor, inflamavel, corrosivo, oxidante,
+  composicao, solventes, incompativeis, reacoes, armazenamento, obsMistura}, resumo}`. `_fispqIaSaneia_`: textos
+  cortados, listas até 12, booleanos em texto normalizados, pH médio da faixa (ignora "1%"). **Nada é gravado**: o app
+  guarda em `fq` na ficha da bula (BULAS APP, coluna JSON).
+- `misturaIa_`: cada produto leva `fispq` (pH, densidade, solubilidade, ponto de fulgor, perigos, solventes,
+  materiais incompatíveis, reatividade, obs) e o prompt manda usá-la como fonte principal da compatibilidade.
+
 ### Veredito da calda inteira (v462 · Code.gs 2026.12.02-g)
 
 - O prompt pede primeiro a avaliação da **calda completa** (todos os produtos, doses e volume) e só depois os

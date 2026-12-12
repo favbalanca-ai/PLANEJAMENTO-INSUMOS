@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-462';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-463';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -8803,6 +8803,29 @@ async function bulaIaLer(file){ const p=bulaEditProd, ov=document.getElementById
   const ds=(r.extra&&r.extra.doses)||[], tb=ds.length?`<table class="bula-ia-tb"><thead><tr><th>Cultura</th><th>Dose</th><th>Carência</th><th>Alvos</th></tr></thead><tbody>${ds.slice(0,12).map(d=>`<tr><td>${esc(d.cu)}</td><td>${d.min||d.max?`${d.min&&d.max&&d.min!==d.max?fmtDose(d.min)+' a ':''}${fmtDose(d.max||d.min)} ${esc(d.un||'')}`:'—'}</td><td>${d.car?d.car+' d':'—'}</td><td>${(((r.extra.alvos||{})[d.cu])||[]).slice(0,4).map(a=>esc(a[0])).join(', ')||'—'}</td></tr>`).join('')}${ds.length>12?`<tr><td colspan="4" class="mut">+${ds.length-12} cultura(s)</td></tr>`:''}</tbody></table>`:'';
   if(box) box.innerHTML=`<span class="lim-ok">✔ Bula lida: ${esc(r.resumo||'')} — ${n} campo(s) preenchido(s). Confira e toque em Salvar.</span>${r.aviso?`<div class="bula-warn" style="font-size:11px">⚠️ ${esc(r.aviso)}</div>`:''}${tb}<span class="mut" style="font-size:11px">O produto entrou no 🏛️ Catálogo MAPA do app como complemento (aba CATÁLOGO EXTRA), para todos os aparelhos.</span>`;
   toast(`Bula lida pela IA: ${n} campo(s) preenchido(s)`); }
+// ===== v463: LER A FISPQ EM PDF COM A IA (planilha, __fispqIa) → `fq` na ficha da bula; a análise de mistura e o parecer da IA usam =====
+let fispqIaLendo=false, bulaFqPend=null;   // fq lido e ainda não salvo (vai no Salvar)
+function fispqResumoHtml(fq, quando){ if(!fq) return ''; const L=[];
+  if(fq.ph) L.push(['pH do produto', fq.ph]); if(fq.densidade) L.push(['Densidade', fq.densidade]); if(fq.solubilidade) L.push(['Solubilidade em água', fq.solubilidade]); if(fq.pontoFulgor) L.push(['Ponto de fulgor', fq.pontoFulgor]);
+  const fl=[fq.inflamavel?'inflamável':'', fq.corrosivo?'corrosivo':'', fq.oxidante?'oxidante':''].filter(Boolean); if(fl.length) L.push(['Perigos', fl.join(', ')]);
+  if((fq.solventes||[]).length) L.push(['Solventes', fq.solventes.join(', ')]); if((fq.incompativeis||[]).length) L.push(['Materiais incompatíveis', fq.incompativeis.join('; ')]);
+  if(fq.reacoes) L.push(['Reatividade', fq.reacoes]); if(fq.armazenamento) L.push(['Armazenamento', fq.armazenamento]); if(fq.obsMistura) L.push(['Sobre mistura', fq.obsMistura]);
+  return `<div class="fq-box"><div class="fq-h"><b>🧾 FISPQ lida pela IA</b>${quando?`<span class="mut">${esc(quando)}</span>`:''}</div>${L.map(([k,v])=>`<div class="fq-l"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')||'<span class="mut">sem dados</span>'}</div>`; }
+async function fispqIaLer(file){ const p=bulaEditProd, ov=document.getElementById('bula-ov'); if(!p||!ov||fispqIaLendo) return; const box=document.getElementById('bula-fispq');
+  if(!syncUrl()){ toast('Configure a Sincronização: é a planilha que lê o PDF com a IA'); return; }
+  const inp=ov.querySelector('input[data-bula="fispqUrl"]'), url=((inp&&inp.value)||'').trim()||String((bulaDe(p)||{}).fispqUrl||''), pl={produto:p};
+  if(file){ if(!/pdf/i.test(file.type||'')&&!/\.pdf$/i.test(file.name||'')){ toast('Envie um arquivo PDF'); return; } if(file.size>8*1024*1024){ toast('PDF muito grande para subir pelo celular (máximo 8 MB) — anexe pelo link e leia depois'); return; }
+    pl.b64=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]||''); fr.onerror=rej; fr.readAsDataURL(file); }); pl.nome=file.name; }
+  else if(/drive\.google\.com/i.test(url)) pl.url=url;
+  else { const fi=ov.querySelector('input[data-fispqia]'); if(fi) fi.click(); else toast('Anexe o PDF da FISPQ primeiro'); return; }
+  fispqIaLendo=true; if(box) box.innerHTML='<span class="mut">🤖 Lendo a FISPQ com a IA… pode levar até um minuto.</span>';
+  let r=null; try{ r=await syncPost(syncUrl(), JSON.stringify({__fispqIa:pl})); }catch(e){ r=null; }
+  fispqIaLendo=false;
+  if(!(r&&r.fispq)){ const m=permAviso((r&&r.msgs&&r.msgs[0])||'sem resposta da planilha'); if(box) box.innerHTML=`<span class="bula-warn">${esc(m)}</span>`; toast('Não li a FISPQ: '+m); return; }
+  const ov2=document.getElementById('bula-ov'); if(!ov2||bulaEditProd!==p) return;
+  bulaFqPend={prod:bulaKey(p), fq:Object.assign({}, r.fispq, {_u:tsAgora()})};
+  const b2=document.getElementById('bula-fispq'); if(b2) b2.innerHTML=`<span class="lim-ok" style="margin:0">✔ FISPQ lida: ${esc(r.resumo||'')}. Toque em Salvar para guardar na ficha.</span>${fispqResumoHtml(bulaFqPend.fq,'agora')}`;
+  toast('FISPQ lida pela IA — salve a ficha'); }
 // produtos lidos da bula (DATA.catalogo_extra) entram no catálogo do app quando o registro não está nos dados abertos do MAPA
 function agrofitExtraMescla(d){ const ex=(DATA&&DATA.catalogo_extra)||{}; if(!d||!Array.isArray(d.produtos)) return 0; const cu=d.culturas=d.culturas||[]; d._porReg=d._porReg||{}; let n=0;
   Object.keys(ex).forEach(k=>{ const e=ex[k]; if(!e||e.del||!e.r) return; const old=d._porReg[e.r]; if(old&&!old._extra) return;   // já está no catálogo oficial: o oficial vence
@@ -8875,7 +8898,7 @@ function bulaRefHtml(it, editable){ const bR=bulaDoseRef(it); if(!it||!it.produt
 function bulaPhTxt(itens){ const a=[]; (itens||[]).forEach(it=>{ const b=bulaDe(it&&it.produto); if(b&&String(b.ph||'').trim()) a.push(`${it.produto}: pH ${b.ph}`); }); return a.join(' · '); }
 // ---- ficha (janela) ----
 function bulaAbrir(prod){ if(!prod) return; bulaEditProd=prod; bulaRender(); }
-function bulaFechar(){ bulaEditProd=null; bulaRender(); }
+function bulaFechar(){ bulaEditProd=null; bulaFqPend=null; bulaRender(); }
 function bulaRender(){
   let ov=document.getElementById('bula-ov'); if(!bulaEditProd){ if(ov) ov.remove(); return; }
   const cur={}; if(ov) ov.querySelectorAll('input[data-bula]').forEach(i=>{ cur[i.dataset.bula]=i.value; });   // o que já foi digitado não se perde ao redesenhar (anexo, sincronização)
@@ -8890,12 +8913,15 @@ function bulaRender(){
     <div class="bula-web" style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" data-act="bulaMapa" title="Procura o produto no catálogo do Ministério e preenche ingrediente ativo, concentração, classe tox., formulação e registro">🏛️ Buscar no catálogo MAPA</button><button type="button" class="btn btn-primary btn-sm" data-act="bulaIa" title="A planilha lê o PDF da bula com a IA e preenche a ficha: ativo, concentração, registro, classe, formulação, doses por cultura, carência, reentrada, pH. O produto entra no catálogo MAPA do app como complemento.">🤖 Ler a bula com a IA</button><input type="file" accept="application/pdf,.pdf" data-bulaia="1" hidden><div id="bula-mapa" class="bula-mapa"></div></div>
     <div class="bula-body"><div class="app-grid bula-grid">${BULA_CAMPOS.map(([f,l,t,ph])=>`<label${f==='obs'||t==='url'?' class="w2"':''}>${l}<input ${t==='num'?'class="cell" inputmode="decimal"':'class="txt"'} data-bula="${f}" value="${esc(val(f))}" placeholder="${esc(ph)}">${t==='url'?`<span class="bula-web"><button type="button" class="btn btn-outline btn-sm" data-act="bulaBuscar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="Abre a busca na web já montada com o nome do produto">🔎 Buscar na web</button><button type="button" class="btn btn-outline btn-sm" data-act="bulaBaixar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="A planilha baixa o PDF deste link e guarda na pasta Bulas do Drive">⬇ Baixar e anexar pelo link</button></span>`:''}</label>`).join('')}</div>
       ${arq('bula','Bula')}${arq('fispq','FISPQ')}
+      <div class="bula-arq"><span>🧾 Dados da FISPQ para a mistura</span><button type="button" class="btn btn-primary btn-sm" data-act="fispqIa" title="A planilha lê o PDF da FISPQ com a IA: pH do produto, densidade, solubilidade, solventes, materiais incompatíveis e reatividade — a análise de mistura e o parecer da IA passam a usar"${syncUrl()?'':' disabled'}>🤖 Ler a FISPQ com a IA</button><input type="file" accept="application/pdf,.pdf" data-fispqia hidden></div>
+      <div id="bula-fispq">${(bulaFqPend&&bulaFqPend.prod===k)?`<span class="lim-ok" style="margin:0">✔ FISPQ lida — toque em Salvar.</span>${fispqResumoHtml(bulaFqPend.fq,'agora')}`:(r.fq?fispqResumoHtml(r.fq, r.fq._u?fmtDataBR(_dISO(r.fq._u)):''):'<span class="mut" style="font-size:11px">Sem FISPQ lida. Anexe o PDF (ou o link do Drive) e toque em "Ler a FISPQ com a IA".</span>')}</div>
       <p class="mut" style="font-size:11px;margin:6px 0 0">Vai para a aba <b>BULAS APP</b> da planilha e os PDFs para a pasta <b>Bulas</b> no Drive. A recomendação usa o ingrediente ativo, a carência, a reentrada e a faixa de dose.</p></div>
     <div class="cp-btns" style="margin-top:10px"><button class="btn btn-primary" data-act="bulaSalvar">Salvar</button>${bulaTem(r)?`<button class="btn btn-ghost" data-act="bulaExcluir">🗑 Apagar ficha</button>`:''}<button class="btn btn-outline" data-act="bulaFechar">Fechar</button></div></div>`;
 }
 function bulaSalvar(){ const p=bulaEditProd, ov=document.getElementById('bula-ov'); if(!p||!ov) return; const k=bulaKey(p);
   const r=Object.assign({}, BULAS.reg[k]||{}, {produto:p}); delete r.del;
   ov.querySelectorAll('input[data-bula]').forEach(i=>{ const f=i.dataset.bula, t=(BULA_CAMPOS.find(c=>c[0]===f)||[])[2], v=i.value.trim(); r[f]=(t==='num')?(v===''?'':numBR(v)):v; });
+  if(bulaFqPend&&bulaFqPend.prod===k){ r.fq=bulaFqPend.fq; bulaFqPend=null; }   // v463: dados da FISPQ lidos pela IA
   r._u=tsAgora(); BULAS.reg[k]=r; saveBulas(); bulaFechar(); route({keepScroll:true}); toast('Bula salva'+(syncUrl()?' — sincronizando com a planilha':'')); }
 function bulaExcluir(){ const p=bulaEditProd; if(!p||!ask('Apagar a ficha de bula deste produto?')) return; const k=bulaKey(p);
   BULAS.reg[k]={produto:p, del:true, _u:tsAgora()}; bulaArqPend=bulaArqPend.filter(x=>bulaKey(x.prod)!==k); saveBulaArq(); saveBulas(); bulaFechar(); route({keepScroll:true}); toast('Ficha apagada'); }
@@ -9966,14 +9992,21 @@ function mistPh(txt){ const s=String(txt||'').trim(); if(!s) return null; const 
 function mistInfo(produto){ const p=String(produto||'').trim(), b=bulaDe(p)||{}, pr=PROD[p]||{}; let ag=null;
   try{ const d=AGROFIT.dados; if(d){ const reg=String(b.reg||'').replace(/\D/g,''); ag=(reg&&d._porReg[reg])||null; if(!ag){ const l=agrofitBuscarNome(p); if(l.length&&(l[0].m||[]).some(m=>_agNorm(m)===_agNorm(p))) ag=l[0]; } } }catch(e){}
   const classe=String(pr.classe||(ag?agClasseApp(ag.c):'')||'').toUpperCase(), ativo=String(b.ia||pr.ativos||(ag?agrofitIaSplit(ag.ia).ia:'')||''), formTxt=String(b.form||(ag?ag.f:'')||''), grupo=String(b.grupo||(ag?ag.ma:'')||'');
-  const tok=_agNorm([p, ativo, grupo, classe, formTxt].join(' ')), fonteForm=b.form?'bula':ag?'MAPA':'';
+  const fq=(b.fq&&typeof b.fq==='object')?b.fq:null;   // v463: FISPQ lida pela IA
+  const fqTok=fq?_agNorm([(fq.solventes||[]).join(' '), (fq.composicao||[]).map(c=>c.nome).join(' ')].join(' ')):'';
+  const tok=_agNorm([p, ativo, grupo, classe, formTxt, fqTok].join(' ')), fonteForm=b.form?'bula':ag?'MAPA':'';
   let tipo=mistFormSigla(formTxt);
   const oleo=/\boleo\b|ester (metilico|de soja)|metil ?ester|\bod\b.*dispersao oleosa|lecitina/.test(tok)&&!/sem oleo/.test(tok);
   if(/sulfato de amonio|condicionador|sequestrante|redutor de ph|corretor de ph|regulador de ph|antiespumante/.test(tok)) tipo='COND';
   else if(/adjuvante|espalhante|surfactante|antideriva|redutor de deriva/.test(tok)||(oleo&&!/fungicida|inseticida|herbicida|acaricida/.test(tok))) tipo='ADJ';
   else if(/fertiliz|foliar|nutri|micronutr|macronutr/.test(tok)&&!/herbicida|fungicida|inseticida/.test(tok)) tipo='FERT';
   const bio=/biolog|inoculant|bacillus|trichoderma|bradyrhizobium|azospirillum|beauveria|metarhizium|baculovirus|pseudomonas|rhizobium|microbiol/.test(tok);
-  return {produto:p, classe, ativo, grupo, formTxt, tipo, fonteForm, ph:mistPh(b.ph), phTxt:String(b.ph||''), obs:String(b.obs||''), conc:String(b.conc||''), tok, oleo, bio, semFicha:!bulaTem(b)}; }
+  let phProd=null; if(fq){ const n=+fq.phNum; if(isFinite(n)&&n>0&&n<=14) phProd=n; else { const m=String(fq.ph||'').replace(/\d+(?:[.,]\d+)?\s*%/g,'').match(/\d+(?:[.,]\d+)?/g); if(m){ const vs=m.slice(0,2).map(x=>+x.replace(',','.')).filter(v=>v>0&&v<=14); if(vs.length) phProd=Math.round(vs.reduce((a,b)=>a+b,0)/vs.length*10)/10; } } }
+  const incompRaw=fq?(fq.incompativeis||[]).map(x=>String(x)).filter(Boolean):[], incomp=incompRaw.map(x=>_agNorm(x));
+  const F={fq:!!fq, phProd, acidoF:phProd!=null&&phProd<4, alcalinoF:phProd!=null&&phProd>9, solvArom:/xilen|nafta|aromat|solvesso|tolueno|benzen|hidrocarboneto/.test(fqTok),
+    oxidante:!!(fq&&fq.oxidante)||/hipoclorito|permangan|peroxid|clorato|percarbonat/.test(tok), inflamavel:!!(fq&&fq.inflamavel), corrosivo:!!(fq&&fq.corrosivo),
+    insoluvel:!!fq&&/insol|pouco sol|praticamente insol/.test(_agNorm(fq.solubilidade||'')), incomp, incompRaw, fqObs:fq?String(fq.obsMistura||''):''};
+  return Object.assign({produto:p, classe, ativo, grupo, formTxt, tipo, fonteForm, ph:mistPh(b.ph), phTxt:String(b.ph||''), obs:String(b.obs||''), conc:String(b.conc||''), tok, oleo, bio, semFicha:!bulaTem(b)}, F); }
 // regras de um par de produtos (A, B): add(nivel, texto)
 function mistRegrasPar(A,B,add){ const t=(x)=>x.tipo?` (${x.tipo})`:'', par=[A.produto,B.produto];
   const sol=x=>MIST_FORM_RANK[x.tipo]===1, emu=x=>/^(EC|EW|ME)$/.test(x.tipo), susp=x=>MIST_FORM_RANK[x.tipo]===2;
@@ -10000,6 +10033,24 @@ function mistRegrasPar(A,B,add){ const t=(x)=>x.tipo?` (${x.tipo})`:'', par=[A.p
   const quim=x=>!x.bio&&(/FUNGICIDA|INSETICIDA|BACTERICIDA/.test(x.classe)||/fungicida|inseticida|bactericida|cobre|cupric|cobalto|molibd/.test(x.tok));
   if((A.bio&&quim(B))||(B.bio&&quim(A))) add('alto',`${A.bio?A.produto:B.produto} é biológico / inoculante: fungicidas, inseticidas, cobre, cobalto e molibdênio na mesma calda matam os microrganismos — aplicar separado ou conferir a compatibilidade na bula.`,par);
   if(ambos(/cobre|cupric|oxicloreto/,/./)&&((tem(A,/cobre|cupric/)&&B.ph&&B.ph[1]<6)||(tem(B,/cobre|cupric/)&&A.ph&&A.ph[1]<6))) add('medio',`${A.produto} + ${B.produto}: cúprico em calda ácida libera cobre em excesso — risco de fitotoxicidade.`,par);
+  // ===== v463: regras pela FISPQ (seções 9 e 10) =====
+  [[A,B],[B,A]].forEach(([X,Y])=>{ if(!X.incomp||!X.incomp.length) return; let hit=null;
+    X.incomp.some((it,i)=>{ const raw=X.incompRaw[i];
+      if(/oxidant/.test(it)&&Y.oxidante) hit=[raw,'é oxidante'];
+      else if(/(^|[^a-z])acid/.test(it)&&(Y.acidoF||(Y.ph&&Y.ph[1]<5))) hit=[raw,'é ácido / pede calda ácida'];
+      else if(/alcalin|\bbase|hidrox|basic/.test(it)&&(Y.alcalinoF||alcalino(Y))) hit=[raw,'é alcalino / pede pH alto'];
+      else if(/cobre|cupric/.test(it)&&/cobre|cupric|oxicloreto/.test(Y.tok)) hit=[raw,'é cúprico'];
+      else if(/metal|zinco|ferro|mangan|aluminio/.test(it)&&/zinco|manganes|ferro|cobre|micronutr/.test(Y.tok)) hit=[raw,'contém metais (micronutrientes)'];
+      else if(/amin|amoni/.test(it)&&/amonio|amina|ureia/.test(Y.tok)) hit=[raw,'contém amônio / amina'];
+      else if(/oleo|solvent|hidrocarb/.test(it)&&(oleoso(Y)||Y.solvArom)) hit=[raw,'é óleo / solvente'];
+      else if(/enxofre|sulfur/.test(it)&&/enxofre|sulfur/.test(Y.tok)) hit=[raw,'contém enxofre'];
+      else if(/calcio|\bcal\b/.test(it)&&/calcio/.test(Y.tok)) hit=[raw,'contém cálcio'];
+      return !!hit; });
+    if(hit) add('alto',`A FISPQ de ${X.produto} lista "${hit[0]}" como material incompatível — ${Y.produto} ${hit[1]}. Não misturar sem teste da jarra e confirmação do fabricante.`,par); });
+  if(A.phProd!=null&&B.phProd!=null&&((A.acidoF&&B.alcalinoF)||(B.acidoF&&A.alcalinoF))) add('alto',`${A.produto} (pH ${A.phProd}) e ${B.produto} (pH ${B.phProd}) pela FISPQ: ácido com alcalino na mesma calda neutraliza e pode precipitar — corrija o pH ou aplique separado.`,par);
+  [[A,B],[B,A]].forEach(([X,Y])=>{ if(X.solvArom&&fung(Y)&&!fung(X)){ const tail=`com ${X.produto} (solvente aromático pela FISPQ): em dia quente aumenta o risco de queima — aplique nas horas frescas e respeite a dose.`; add('medio',`${Y.produto} (fungicida) ${tail}`,par,{key:'solv|'+X.produto, lead:Y.produto, lbl:'fungicidas', tail}); } });
+  [[A,B],[B,A]].forEach(([X,Y])=>{ if(X.oxidante&&Y.bio) add('alto',`${X.produto} é oxidante (FISPQ) — mata ${Y.produto} (biológico / inoculante). Aplicar separado.`,par); });
+  if(A.inflamavel&&B.inflamavel) add('info',`${A.produto} e ${B.produto} são inflamáveis pela FISPQ: abastecer longe de calor e faísca.`,par);
 }
 // histórico do módulo Misturas: a combinação toda e cada par (aplicações registradas e eficácia avaliada)
 function mistHistorico(its){ const ks=its.map(it=>bulaKey(it.produto)), L=mistLista(), assin=ks.slice().sort().join(' + '), cont=l=>{ const c={n:l.length, eficaz:0, parcial:0, ineficaz:0}; l.forEach(m=>{ const n=m.aval&&m.aval.nota; if(c[n]!=null) c[n]++; }); return c; };
@@ -10012,6 +10063,7 @@ function misturaAnalise(r){ const its=(r.itens||[]).filter(it=>it.produto), I=it
   const ordem=I.slice().sort((a,b)=>rank(a)-rank(b)||a.i-b.i), ordemDif=ordem.some((x,k)=>x.i!==k);
   const semForm=I.filter(x=>!x.tipo); if(semForm.length&&I.length>=2) add('info',`Formulação desconhecida: ${semForm.map(x=>x.produto).join(', ')}. Preencha a ficha da bula (ou leia a bula com a IA) para a ordem de adição e as regras ficarem completas.`, semForm.map(x=>x.produto));
   I.forEach(x=>{ const o=_agNorm(x.obs); if(o&&/incompat|nao (deve ser |e )?(mistur|compat)|compatib|mistura/.test(o)) add('info',`A bula de ${x.produto} diz: “${x.obs.slice(0,200)}”`,[x.produto]); });
+  I.forEach(x=>{ if(x.fqObs) add('info',`A FISPQ de ${x.produto} diz: “${x.fqObs.slice(0,200)}”`,[x.produto]); if(x.insoluvel&&MIST_FORM_RANK[x.tipo]===1) add('info',`${x.produto} é pouco solúvel em água (FISPQ): dissolva bem em pré-mistura antes de entrar no tanque.`,[x.produto]); });   // v463
   for(let a=0;a<I.length;a++) for(let b=a+1;b<I.length;b++) mistRegrasPar(I[a],I[b],add);
   if(I.length>=4) add('info',`${I.length} produtos na mesma calda: quanto mais produtos, maior a chance de reação e de perda de efeito. Teste da jarra obrigatório.`);
   // v461: avisos do mesmo grupo (ex.: 3 fungicidas com o mesmo óleo) viram uma linha só
@@ -10053,7 +10105,7 @@ function misturaHtml(r, editable){ const its=(r.itens||[]).filter(it=>it.produto
   // legenda das formulações (uma vez por sigla) + produtos sem ficha
   const siglas=[...new Set(A.itens.map(x=>x.tipo).filter(Boolean))], semForm=A.itens.filter(x=>!x.tipo);
   const legenda=`${siglas.map(t=>`<span class="mx-leg"><b>${esc(t)}</b> ${esc(MIST_FORM_NOMES[t]||'')}</span>`).join('')}${semForm.length?`<span class="mx-leg mist-medio"><b>?</b> sem formulação: ${esc(semForm.map(x=>x.produto).join(', '))}</span>`:''}`;
-  const fontes=[...new Set(A.itens.map(x=>x.fonteForm).filter(Boolean))];
+  const fontes=[...new Set(A.itens.map(x=>x.fonteForm).filter(Boolean))], comFq=A.itens.filter(x=>x.fq).map(x=>x.produto);   // v463
   const HR=mistHistResumo(H);
   // parecer da IA
   const iaBtn=(cls)=>`<button class="btn ${cls||'btn-primary'} btn-sm" data-act="recomMistIa" data-id="${esc(r.id)}"${(!syncUrl()||mistIaLendo)?' disabled':''} title="${syncUrl()?'A planilha manda as fichas das bulas à IA':'Configure a Sincronização: é a planilha que fala com a IA'}">${ia?'Atualizar parecer':'Pedir parecer da IA'}</button>`;
@@ -10087,7 +10139,7 @@ function misturaHtml(r, editable){ const its=(r.itens||[]).filter(it=>it.produto
     <div class="mx-sec"><div class="mx-sec-h">Ordem de adição sugerida <small class="mut">condicionador › WG/WP › SC › EC › OD › SL › fertilizante › adjuvante/óleo</small></div>
       ${mistStepsHtml(A.ordem)}
       <div class="mx-ord-st">${A.ordemDif?`<span class="mist-medio">difere da ordem atual</span>${editable?` <button class="btn btn-outline btn-sm" data-act="recomMistOrdem" data-id="${esc(r.id)}">Aplicar esta ordem</button>`:''}`:'<span class="lim-ok" style="margin:0">✓ igual à ordem atual</span>'}</div>
-      <div class="mx-legs">${legenda}${fontes.length?`<span class="mx-leg mut">fonte: ${esc(fontes.join(' / '))}</span>`:''}</div></div>
+      <div class="mx-legs">${legenda}${fontes.length?`<span class="mx-leg mut">fonte: ${esc(fontes.join(' / '))}</span>`:''}${comFq.length?`<span class="mx-leg" title="pH do produto, solubilidade, solventes e materiais incompatíveis entram nas regras e no parecer da IA"><b>FISPQ</b> ${esc(comFq.join(', '))}</span>`:`<span class="mx-leg mut">sem FISPQ lida — leia na ficha da bula para regras mais completas</span>`}</div></div>
     <div class="mx-sec"><div class="mx-sec-h">Avisos pelas regras <small class="mut">${avisosTit}</small></div>${avisos||'<div class="mx-hist-ok">Nenhuma incompatibilidade conhecida entre estes produtos pelas regras do app.</div>'}</div>
     <div class="mx-sec"><div class="mx-sec-h">Histórico na fazenda <small class="mut">módulo Misturas</small></div><div class="mx-hist-l1">${esc(HR.linha)}</div>${HR.det}</div>
     <div class="mx-sec rc-mist-ia"><div class="mx-sec-h">Parecer da IA <small class="mut">calda inteira e pares</small></div>${iaBox}</div>
@@ -10104,7 +10156,7 @@ function mistAlvo(id){ id=String(id||''); if(id.indexOf('op:')!==0) return recom
 function mistSalvarParecer(r, mist){ if(r._rl){ r._rl.mist=mist; stampReal(r.opKey); } else { r.mist=mist; saveRecom(); } }
 async function misturaIaPedir(id){ const r=mistAlvo(id); if(!r||mistIaLendo) return; const its=(r.itens||[]).filter(it=>it.produto); if(its.length<2){ toast('Precisa de pelo menos 2 produtos'); return; }
   if(!syncUrl()){ toast('Configure a Sincronização: é a planilha que fala com a IA'); return; }
-  const A=misturaAnalise(r), pl={id:r.id, cultura:r.cultura||'', alvo:r.alvo||'', calda:+_mmC(r.calda)||0, adjuvante:r.adjuvante||'', produtos:A.itens.map(x=>({produto:x.produto, ativo:x.ativo, classe:x.classe, formulacao:x.formTxt||x.tipo, tipo:x.tipo, ph:x.phTxt, conc:x.conc, grupo:x.grupo, obs:x.obs, dose:+x.dose||0, un:x.un||''})), regras:A.alertas.map(x=>`[${x.nivel}] ${x.txt}`), historico:mistHistTxt(A.hist)};
+  const A=misturaAnalise(r), pl={id:r.id, cultura:r.cultura||'', alvo:r.alvo||'', calda:+_mmC(r.calda)||0, adjuvante:r.adjuvante||'', produtos:A.itens.map(x=>{ const o={produto:x.produto, ativo:x.ativo, classe:x.classe, formulacao:x.formTxt||x.tipo, tipo:x.tipo, ph:x.phTxt, conc:x.conc, grupo:x.grupo, obs:x.obs, dose:+x.dose||0, un:x.un||''}; const fq=(bulaDe(x.produto)||{}).fq; if(fq) o.fispq=fq; return o; }), regras:A.alertas.map(x=>`[${x.nivel}] ${x.txt}`), historico:mistHistTxt(A.hist)};
   mistIaLendo=r.id; RECOM_UI.mist[r.id]=true; route({keepScroll:true}); let j=null; try{ j=await syncPost(syncUrl(), JSON.stringify({__misturaIa:pl})); }catch(e){ j=null; } mistIaLendo='';
   if(!(j&&j.parecer)){ const m=permAviso((j&&j.msgs&&j.msgs[0])||'sem resposta da planilha'); toast('Sem parecer da IA: '+m); route({keepScroll:true}); return; }
   r.mist=Object.assign({}, j.parecer, {ts:Date.now(), assin:mistAssin(its)}); mistSalvarParecer(r, r.mist); route({keepScroll:true}); toast(`Parecer da IA: ${mistRiscoLbl(r.mist.risco)}`); }
@@ -13162,6 +13214,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='mi-filtro'){ mistFiltro=e.target.value; setTimeout(()=>route({keepScroll:true}),0); return; }
   if(e.target.matches&&e.target.matches('input[data-bulaarq]')){ const fs=e.target.files; if(fs&&fs.length) bulaArqAdd(fs[0], e.target.dataset.bulaarq); e.target.value=''; return; }
   if(e.target.matches&&e.target.matches('input[data-bulaia]')){ const fs=e.target.files; if(fs&&fs.length) bulaIaLer(fs[0]); e.target.value=''; return; }   // v351
+  if(e.target.matches&&e.target.matches('input[data-fispqia]')){ const fs=e.target.files; if(fs&&fs.length) fispqIaLer(fs[0]); e.target.value=''; return; }   // v463
   if(e.target.matches&&e.target.matches('input[type="checkbox"][data-oc]')){ const f=ocFormAtual(); if(f) f[e.target.dataset.oc]=e.target.checked; return; }
   if(e.target.matches&&e.target.matches('select[data-oc]')){ const f=ocFormAtual(); if(f){ f[e.target.dataset.oc]=e.target.value; const fl=document.getElementById('oc-falta'); if(fl){ const x=ocFalta(f); fl.textContent=x.length?'Falta: '+x.join(', '):''; } } return; }
   if(e.target.id==='af-tal'){ location.hash='#/afericao/'+(e.target.dataset.tipo||'')+'~'+encodeURIComponent(e.target.value); return; }
@@ -13647,6 +13700,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='bulaBuscar'){ bulaBuscar(a.tipo); }
     else if(a.act==='bulaMapa'){ bulaMapaBuscar(); }
     else if(a.act==='bulaIa'){ bulaIaLer(); }   // v351: ler a bula em PDF com a IA
+    else if(a.act==='fispqIa'){ fispqIaLer(); }   // v463: ler a FISPQ em PDF com a IA
     else if(a.act==='agpPick'){ agPickEscolher(a.i); return; }
     else if(a.act==='agpNovo'){ agPickNovo(); return; }
     else if(a.act==='recomInsumo'){ recomInsumoOpen(a.id, a.i); return; }
@@ -14461,7 +14515,7 @@ const SYNC_TIPO={__manutAjuste:'Peças das notas',__entradas:'Compras',__entrada
   __result:'Resultados',__limites:'Limites (mapa)',__experimentos:'Experimentos',__maqCad:'Máquinas',__transferencia:'Transferências de estoque entre fazendas',__safraFecho:'Fechamentos de safra',__bens:'Bens (patrimônio)',__atividades:'Safras e atividades',__movAvulso:'Movimentos avulsos de estoque',__recom:'Recomendações',__contagem:'Contagem física (inventário)',__conjunto:'Conjuntos',__abastecimento:'Abastecimentos',__osMaq:'Ordens de serviço',__checklist:'Checklist pré-uso',__afericao:'Aferições',__stand:'Contagem de stand',__ocorrencia:'Ocorrências',__monit:'Monitoramento',__campoFoto:'Foto do campo',__produtividade:'Estimativa de produtividade',__opplan:'Ordem das operações',__nfeDepara:'De-para NF-e',__nfeClassifica:'NF-e: classificar',
   __nfeUpload:'NF-e: enviar XML',__recebimento:'NF-e: recebimento',__pendencia:'NF-e: pendência',__nfeFoto:'NF-e: foto',__nfeReabrir:'NF-e: reabrir',
   __nfeProdutor:'NF-e: cadastrar produtor',__precos:'Preços',__flatPrecos:'Publicar preços',__retorno:'Retorno do operador',
-  __bula:'Bulas',__bulaArquivo:'Bula: PDF',__bulaBaixar:'Bula: baixar pelo link',__bulaIa:'Bula: ler com a IA',__misturaIa:'Mistura: parecer da IA',__vozIa:'Lançamento por voz: entender com a IA',__vozAudio:'Áudio do WhatsApp: transcrever com a IA',__assistenteIa:'Assistente: pergunta com os números do app',__mistura:'Misturas',__lote:'Lote (vários tipos)',__recomLink:'Link curto da recomendação'};
+  __bula:'Bulas',__bulaArquivo:'Bula: PDF',__bulaBaixar:'Bula: baixar pelo link',__bulaIa:'Bula: ler com a IA',__fispqIa:'FISPQ: ler com a IA',__misturaIa:'Mistura: parecer da IA',__vozIa:'Lançamento por voz: entender com a IA',__vozAudio:'Áudio do WhatsApp: transcrever com a IA',__assistenteIa:'Assistente: pergunta com os números do app',__mistura:'Misturas',__lote:'Lote (vários tipos)',__recomLink:'Link curto da recomendação'};
 const NFE_ACAO={nfe_lista:'NF-e: lista',nfe:'NF-e: baixar XML',capturar:'NF-e: buscar notas',contratos:'NF-e: contratos',nfe_chave:'NF-e: consultar chave',pendencias:'NF-e: pendências',nfe_diag:'NF-e: diagnóstico da pasta',nfe_varrer:'NF-e: varrer pastas',nfe_gatilho:'NF-e: recriar gatilho',nfe_reler:'NF-e: reler arquivo',nfe_ler:'NF-e: ler arquivo'};   // v442
 function syncLogTipo(body){
   try{ const o=JSON.parse(body); if(Array.isArray(o)) return 'Edições de campo ('+o.length+')';
@@ -14823,7 +14877,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.12.02-g'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-h'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){

@@ -2986,6 +2986,13 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .mx-ia-foot{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:.72rem}
 .mx-pair-f::before{content:"→ ";color:var(--muted)}
 
+/* v463: FISPQ lida pela IA na ficha da bula */
+.fq-box{margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--bg);font-size:.8rem}
+.fq-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.fq-l{display:grid;grid-template-columns:150px 1fr;gap:6px;padding:2px 0;border-top:1px dashed var(--line)}
+.fq-l span{color:var(--muted)}.fq-l b{font-weight:600;color:var(--ink);min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){ .fq-l{grid-template-columns:1fr} .fq-l span{font-size:.68rem;text-transform:uppercase} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
