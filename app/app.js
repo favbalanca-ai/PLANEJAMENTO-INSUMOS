@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-460';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-461';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -9981,7 +9981,8 @@ function mistRegrasPar(A,B,add){ const t=(x)=>x.tipo?` (${x.tipo})`:'', par=[A.p
   if((susp(A)&&emu(B))||(susp(B)&&emu(A))) add('baixo',`${A.produto}${t(A)} com ${B.produto}${t(B)}: suspensão com emulsionável pode separar e formar creme — agitação constante, não deixar a calda parada.`,par);
   if(emu(A)&&emu(B)) add('baixo',`${A.produto} e ${B.produto} são concentrados emulsionáveis: muita carga de solvente na calda — atenção à fitotoxicidade em dias quentes.`,par);
   const fung=x=>/FUNGICIDA/.test(x.classe)||/conazol|triazol|estrobilurina|carboxamida/.test(x.tok), oleoso=x=>x.oleo||x.tipo==='OD';
-  if((fung(A)&&oleoso(B)&&!fung(B))||(fung(B)&&oleoso(A)&&!fung(A))) add('medio',`${fung(A)?A.produto:B.produto} (fungicida) com ${oleoso(A)&&!fung(A)?A.produto:B.produto} (óleo / dispersão oleosa): em dia quente aumenta o risco de fitotoxicidade (queima) — aplique nas horas frescas e respeite a dose do óleo.`,par);
+  if((fung(A)&&oleoso(B)&&!fung(B))||(fung(B)&&oleoso(A)&&!fung(A))){ const F=fung(A)?A:B, O=(F===A)?B:A, tail=`com ${O.produto} (óleo / dispersão oleosa): em dia quente aumenta o risco de fitotoxicidade (queima) — aplique nas horas frescas e respeite a dose do óleo.`;
+    add('medio',`${F.produto} (fungicida) ${tail}`,par,{key:'fung-oleo|'+O.produto, lead:F.produto, lbl:'fungicidas', tail}); }   // v461: vários fungicidas com o mesmo óleo viram um aviso só
   if(A.ph&&B.ph&&(A.ph[1]<B.ph[0]||B.ph[1]<A.ph[0])) add('alto',`pH de calda incompatível: ${A.produto} pede pH ${A.phTxt}; ${B.produto} pede pH ${B.phTxt}. Corrija a calda para o produto mais sensível ou aplique separado.`,par);
   const alcalino=x=>(x.ph&&x.ph[0]>=7.5)||/alcalin|calcario|hidroxido de calcio|\bcal\b|oxido de calcio/.test(x.tok);
   [[A,B],[B,A]].forEach(([X,Y])=>{ const o=_agNorm(X.obs); if(!o) return;
@@ -10006,37 +10007,83 @@ function mistHistorico(its){ const ks=its.map(it=>bulaKey(it.produto)), L=mistLi
   for(let a=0;a<ks.length;a++) for(let b=a+1;b<ks.length;b++){ const l=L.filter(m=>{ const s=new Set((m.itens||[]).map(x=>bulaKey(x.produto))); return s.has(ks[a])&&s.has(ks[b]); }); if(l.length) pares.push(Object.assign({a:its[a].produto, b:its[b].produto}, cont(l))); else nunca.push(`${its[a].produto} + ${its[b].produto}`); }
   return Object.assign({pares, nunca, ultima:iguais[0]||null}, cont(iguais)); }
 function misturaAnalise(r){ const its=(r.itens||[]).filter(it=>it.produto), I=its.map((it,i)=>Object.assign({i, dose:it.dose, un:it.un}, mistInfo(it.produto)));
-  const al=[], add=(nivel,txt,prods)=>{ if(!al.some(x=>x.txt===txt)) al.push({nivel,txt,prods:prods||[]}); };
+  const al=[], add=(nivel,txt,prods,merge)=>{ if(!al.some(x=>x.txt===txt)) al.push({nivel,txt,prods:prods||[],merge:merge||null}); };
   const rank=x=>MIST_FORM_RANK[x.tipo]!=null?MIST_FORM_RANK[x.tipo]:2.5;
   const ordem=I.slice().sort((a,b)=>rank(a)-rank(b)||a.i-b.i), ordemDif=ordem.some((x,k)=>x.i!==k);
   const semForm=I.filter(x=>!x.tipo); if(semForm.length&&I.length>=2) add('info',`Formulação desconhecida: ${semForm.map(x=>x.produto).join(', ')}. Preencha a ficha da bula (ou leia a bula com a IA) para a ordem de adição e as regras ficarem completas.`, semForm.map(x=>x.produto));
   I.forEach(x=>{ const o=_agNorm(x.obs); if(o&&/incompat|nao (deve ser |e )?(mistur|compat)|compatib|mistura/.test(o)) add('info',`A bula de ${x.produto} diz: “${x.obs.slice(0,200)}”`,[x.produto]); });
   for(let a=0;a<I.length;a++) for(let b=a+1;b<I.length;b++) mistRegrasPar(I[a],I[b],add);
   if(I.length>=4) add('info',`${I.length} produtos na mesma calda: quanto mais produtos, maior a chance de reação e de perda de efeito. Teste da jarra obrigatório.`);
-  const hist=mistHistorico(its), risco=al.some(x=>x.nivel==='alto')?'alto':al.some(x=>x.nivel==='medio')?'medio':'baixo';
-  return {itens:I, ordem, ordemDif, alertas:al, hist, risco}; }
+  // v461: avisos do mesmo grupo (ex.: 3 fungicidas com o mesmo óleo) viram uma linha só
+  const byKey={}, alJ=[]; al.forEach(x=>{ if(x.merge&&x.merge.key){ const g=byKey[x.merge.key]; if(g){ g.leads.push(x.merge.lead); g.prods=g.prods.concat(x.prods); return; } const n=Object.assign({}, x, {leads:[x.merge.lead]}); byKey[x.merge.key]=n; alJ.push(n); } else alJ.push(x); });
+  alJ.forEach(x=>{ if(x.leads&&x.leads.length>1){ const l=x.leads.slice(), last=l.pop(); x.txt=`${l.join(', ')} e ${last} (${x.merge.lbl}) ${x.merge.tail}`; } });
+  const hist=mistHistorico(its), risco=alJ.some(x=>x.nivel==='alto')?'alto':alJ.some(x=>x.nivel==='medio')?'medio':'baixo';
+  return {itens:I, ordem, ordemDif, alertas:alJ, hist, risco}; }
 function mistOrdemTxt(A){ return A.ordem.map((x,k)=>`${k+1}. ${x.produto}${x.tipo?` (${x.tipo})`:''}`).join(' → '); }
 function mistHistTxt(h){ if(!h) return ''; const ef=c=>[c.eficaz?`${c.eficaz} eficaz`:'', c.parcial?`${c.parcial} parcial`:'', c.ineficaz?`${c.ineficaz} não eficaz`:''].filter(Boolean).join(', ');
   if(h.n) return `Esta combinação já foi aplicada ${h.n} vez(es)${ef(h)?` — ${ef(h)}`:' (eficácia ainda não avaliada)'}${h.ultima&&h.ultima.data?` · última em ${fmtDataBR(h.ultima.data)}${h.ultima.talhaoNome?' ('+h.ultima.talhaoNome+')':''}`:''}.`;
   const p=h.pares.map(x=>`${x.a} + ${x.b}: ${x.n}×${ef(x)?' ('+ef(x)+')':''}`); return (p.length?`Pares já usados juntos: ${p.join(' · ')}. `:'')+(h.nunca.length?`Nunca aplicados juntos aqui: ${h.nunca.join(' · ')}.`:''); }
 const MIST_JARRA='🫙 Faça o teste da jarra antes de misturar no tanque: na proporção da calda, na ordem sugerida, agitar e observar 15 a 30 min (grumos, separação, espuma, aquecimento). Esta análise orienta e não substitui a bula nem o responsável técnico — nada aqui bloqueia a aplicação.';
 let mistIaLendo='';
+// v461: painel redesenhado — resumo no topo, ordem em etapas, avisos por gravidade, histórico em fichas e parecer da IA por par
+function mistStepsHtml(list){ return `<div class="mx-ord">${list.map((x,k)=>`<span class="mx-step${x.tipo?'':' mx-step-sem'}" title="${x.tipo?esc(x.tipo+' = '+(MIST_FORM_NOMES[x.tipo]||'')):'formulação desconhecida — preencha a ficha da bula'}"><i>${k+1}</i><b>${esc(x.produto)}</b><small>${esc(x.tipo||'?')}</small></span>${k<list.length-1?'<span class="mx-arr">›</span>':''}`).join('')}</div>`; }
+function mistEfTxt(c){ return [c.eficaz?`${c.eficaz} eficaz`:'', c.parcial?`${c.parcial} parcial`:'', c.ineficaz?`${c.ineficaz} não eficaz`:''].filter(Boolean).join(', '); }
 function misturaHtml(r, editable){ const its=(r.itens||[]).filter(it=>it.produto); if(its.length<2) return '';
-  const aberto=!!RECOM_UI.mist[r.id], ia=r.mist||null, A=misturaAnalise(r), R=MIST_RISCO[A.risco], RI=ia&&(MIST_RISCO[ia.risco]||MIST_RISCO.baixo);
+  const aberto=!!RECOM_UI.mist[r.id], ia=r.mist||null, A=misturaAnalise(r), R=MIST_RISCO[A.risco], RI=ia&&(MIST_RISCO[ia.risco]||MIST_RISCO.baixo), H=A.hist;
   const bar=`<div class="rc-mist-bar"><button class="btn btn-outline btn-sm" data-act="recomMist" data-id="${esc(r.id)}" title="Compatibilidade da calda: ordem de adição, pH, formulações, avisos da bula, histórico e parecer da IA">🧪 ${aberto?'Fechar análise':'Analisar mistura'}</button>${!aberto?`<span class="mi-chip ${R.cls}" title="pelas regras locais (formulação, pH, bula, ativos)">${R.ico} ${R.lbl}</span>${RI?`<span class="mi-chip ${RI.cls}" title="parecer da IA">🤖 ${RI.lbl}</span>`:''}`:''}</div>`;
   if(!aberto) return bar;
-  const ico={alto:'⛔',medio:'⚠️',baixo:'🟡',info:'ℹ️'}, lis=A.alertas.map(x=>`<li class="mist-${x.nivel}">${ico[x.nivel]||''} ${esc(x.txt)}</li>`).join('');
-  const iaBox=mistIaLendo===r.id?`<div class="mut">🤖 Pedindo o parecer da IA… pode levar até um minuto.</div>`
-    : ia?`<div class="rc-mist-iah"><b>🤖 Parecer da IA</b> <span class="mi-chip ${RI.cls}">${RI.ico} ${RI.lbl}</span><span class="mut" style="font-size:11px">${ia.ts?esc(fmtDataBR(_dISO(ia.ts))):''}${ia.modelo?' · '+esc(ia.modelo):''}</span></div>${(ia.assin&&ia.assin!==mistAssin(its))?`<div class="mist-medio" style="font-size:12px">⚠️ Os produtos mudaram depois deste parecer — peça um novo.</div>`:''}${ia.resumo?`<p>${esc(ia.resumo)}</p>`:''}${(ia.pares||[]).length?`<table class="bula-ia-tb"><thead><tr><th>Par</th><th>Risco</th><th>Motivo</th><th>O que fazer</th></tr></thead><tbody>${ia.pares.map(p=>`<tr><td>${esc(p.a)} + ${esc(p.b)}</td><td class="mist-${esc(p.risco)}">${(MIST_RISCO[p.risco]||{}).ico||''} ${esc((MIST_RISCO[p.risco]||{}).lbl||p.risco)}</td><td>${esc(p.motivo||'')}</td><td>${esc(p.fazer||'')}</td></tr>`).join('')}</tbody></table>`:''}${(ia.ordem||[]).length?`<div><b>Ordem (IA):</b> ${esc(ia.ordem.map((p,k)=>`${k+1}. ${p}`).join(' → '))}</div>`:''}${ia.ph?`<div><b>pH:</b> ${esc(ia.ph)}</div>`:''}${(ia.avisos||[]).map(a=>`<div>• ${esc(a)}</div>`).join('')}`
-    : `<div class="mut">Sem parecer da IA ainda. A IA recebe as fichas das bulas (formulação, ativos, pH, incompatibilidades) e devolve risco por par de produtos, motivo e o que fazer.</div>`;
-  const iaBtn=`<button class="btn btn-primary btn-sm" data-act="recomMistIa" data-id="${esc(r.id)}"${(!syncUrl()||mistIaLendo)?' disabled':''} title="${syncUrl()?'A planilha manda as fichas das bulas à IA':'Configure a Sincronização: é a planilha que fala com a IA'}">🤖 ${ia?'Atualizar parecer':'Pedir parecer da IA'}</button>`;
-  return bar+`<div class="rc-mist">
-    <div class="rc-mist-h"><b>🧪 Compatibilidade da calda</b> <span class="mi-chip ${R.cls}" title="pelas regras locais">${R.ico} ${R.lbl} (regras)</span></div>
-    <div class="rc-mist-sec"><b>Ordem de adição sugerida</b> <small class="mut">(pela formulação: condicionador → WG/WP → SC → EC → OD → SL → fertilizante → adjuvante/óleo)</small><div class="rc-mist-ord">${esc(mistOrdemTxt(A))}${A.ordemDif?` <span class="mist-medio">— difere da ordem atual</span>${editable?` <button class="btn btn-outline btn-sm" data-act="recomMistOrdem" data-id="${esc(r.id)}">Aplicar esta ordem</button>`:''}`:' <span class="lim-ok" style="margin:0">✓ igual à ordem atual</span>'}</div>
-      <div class="mut" style="font-size:11px">Formulação por produto: ${A.itens.map(x=>`${esc(x.produto)} = ${x.tipo?`<b>${esc(x.tipo)}</b> ${esc(MIST_FORM_NOMES[x.tipo]||'')}${x.fonteForm?` <small>(${esc(x.fonteForm)})</small>`:''}`:'<span class="mist-medio">?</span>'}`).join(' · ')}</div></div>
-    <div class="rc-mist-sec"><b>Avisos pelas regras</b>${lis?`<ul class="rc-mist-al">${lis}</ul>`:'<div class="lim-ok" style="margin:4px 0 0">✓ Nenhuma incompatibilidade conhecida entre estes produtos pelas regras do app.</div>'}</div>
-    <div class="rc-mist-sec"><b>📚 Histórico (módulo Misturas)</b><div>${esc(mistHistTxt(A.hist))||'<span class="mut">sem registros</span>'}</div></div>
-    <div class="rc-mist-sec rc-mist-ia">${iaBox}<div style="margin-top:6px">${iaBtn}</div></div>
+  // avisos por gravidade
+  const NIV={alto:{ico:'⛔',lbl:'grave'},medio:{ico:'⚠️',lbl:'atenção'},baixo:{ico:'🟡',lbl:'leve'},info:{ico:'ℹ️',lbl:'informação'}}, ordemNiv=['alto','medio','baixo','info'];
+  const nNiv=k=>A.alertas.filter(x=>x.nivel===k).length, nProb=nNiv('alto')+nNiv('medio')+nNiv('baixo');
+  const avisos=ordemNiv.map(k=>A.alertas.filter(x=>x.nivel===k).map(x=>{ const bula=/^A bula de /.test(x.txt); return `<div class="mx-al mx-al-${k}${bula?' mx-al-bula':''}"><span class="mx-al-ico" title="${NIV[k].lbl}">${NIV[k].ico}</span><div class="mx-al-t">${esc(x.txt)}</div></div>`; }).join('')).join('');
+  const avisosTit=nProb?`${nProb} aviso${nProb>1?'s':''}${nNiv('alto')?` · <span class="mist-alto">${nNiv('alto')} grave${nNiv('alto')>1?'s':''}</span>`:''}${nNiv('info')?` · ${nNiv('info')} informaç${nNiv('info')>1?'ões':'ão'}`:''}`:(nNiv('info')?`${nNiv('info')} informaç${nNiv('info')>1?'ões':'ão'}`:'nenhum');
+  // legenda das formulações (uma vez por sigla) + produtos sem ficha
+  const siglas=[...new Set(A.itens.map(x=>x.tipo).filter(Boolean))], semForm=A.itens.filter(x=>!x.tipo);
+  const legenda=`${siglas.map(t=>`<span class="mx-leg"><b>${esc(t)}</b> ${esc(MIST_FORM_NOMES[t]||'')}</span>`).join('')}${semForm.length?`<span class="mx-leg mist-medio"><b>?</b> sem formulação: ${esc(semForm.map(x=>x.produto).join(', '))}</span>`:''}`;
+  const fontes=[...new Set(A.itens.map(x=>x.fonteForm).filter(Boolean))];
+  // histórico
+  const chipPar=x=>`<span class="mx-chip mx-chip-ok" title="${esc(mistEfTxt(x)||'eficácia ainda não avaliada')}">${esc(x.a)} + ${esc(x.b)} <b>×${x.n}</b>${x.eficaz?`<em>✓${x.eficaz}</em>`:''}${x.ineficaz?`<em class="mist-alto">✗${x.ineficaz}</em>`:''}</span>`;
+  const histHtml=H.n?`<div class="mx-hist-ok">✅ Esta combinação já foi aplicada <b>${H.n}×</b>${mistEfTxt(H)?` — ${esc(mistEfTxt(H))}`:' (eficácia ainda não avaliada)'}${H.ultima&&H.ultima.data?` · última em ${esc(fmtDataBR(H.ultima.data))}${H.ultima.talhaoNome?' ('+esc(H.ultima.talhaoNome)+')':''}`:''}</div>`
+    :`${H.pares.length?`<div class="mx-hist-l"><span class="mx-hist-k">✅ Já usados juntos (${H.pares.length} par${H.pares.length>1?'es':''})</span><div class="mx-chips">${H.pares.map(chipPar).join('')}</div></div>`:''}
+      ${H.nunca.length?`<details class="mx-det"><summary>🆕 ${H.nunca.length} par${H.nunca.length>1?'es':''} nunca aplicado${H.nunca.length>1?'s':''} junto${H.nunca.length>1?'s':''} aqui</summary><div class="mx-chips">${H.nunca.map(x=>`<span class="mx-chip">${esc(x)}</span>`).join('')}</div></details>`:''}
+      ${(!H.pares.length&&!H.nunca.length)?'<span class="mut">sem registros no módulo Misturas</span>':''}`;
+  const histResumo=H.n?`aplicada ${H.n}×`:(H.pares.length+H.nunca.length)?`${H.pares.length} de ${H.pares.length+H.nunca.length} pares já usados`:'sem registros';
+  // parecer da IA
+  const iaBtn=(cls)=>`<button class="btn ${cls||'btn-primary'} btn-sm" data-act="recomMistIa" data-id="${esc(r.id)}"${(!syncUrl()||mistIaLendo)?' disabled':''} title="${syncUrl()?'A planilha manda as fichas das bulas à IA':'Configure a Sincronização: é a planilha que fala com a IA'}">🤖 ${ia?'Atualizar parecer':'Pedir parecer da IA'}</button>`;
+  let iaBox;
+  if(mistIaLendo===r.id) iaBox=`<div class="mx-ia mx-ia-wait"><span class="mx-spin"></span><div><b>Pedindo o parecer da IA…</b><div class="mut">pode levar até um minuto — a planilha manda as fichas das bulas e a IA responde por par de produtos.</div></div></div>`;
+  else if(!ia) iaBox=`<div class="mx-ia mx-ia-empty"><div class="mx-ia-ico">🤖</div><div class="mx-ia-txt"><b>Sem parecer da IA ainda.</b><div class="mut">A IA recebe as fichas das bulas (formulação, ativos, pH, incompatibilidades), as regras acima e o histórico, e devolve o risco de cada par de produtos, o motivo e o que fazer.</div></div>${iaBtn()}</div>`;
+  else {
+    const pares=(ia.pares||[]).slice().sort((a,b)=>(['alto','medio','baixo'].indexOf(a.risco))-(['alto','medio','baixo'].indexOf(b.risco))), prob=pares.filter(x=>x.risco!=='baixo'), okp=pares.filter(x=>x.risco==='baixo');
+    const parHtml=x=>`<div class="mx-pair mx-pair-${esc(x.risco)}"><div class="mx-pair-h"><span class="mi-chip ${(MIST_RISCO[x.risco]||{}).cls||''}">${(MIST_RISCO[x.risco]||{}).ico||''} ${esc((MIST_RISCO[x.risco]||{}).lbl||x.risco)}</span><b>${esc(x.a)}</b><span class="mx-plus">+</span><b>${esc(x.b)}</b></div>${x.motivo?`<div class="mx-pair-m">${esc(x.motivo)}</div>`:''}${x.fazer?`<div class="mx-pair-f">👉 ${esc(x.fazer)}</div>`:''}</div>`;
+    const velho=!!(ia.assin&&ia.assin!==mistAssin(its));
+    const ordIa=(ia.ordem||[]).map(n=>{ const x=A.itens.find(y=>bulaKey(y.produto)===bulaKey(n)); return {produto:n, tipo:x?x.tipo:''}; });
+    const ordIgual=ordIa.length&&ordIa.map(x=>bulaKey(x.produto)).join('|')===A.ordem.map(x=>bulaKey(x.produto)).join('|');
+    iaBox=`<div class="mx-ia mx-ia-ok">
+      <div class="mx-ia-h"><span class="mi-chip ${RI.cls}">${RI.ico} ${RI.lbl}</span><span class="mut">${ia.ts?esc(fmtDataBR(_dISO(ia.ts))):''}${ia.modelo?' · '+esc(ia.modelo):''}</span><div class="spacer"></div>${iaBtn('btn-outline')}</div>
+      ${velho?`<div class="mx-al mx-al-medio"><span class="mx-al-ico">⚠️</span><div class="mx-al-t">Os produtos mudaram depois deste parecer — peça um novo.</div></div>`:''}
+      ${ia.resumo?`<div class="mx-ia-resumo">${esc(ia.resumo)}</div>`:''}
+      ${prob.length?`<div class="mx-pairs">${prob.map(parHtml).join('')}</div>`:(pares.length?`<div class="mx-hist-ok">✅ Nenhum par com problema conhecido pela IA.</div>`:'')}
+      ${okp.length?`<details class="mx-det"><summary>🟢 ${okp.length} par${okp.length>1?'es':''} sem problema conhecido</summary><div class="mx-pairs">${okp.map(parHtml).join('')}</div></details>`:''}
+      ${ordIa.length?`<div class="mx-ia-sec"><b>Ordem de adição (IA)</b> ${ordIgual?'<span class="lim-ok" style="margin:0">✓ igual à sugerida pelas regras</span>':'<span class="mist-medio">difere da sugerida pelas regras</span>'}${mistStepsHtml(ordIa)}</div>`:''}
+      ${ia.ph?`<div class="mx-ia-sec"><b>pH da calda:</b> ${esc(ia.ph)}</div>`:''}
+      ${(ia.avisos||[]).length?`<div class="mx-ia-sec">${ia.avisos.map(a=>`<div class="mx-al mx-al-info"><span class="mx-al-ico">💡</span><div class="mx-al-t">${esc(a)}</div></div>`).join('')}</div>`:''}
+    </div>`; }
+  return bar+`<div class="rc-mist mx">
+    <div class="rc-mist-h"><b>🧪 Compatibilidade da calda</b><span class="mut">${its.length} produtos</span><div class="spacer"></div><button class="icon-btn" data-act="recomMist" data-id="${esc(r.id)}" title="Fechar análise">✕</button></div>
+    <div class="mx-sum">
+      <div class="mx-sum-i"><small>Regras do app</small><span class="mi-chip ${R.cls}">${R.ico} ${R.lbl}</span></div>
+      <div class="mx-sum-i"><small>Parecer da IA</small>${RI?`<span class="mi-chip ${RI.cls}">${RI.ico} ${RI.lbl}</span>`:'<span class="mut">não pedido</span>'}</div>
+      <div class="mx-sum-i"><small>Avisos</small><b>${avisosTit}</b></div>
+      <div class="mx-sum-i"><small>Histórico</small><b>${esc(histResumo)}</b></div>
+    </div>
+    <div class="mx-sec"><div class="mx-sec-h">🧭 Ordem de adição sugerida <small class="mut">condicionador › WG/WP › SC › EC › OD › SL › fertilizante › adjuvante/óleo</small></div>
+      ${mistStepsHtml(A.ordem)}
+      <div class="mx-ord-st">${A.ordemDif?`<span class="mist-medio">⚠️ difere da ordem atual</span>${editable?` <button class="btn btn-outline btn-sm" data-act="recomMistOrdem" data-id="${esc(r.id)}">Aplicar esta ordem</button>`:''}`:'<span class="lim-ok" style="margin:0">✓ igual à ordem atual</span>'}</div>
+      <div class="mx-legs">${legenda}${fontes.length?`<span class="mx-leg mut">fonte: ${esc(fontes.join(' / '))}</span>`:''}</div></div>
+    <div class="mx-sec"><div class="mx-sec-h">🚦 Avisos pelas regras <small class="mut">${avisosTit}</small></div>${avisos||'<div class="mx-hist-ok">✓ Nenhuma incompatibilidade conhecida entre estes produtos pelas regras do app.</div>'}</div>
+    <div class="mx-sec"><div class="mx-sec-h">📚 Histórico <small class="mut">módulo Misturas</small></div>${histHtml}</div>
+    <div class="mx-sec rc-mist-ia"><div class="mx-sec-h">🤖 Parecer da IA</div>${iaBox}</div>
     <div class="rc-mist-foot">${MIST_JARRA}</div></div>`; }
 function mistRiscoLbl(k){ return (MIST_RISCO[k]||{}).lbl||''; }
 // texto curto para o WhatsApp e o PDF
