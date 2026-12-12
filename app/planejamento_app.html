@@ -3714,7 +3714,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-467';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-468';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -4941,6 +4941,7 @@ function ask(m){ try{ return window.confirm(m); }catch(e){ return true; } }
 // quantidade de produto (dose, total, por tanque): até 3 casas, sem zeros à toa — 0,26 · 0,04 · 6,25 · 12
 const _nfDose=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3}), _nfBrl4=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4});
 const fmtDose=v=>_nfDose.format(+v||0);   // formatador criado UMA vez (antes: um novo a cada número)
+const _nfTot=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}), fmtTot=v=>_nfTot.format(+v||0);   // v468: total na área — no máximo 1 casa, arredondado (164,984 → 165)
 // selo + faixa de sincronização: agrupa várias chamadas seguidas numa só (1x por quadro de tela)
 let _syncBarRaf=0;
 function updateEditBadge(){
@@ -14403,7 +14404,7 @@ function exportRecomPDFSimples_(r){
   its.forEach((it,i)=>{ const bR=bulaDoseRef(it), e=temTk?embDe(it.produto):null;
     h+=`<tr><td class="num">${i+1}</td><td><b>${esc(it.produto)}</b>${PROD[it.produto]&&PROD[it.produto].classe?` <span class="mut2">${esc(PROD[it.produto].classe)}</span>`:''}${it.compl?`<br><span class="mut2">↳ complementa ${esc(it.compl)}</span>`:''}${temAtivo&&it.ativo?`<br><span class="mut2">${esc(it.ativo)}</span>`:''}</td>
       <td class="num"><b class="${bulaDoseCls(bR.st).trim()}">${fmtDose(it.dose)} ${esc(it.un||'')}</b>${bR.st==='acima'?`<br><span class="dose-acima">ACIMA da bula (${esc(bR.txt)})</span>`:''}</td>
-      <td class="num">${(area&&it.dose)?`${fmtDose(it.dose*area)} ${esc(it.un||'')}`:'—'}</td>
+      <td class="num">${(area&&it.dose)?`${fmtTot(it.dose*area)} ${esc(it.un||'')}`:'—'}</td>
       ${temTk?`<td class="num">${it.dose?`<b>${fmtDose(it.dose*cd.haTk)} ${esc(it.un||'')}</b>${e?`<br><span class="mut2">${esc(embTxt(it.dose*cd.haTk,e))}</span>`:''}`:'—'}</td>`:''}
       ${temCar?`<td class="num">${it.car?`${esc(it.car)} d`:'—'}</td>`:''}${temReal?`<td class="num">${it.real!=null?`${fmtDose(it.real)} ${esc(it.un||'')}`:''}</td>`:''}</tr>`; });
   if(!its.length) h+=`<tr><td colspan="7">— sem produtos —</td></tr>`;
@@ -14440,7 +14441,7 @@ function exportRecomPDF_(r, modo){
   <div class="rx-sec"><h2>3. Produtos — na ordem de mistura no tanque</h2>
     <table class="rx pdf-ops"><colgroup><col style="width:4%"><col style="width:24%"><col style="width:22%"><col style="width:10%"><col style="width:12%"><col style="width:12%"><col style="width:8%"><col style="width:8%"></colgroup>
     <thead><tr><th>#</th><th>Produto</th><th>Ingrediente ativo</th><th class="num">Dose/ha</th><th class="num">Total (${num(area)} ha)</th><th class="num">Por tanque</th><th class="num">Carência</th><th class="num">Utilizado</th></tr></thead><tbody>`;
-  its.forEach((it,i)=>{ h+=`<tr><td class="num">${i+1}</td><td><b>${esc(it.produto)}</b>${PROD[it.produto]&&PROD[it.produto].classe?`<br><span class="mut2">${esc(PROD[it.produto].classe)}</span>`:''}</td><td>${esc(it.ativo||'')}</td><td class="num"><span class="${bulaDoseCls(bulaDoseRef(it).st).trim()}">${fmtDose(it.dose)} ${esc(it.un||'')}</span>${(()=>{ const bR=bulaDoseRef(it); return (bR.st==='sem'||bR.st==='semBula')?'':`<br><span class="mut2${bR.st==='acima'?' dose-acima':''}">bula: ${esc(bR.txt)}${bR.st==='acima'?' — ACIMA':''}</span>`; })()}</td><td class="num">${(area&&it.dose)?`${fmtDose(it.dose*area)} ${esc(it.un||'')}`:'—'}</td><td class="num">${(cd.haTk&&it.dose)?`${fmtDose(it.dose*cd.haTk)} ${esc(it.un||'')}${(()=>{ const e=embDe(it.produto); return e?`<br><span class="mut2">${esc(embTxt(it.dose*cd.haTk,e))}</span>`:''; })()}`:'—'}</td><td class="num">${it.car?`${esc(it.car)} d`:'—'}</td><td class="num">${it.real!=null?`${fmtDose(it.real)} ${esc(it.un||'')}`:''}</td></tr>`; });
+  its.forEach((it,i)=>{ h+=`<tr><td class="num">${i+1}</td><td><b>${esc(it.produto)}</b>${PROD[it.produto]&&PROD[it.produto].classe?`<br><span class="mut2">${esc(PROD[it.produto].classe)}</span>`:''}</td><td>${esc(it.ativo||'')}</td><td class="num"><span class="${bulaDoseCls(bulaDoseRef(it).st).trim()}">${fmtDose(it.dose)} ${esc(it.un||'')}</span>${(()=>{ const bR=bulaDoseRef(it); return (bR.st==='sem'||bR.st==='semBula')?'':`<br><span class="mut2${bR.st==='acima'?' dose-acima':''}">bula: ${esc(bR.txt)}${bR.st==='acima'?' — ACIMA':''}</span>`; })()}</td><td class="num">${(area&&it.dose)?`${fmtTot(it.dose*area)} ${esc(it.un||'')}`:'—'}</td><td class="num">${(cd.haTk&&it.dose)?`${fmtDose(it.dose*cd.haTk)} ${esc(it.un||'')}${(()=>{ const e=embDe(it.produto); return e?`<br><span class="mut2">${esc(embTxt(it.dose*cd.haTk,e))}</span>`:''; })()}`:'—'}</td><td class="num">${it.car?`${esc(it.car)} d`:'—'}</td><td class="num">${it.real!=null?`${fmtDose(it.real)} ${esc(it.un||'')}`:''}</td></tr>`; });
   if(!its.length) h+=`<tr><td colspan="8">— sem produtos —</td></tr>`;
   h+=`</tbody></table>${r.adjuvante?`<div class="rx-note">Adjuvante / pH: ${esc(r.adjuvante)}</div>`:''}${bulaPhTxt(its)?`<div class="rx-note">pH ideal da calda (bula): ${esc(bulaPhTxt(its))}</div>`:''}`;
   // v466: sem o bloco "Compatibilidade da calda" no PDF
@@ -18063,7 +18064,7 @@ function produtosOpTalhaoHtml(t){
       n++; nProd+=items.length; let sub=0; items.forEach(it=>sub+=it.dose*precoDe(it.produto)); totHa+=sub;
       const dae=opDaeDe(t.id,tagoi,op.dap), dp=opDataPlan(t.id,tagoi,op.dap);
       const quando=[(dae||dp)?`DAE ${dae||0}`:'', dp?fmtDataBR(dp):''].filter(Boolean).join(' · ');   // DAE e data prevista (plantio + DAE)
-      const rows=items.map(it=>`<tr><td class="prod">${esc(it.produto)}</td><td class="cls">${esc(it.classe||'—')}</td><td class="num">${fmtDose(it.dose)}</td><td class="un">${esc(it.un||'')}</td><td class="num tot">${area?`${fmtDose(it.dose*area)} <small>${esc(it.un||'')}</small>`:'—'}</td></tr>`).join('');
+      const rows=items.map(it=>`<tr><td class="prod">${esc(it.produto)}</td><td class="cls">${esc(it.classe||'—')}</td><td class="num">${fmtDose(it.dose)}</td><td class="un">${esc(it.un||'')}</td><td class="num tot">${area?`${fmtTot(it.dose*area)} <small>${esc(it.un||'')}</small>`:'—'}</td></tr>`).join('');
       cards+=`<div class="pop-card ${(n%2)?'ca':'cb'}">
         <div class="ch"><span class="cn">${n}</span><span class="cnm">${esc(op.nome)}</span>${quando?`<span class="cwhen">${quando}</span>`:''}<span class="ccost">${sub>0?`${brl(sub)}/ha`:''}</span></div>
         <table class="pop-t">${COLS}<tbody>${rows}</tbody></table></div>`;
