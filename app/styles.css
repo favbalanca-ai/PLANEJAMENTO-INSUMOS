@@ -2356,7 +2356,7 @@ tr.ci-off .ci-prod b{text-decoration:line-through}
 .etq-grupos{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin:6px 0}.etq-g{display:flex;align-items:center;gap:6px;font-size:13px}.etq-g input{width:18px;height:18px;flex:none}.etq-links{font-size:12px;margin:4px 0}
 /* v357: compatibilidade da calda (análise de mistura) */
 .rc-mist-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px 12px 8px}
-.rc-mist{margin:0 12px 10px;padding:8px 10px;border:1px solid var(--line);border-left:4px solid #7e57c2;border-radius:10px;background:var(--bg-soft,#f7f5fb);font-size:12.5px;line-height:1.45}
+.rc-mist{margin:0 12px 10px;padding:8px 10px;border:1px solid var(--line);border-left:4px solid #7e57c2;border-radius:10px;background:var(--bg-soft,#f7f5fb);font-size:.82rem;line-height:1.45}   /* v461: em rem, não encolhe no celular */
 .rc-mist-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .rc-mist-sec{padding:5px 0;border-top:1px dashed var(--line)}.rc-mist-sec:first-of-type{border-top:0}
 .rc-mist-ord{margin:3px 0;font-weight:600}
@@ -2919,6 +2919,57 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .cp-row .cp-n{width:24px;height:24px;font-size:11px}
 }
 
+/* v461: painel "Compatibilidade da calda" redesenhado */
+.rc-mist.mx{padding:10px 12px 8px;background:#fff}
+.rc-mist.mx .rc-mist-h{margin-bottom:8px;flex-wrap:nowrap}.rc-mist.mx .rc-mist-h b{font-size:.95rem}.rc-mist.mx .rc-mist-h .mut{white-space:nowrap}.rc-mist.mx .rc-mist-h .icon-btn{flex:none}
+.mx-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:6px}
+.mx-sum-i{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 9px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.mx-sum-i small{font-size:.62rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700}
+.mx-sum-i b{font-size:.8rem;color:var(--ink)}.mx-sum-i .mi-chip{align-self:flex-start}
+.mx-sec{padding:8px 0 6px;border-top:1px dashed var(--line)}
+.mx-sec-h{font-weight:800;color:var(--ink);margin-bottom:5px;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.mx-sec-h small{font-weight:500}
+.mx-ord{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin:2px 0}
+.mx-step{display:inline-flex;align-items:center;gap:5px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 9px 3px 3px;max-width:100%}
+.mx-step i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;font-size:.68rem;font-weight:800;flex:none}
+.mx-step b{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.mx-step small{font-size:.66rem;font-weight:800;color:var(--ink2);background:var(--teal-soft);border-radius:6px;padding:1px 5px;flex:none}
+.mx-step-sem small{background:var(--amber-soft);color:var(--amber)}
+.mx-arr{color:var(--muted);font-weight:800;padding:0 2px}
+.mx-ord-st{margin:4px 0 2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mx-legs{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.7rem;color:var(--muted);margin-top:4px}.mx-leg b{color:var(--ink2)}
+.mx-al{display:flex;gap:8px;align-items:flex-start;padding:6px 9px;border-radius:8px;margin:4px 0;border:1px solid var(--line);background:var(--bg)}
+.mx-al-ico{flex:none;font-size:.95rem;line-height:1.3}.mx-al-t{min-width:0;color:#33474f}
+.mx-al-alto{background:#fdecea;border-color:#f3b8b3}.mx-al-alto .mx-al-t{color:#8e1a14;font-weight:600}
+.mx-al-medio{background:#fff8e1;border-color:#f0dc9a}.mx-al-medio .mx-al-t{color:#6b5400}
+.mx-al-baixo{background:#fffdf3;border-color:#efe6bb}
+.mx-al-info{background:var(--teal-soft);border-color:#cfe4e8}.mx-al-bula .mx-al-t{font-style:italic}
+.mx-hist-ok{color:#1b5e20;background:var(--green-soft);border-radius:8px;padding:6px 9px;margin:4px 0}
+.mx-hist-l{margin:4px 0}.mx-hist-k{font-weight:700;color:var(--ink);display:block;margin-bottom:3px}
+.mx-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.mx-chip{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:.72rem;color:var(--ink)}
+.mx-chip-ok{background:var(--green-soft);border-color:#bfe0bd}.mx-chip em{font-style:normal;font-weight:800;color:#1b5e20}
+.mx-det{margin:5px 0}.mx-det summary{cursor:pointer;font-weight:700;color:var(--ink2);font-size:.78rem}
+.mx-ia{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.mx-ia-empty,.mx-ia-wait{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mx-ia-ico{font-size:1.6rem;flex:none}.mx-ia-txt{flex:1;min-width:180px}
+.mx-ia-empty .btn{flex:none}
+.mx-spin{width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--teal);border-radius:50%;animation:mxspin .8s linear infinite;flex:none}
+@keyframes mxspin{to{transform:rotate(360deg)}}
+.mx-ia-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.mx-ia-resumo{font-size:.9rem;font-weight:600;color:var(--ink);background:#fff;border-left:4px solid #7e57c2;border-radius:6px;padding:7px 10px;margin:4px 0 8px}
+.mx-pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;margin:4px 0}
+.mx-pair{background:#fff;border:1px solid var(--line);border-left:4px solid #8a6d00;border-radius:8px;padding:6px 9px;min-width:0}
+.mx-pair-alto{border-left-color:var(--red)}.mx-pair-medio{border-left-color:var(--amber)}.mx-pair-baixo{border-left-color:#2e7d32}
+.mx-pair-h{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px}.mx-pair-h b{color:var(--ink)}.mx-plus{color:var(--muted);font-weight:800}
+.mx-pair-m{color:#33474f}.mx-pair-f{margin-top:3px;color:var(--ink2);font-weight:600}
+.mx-ia-sec{margin-top:7px;padding-top:6px;border-top:1px dashed var(--line)}
+@media (max-width:640px){
+  .mx-sum{grid-template-columns:1fr 1fr}
+  .mx-step b{max-width:160px}
+  .mx-pairs{grid-template-columns:1fr}
+  .rc-mist.mx{padding:10px 8px 8px}
+}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3385,7 +3436,6 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .transf-row{font-size:10.5px}
   .etq-g{font-size:10.5px}
   .etq-links{font-size:9.5px}
-  .rc-mist{font-size:10px}
   .rc-mist-foot{font-size:9.5px}
   .cp-tinfo{font-size:9.5px}
   .cp-progtx{font-size:9.5px}
