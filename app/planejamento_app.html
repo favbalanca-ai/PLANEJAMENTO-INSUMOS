@@ -3714,7 +3714,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-465';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-466';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -14404,10 +14404,7 @@ function exportRecomPDFSimples_(r){
   if(!its.length) h+=`<tr><td colspan="7">— sem produtos —</td></tr>`;
   h+=`</tbody></table>`;
   const notas=[]; if(r.adjuvante) notas.push(`Adjuvante / pH: ${esc(r.adjuvante)}`); if(bulaPhTxt(its)) notas.push(`pH ideal da calda (bula): ${esc(bulaPhTxt(its))}`);
-  const MX=misturaResumoTxt(r);
-  if(MX){ const al=MX.A.alertas.filter(x=>x.nivel!=='info'), grave=al.length>0||(MX.A.risco&&MX.A.risco!=='baixo')||(MX.ia&&MX.ia.risco&&MX.ia.risco!=='baixo');
-    if(grave) h+=`<div class="rx-note rx-mist"><b>Compatibilidade da calda</b> — ${esc(MX.linha)}${MX.A.ordemDif?`<br>Ordem de adição sugerida: ${esc(MX.A.ordem.map((p,k)=>`${k+1}. ${p.produto}`).join(' → '))}`:''}${al.length?`<ul>${al.map(x=>`<li>${esc(x.txt)}</li>`).join('')}</ul>`:''}${MX.ia&&(MX.ia.pares||[]).some(p=>p.risco!=='baixo')?`<ul>${MX.ia.pares.filter(p=>p.risco!=='baixo').map(p=>`<li><b>${esc(p.a)} + ${esc(p.b)}</b> (${esc(mistRiscoLbl(p.risco)||p.risco)}): ${esc(p.motivo||'')}${p.fazer?` — ${esc(p.fazer)}`:''}</li>`).join('')}</ul>`:''}</div>`;
-    else notas.push(`Compatibilidade da calda: ${esc(MX.linha)}`); }
+  // v466: o bloco "Compatibilidade da calda" saiu do PDF (a análise fica no app; o WhatsApp continua com o resumo)
   if(notas.length) h+=`<div class="rx-note">${notas.join(' · ')}</div>`;
   h+=`</div>`;
   const calda=[]; if(cd.calda) calda.push(`<b>${num(cd.calda)} L/ha</b>`); if(cd.tk) calda.push(`tanque ${num(cd.tk)} L`); if(cd.haTk) calda.push(`${num(cd.haTk)} ha por tanque`); if(cd.nTk) calda.push(`<b>${cd.nTk} tanque(s)</b>${(cd.ultimo&&cd.ultimo<cd.haTk-0.01)?` (último: ${num(cd.ultimo)} ha)`:''}`); if(cd.total) calda.push(`${num(cd.total)} L no total`);
@@ -14441,7 +14438,7 @@ function exportRecomPDF_(r, modo){
   its.forEach((it,i)=>{ h+=`<tr><td class="num">${i+1}</td><td><b>${esc(it.produto)}</b>${PROD[it.produto]&&PROD[it.produto].classe?`<br><span class="mut2">${esc(PROD[it.produto].classe)}</span>`:''}</td><td>${esc(it.ativo||'')}</td><td class="num"><span class="${bulaDoseCls(bulaDoseRef(it).st).trim()}">${fmtDose(it.dose)} ${esc(it.un||'')}</span>${(()=>{ const bR=bulaDoseRef(it); return (bR.st==='sem'||bR.st==='semBula')?'':`<br><span class="mut2${bR.st==='acima'?' dose-acima':''}">bula: ${esc(bR.txt)}${bR.st==='acima'?' — ACIMA':''}</span>`; })()}</td><td class="num">${(area&&it.dose)?`${fmtDose(it.dose*area)} ${esc(it.un||'')}`:'—'}</td><td class="num">${(cd.haTk&&it.dose)?`${fmtDose(it.dose*cd.haTk)} ${esc(it.un||'')}${(()=>{ const e=embDe(it.produto); return e?`<br><span class="mut2">${esc(embTxt(it.dose*cd.haTk,e))}</span>`:''; })()}`:'—'}</td><td class="num">${it.car?`${esc(it.car)} d`:'—'}</td><td class="num">${it.real!=null?`${fmtDose(it.real)} ${esc(it.un||'')}`:''}</td></tr>`; });
   if(!its.length) h+=`<tr><td colspan="8">— sem produtos —</td></tr>`;
   h+=`</tbody></table>${r.adjuvante?`<div class="rx-note">Adjuvante / pH: ${esc(r.adjuvante)}</div>`:''}${bulaPhTxt(its)?`<div class="rx-note">pH ideal da calda (bula): ${esc(bulaPhTxt(its))}</div>`:''}`;
-  const MX=misturaResumoTxt(r); if(MX){ const al=MX.A.alertas.filter(x=>x.nivel!=='info'); h+=`<div class="rx-note rx-mist"><b>Compatibilidade da calda</b> — ${esc(MX.linha)}<br>Ordem de adição sugerida: ${esc(MX.A.ordem.map((p,k)=>`${k+1}. ${p.produto}${p.tipo?' ('+p.tipo+')':''}`).join(' → '))}${MX.A.ordemDif?' <i>(difere da tabela acima)</i>':''}${al.length?`<ul>${al.map(x=>`<li>${esc(x.txt)}</li>`).join('')}</ul>`:'<br>Nenhuma incompatibilidade conhecida pelas regras do app.'}${MX.ia&&(MX.ia.pares||[]).length?`<table class="rx pdf-ops" style="margin-top:4px"><thead><tr><th>Par (IA)</th><th>Risco</th><th>Motivo</th><th>O que fazer</th></tr></thead><tbody>${MX.ia.pares.map(p=>`<tr><td>${esc(p.a)} + ${esc(p.b)}</td><td>${esc(mistRiscoLbl(p.risco)||p.risco)}</td><td>${esc(p.motivo||'')}</td><td>${esc(p.fazer||'')}</td></tr>`).join('')}</tbody></table>`:''}<br>${esc(MIST_JARRA)}</div>`; }   // v357
+  // v466: sem o bloco "Compatibilidade da calda" no PDF
   h+=`</div>
   <div class="rx-sec"><h2>4. Calda</h2><div class="rx-kv">
     ${kv('Volume de calda',cd.calda?`${num(cd.calda)} L/ha`:'')}${kv('Tanque',cd.tk?`${num(cd.tk)} L`:'')}${kv('Área por tanque',cd.haTk?`${num(cd.haTk)} ha`:'')}${kv('Nº de tanques',cd.nTk?`${cd.nTk}${(cd.ultimo&&cd.ultimo<cd.haTk-0.01)?` (último: ${num(cd.ultimo)} ha)`:''}`:'')}
