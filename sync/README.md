@@ -1222,3 +1222,5 @@ tinha a fórmula de busca na aba PREÇOS, "Publicar preços" nunca mudava o núm
   (`MOD_DADOS`) e em `APP_TODAS_`.
 - A aba entra na lista de abas KEY|JSON garantidas/renomeadas junto com MOVIMENTOS APP e RECOM LINKS.
 - O app aplica `recom_app` antes de `retornos`, para o retorno do operador casar com a recomendação em qualquer aparelho.
+
+- **2026.12.02-g (v462)** — `misturaIa_`: a IA avalia a calda inteira antes dos pares e devolve `veredito` (aprovada / cuidados / nao_recomendada), `pontos` (até 6) e `jarra`; `_misturaIaSaneia_` normaliza o veredito (sem veredito, deriva do risco). Nada muda na planilha.

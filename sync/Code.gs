@@ -626,7 +626,8 @@ function _astCompacta_(o, prof){ if (prof > 5) return null; if (Array.isArray(o)
   if (o && typeof o === 'object'){ var out = {}, n = 0; for (var k in o){ if (n++ > 40) break; out[k] = _astCompacta_(o[k], prof + 1); } return out; }
   if (typeof o === 'string') return o.slice(0, 160); return o; }
 // payload __misturaIa: { id, cultura, alvo, calda, adjuvante, produtos:[{produto, ativo, classe, formulacao, tipo, ph, conc, grupo, obs, dose, un}], regras:[...], historico }.
-// Devolve { parecer:{ risco, resumo, pares:[{a,b,risco,motivo,fazer}], ordem:[produtos], ph, avisos:[], modelo } }. Nada é gravado na planilha:
+// Devolve { parecer:{ risco, veredito, resumo, pontos:[], jarra, pares:[{a,b,risco,motivo,fazer}], ordem:[produtos], ph, avisos:[], modelo } }. Nada é gravado na planilha:
+// v462 (Code.gs g): a IA avalia a CALDA INTEIRA (veredito + pontos-chave + o que observar no teste da jarra), além dos pares.
 // o app guarda o parecer na recomendação (e o risco vai para a aba MISTURAS APP quando a aplicação é aprovada).
 function misturaIa_(p){
   var key = iaChave_(); if (!key) return { erro:'IA desligada: falta ANTHROPIC_KEY nas Propriedades do Script' };
@@ -634,10 +635,12 @@ function misturaIa_(p){
   if (prods.length < 2) return { erro:'mande pelo menos 2 produtos' };
   var nomes = prods.map(function(x){ return x.produto; });
   var system = 'Você é engenheiro(a) agrônomo(a) especialista em tecnologia de aplicação e mistura de tanque de defensivos, fertilizantes foliares e adjuvantes no Brasil. Avalie a compatibilidade FÍSICA (floculação, precipitação, separação, espuma, entupimento) e QUÍMICA (hidrólise por pH, degradação, perda de efeito, fitotoxicidade) da calda descrita, usando as fichas das bulas enviadas (formulação, ingredientes ativos, pH ideal, observações de compatibilidade) e o conhecimento técnico. ' +
-    'Responda SOMENTE com JSON válido, sem markdown: {"risco":"baixo|medio|alto","resumo":"até 220 caracteres, linguagem simples","pares":[{"a":"produto","b":"produto","risco":"baixo|medio|alto","motivo":"até 160 caracteres","fazer":"o que fazer, até 160 caracteres"}],"ordem":["nome de cada produto na ordem de adição no tanque"],"ph":"faixa de pH recomendada para a calda e como corrigir, até 120 caracteres","avisos":["até 3 avisos curtos"]}. ' +
+    'Avalie primeiro a CALDA COMPLETA como um conjunto (todos os produtos juntos, nas doses e no volume de calda informados: carga total de formulações, óleo + fungicidas, número de produtos, pH resultante, condições de aplicação), e só depois cada par. ' +
+    'Responda SOMENTE com JSON válido, sem markdown: {"veredito":"aprovada|cuidados|nao_recomendada","risco":"baixo|medio|alto","resumo":"veredito da calda inteira em até 220 caracteres, linguagem simples e direta","pontos":["até 5 pontos-chave da calda inteira (o que pesa a favor e contra), até 140 caracteres cada"],"jarra":"o que observar no teste da jarra desta calda, até 160 caracteres","pares":[{"a":"produto","b":"produto","risco":"baixo|medio|alto","motivo":"até 160 caracteres","fazer":"o que fazer, até 160 caracteres"}],"ordem":["nome de cada produto na ordem de adição no tanque"],"ph":"faixa de pH recomendada para a calda e como corrigir, até 120 caracteres","avisos":["até 3 avisos curtos"]}. ' +
+    '"veredito": aprovada = pode misturar normalmente; cuidados = pode misturar seguindo os cuidados listados; nao_recomendada = aplicar separado ou trocar produto. ' +
     'Use exatamente os nomes de produto recebidos. Inclua em "pares" TODOS os pares; se um par não tem problema conhecido, risco "baixo" com motivo curto. Quando faltar informação (formulação ou ativo desconhecidos), diga isso no motivo e não invente. Não há garantia sem teste da jarra: lembre isso em "avisos".';
   var dados = { cultura:S(p.cultura).slice(0, 60), alvo:S(p.alvo).slice(0, 80), volume_calda_L_ha:N(p.calda), adjuvante_ph_informado:S(p.adjuvante).slice(0, 120), produtos:prods, avisos_das_regras_do_app:(Array.isArray(p.regras) ? p.regras : []).slice(0, 12).map(function(s){ return S(s).slice(0, 240); }), historico_na_fazenda:S(p.historico).slice(0, 300) };
-  var payload = { model:IA_MODELO, max_tokens:3000, system:system, messages:[{ role:'user', content:JSON.stringify(dados) }] };
+  var payload = { model:IA_MODELO, max_tokens:3500, system:system, messages:[{ role:'user', content:JSON.stringify(dados) }] };
   var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
   catch (e) { return { erro:'IA sem resposta: ' + e }; }
   var code = resp.getResponseCode(), body = resp.getContentText();
@@ -658,7 +661,11 @@ function _misturaIaSaneia_(d, nomes){ d = d && typeof d === 'object' ? d : {};
   if (ordem.length !== nomes.length) ordem = [];   // ordem incompleta ou com nome estranho: não vale
   var rg = risco(d.risco); if (!rg) rg = pares.some(function(x){ return x.risco === 'alto'; }) ? 'alto' : pares.some(function(x){ return x.risco === 'medio'; }) ? 'medio' : 'baixo';
   var resumo = S(d.resumo).slice(0, 260); if (!resumo && !pares.length) return { erro:'a IA não deu parecer' };
-  return { parecer:{ risco:rg, resumo:resumo, pares:pares, ordem:ordem, ph:S(d.ph).slice(0, 160), avisos:(Array.isArray(d.avisos) ? d.avisos : []).map(function(s){ return S(s).slice(0, 160); }).filter(Boolean).slice(0, 4) } };
+  // v462: veredito da calda inteira (texto livre da IA vira uma das 3 opções; sem veredito, deriva do risco)
+  var vs = S(d.veredito).toLowerCase().replace(/[ãá]/g, 'a').replace(/[õó]/g, 'o');
+  var veredito = /nao|separad|reprov/.test(vs) ? 'nao_recomendada' : /cuidado|ressalva|restri|atenc/.test(vs) ? 'cuidados' : /aprov|ok|viavel|normal/.test(vs) ? 'aprovada' : (rg === 'alto' ? 'nao_recomendada' : rg === 'medio' ? 'cuidados' : 'aprovada');
+  var pontos = (Array.isArray(d.pontos) ? d.pontos : []).map(function(s){ return S(s).slice(0, 160); }).filter(Boolean).slice(0, 6);
+  return { parecer:{ risco:rg, veredito:veredito, resumo:resumo, pontos:pontos, jarra:S(d.jarra).slice(0, 200), pares:pares, ordem:ordem, ph:S(d.ph).slice(0, 160), avisos:(Array.isArray(d.avisos) ? d.avisos : []).map(function(s){ return S(s).slice(0, 160); }).filter(Boolean).slice(0, 4) } };
 }
 // baixa um PDF (bula / FISPQ) de um LINK da web e guarda na pasta "Bulas" — o navegador do app não consegue
 // baixar de outros sites (CORS); a planilha consegue. Só aceita PDF de verdade (começa com "%PDF") até 15 MB.
@@ -3576,7 +3583,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-f';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-g';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){

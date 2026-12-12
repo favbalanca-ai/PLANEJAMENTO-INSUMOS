@@ -2970,6 +2970,22 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .rc-mist.mx{padding:10px 8px 8px}
 }
 
+/* v462: veredito da calda inteira, histórico em uma linha, visual mais sóbrio */
+.mx-sec-h{text-transform:uppercase;letter-spacing:.04em;font-size:.7rem;color:var(--muted)}.mx-sec-h small{text-transform:none;letter-spacing:0;font-size:.7rem}
+.mx-lbl{font-weight:800;color:var(--ink);font-size:.78rem;margin-bottom:4px}
+.mx-hist-l1{color:var(--ink);font-weight:600}
+.mx-hist-k{margin-top:5px}
+.mx-vered{display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:9px 12px;border:1px solid var(--line);margin-bottom:6px}
+.mx-vered-ico{flex:none;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:1rem;color:#fff}
+.mx-vered-t{min-width:0;flex:1}.mx-vered-t b{display:block;font-size:1rem;line-height:1.2}.mx-vered-t small{display:block;color:var(--muted);margin-top:1px}.mx-vered-t p{margin:6px 0 0;color:#33474f}
+.mx-v-ok{background:var(--green-soft);border-color:#bfe0bd}.mx-v-ok .mx-vered-ico{background:var(--green)}.mx-v-ok b{color:#1b5e20}
+.mx-v-cui{background:var(--amber-soft);border-color:#f0dc9a}.mx-v-cui .mx-vered-ico{background:var(--amber)}.mx-v-cui b{color:#6b5400}
+.mx-v-nao{background:var(--red-soft);border-color:#f3b8b3}.mx-v-nao .mx-vered-ico{background:var(--red)}.mx-v-nao b{color:#8e1a14}
+.mx-pontos{margin:0;padding-left:18px}.mx-pontos li{margin:2px 0;color:#33474f}
+.mx-ia-cond div{margin:3px 0}.mx-ia-cond b{color:var(--ink);margin-right:4px}
+.mx-ia-foot{display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:.72rem}
+.mx-pair-f::before{content:"→ ";color:var(--muted)}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
