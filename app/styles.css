@@ -2993,6 +2993,9 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .fq-l span{color:var(--muted)}.fq-l b{font-weight:600;color:var(--ink);min-width:0;overflow-wrap:anywhere}
 @media (max-width:640px){ .fq-l{grid-template-columns:1fr} .fq-l span{font-size:.68rem;text-transform:uppercase} }
 
+/* v465: diferença entre a ordem das regras e a da IA */
+.mx-ord-dif{display:flex;flex-direction:column;gap:2px;margin:4px 0 2px;font-size:.75rem;color:#33474f}.mx-ord-dif b{color:var(--ink);margin-right:3px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}

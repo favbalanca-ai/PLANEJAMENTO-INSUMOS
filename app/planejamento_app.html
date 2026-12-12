@@ -3010,6 +3010,9 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .fq-l span{color:var(--muted)}.fq-l b{font-weight:600;color:var(--ink);min-width:0;overflow-wrap:anywhere}
 @media (max-width:640px){ .fq-l{grid-template-columns:1fr} .fq-l span{font-size:.68rem;text-transform:uppercase} }
 
+/* v465: diferença entre a ordem das regras e a da IA */
+.mx-ord-dif{display:flex;flex-direction:column;gap:2px;margin:4px 0 2px;font-size:.75rem;color:#33474f}.mx-ord-dif b{color:var(--ink);margin-right:3px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3711,7 +3714,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-464';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-465';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -13789,6 +13792,8 @@ let mistIaLendo='';
 const MIST_ERRO={};   // v464: último erro do parecer por recomendação/operação (sessão) — mostrado dentro do painel, não só no toast
 // v461/v462: painel redesenhado — veredito da calda inteira, ordem em etapas, avisos por gravidade, histórico em uma linha e parecer da IA por par
 const MIST_VERED={aprovada:{lbl:'Calda aprovada',sub:'pode misturar normalmente',cls:'mx-v-ok',ico:'✔'}, cuidados:{lbl:'Aprovada com cuidados',sub:'pode misturar seguindo os cuidados listados',cls:'mx-v-cui',ico:'!'}, nao_recomendada:{lbl:'Mistura não recomendada',sub:'aplicar separado ou trocar produto',cls:'mx-v-nao',ico:'✕'}};
+// v465: índices dos itens (com produto) na ordem da IA; null se faltar ou sobrar produto
+function mistOrdemIaIdx(com, ordem){ const ks=com.map(it=>bulaKey(it.produto)), idx=[]; for(const n of (ordem||[])){ const i=ks.indexOf(bulaKey(n)); if(i<0||idx.includes(i)) return null; idx.push(i); } return idx.length===ks.length?idx:null; }
 function mistVeredDe(risco){ return risco==='alto'?'nao_recomendada':risco==='medio'?'cuidados':'aprovada'; }
 function mistVeredLbl(k){ return (MIST_VERED[k]||{}).lbl||''; }
 function mistStepsHtml(list){ return `<div class="mx-ord">${list.map((x,k)=>`<span class="mx-step${x.tipo?'':' mx-step-sem'}" title="${x.tipo?esc(x.tipo+' = '+(MIST_FORM_NOMES[x.tipo]||'')):'formulação desconhecida — preencha a ficha da bula'}"><i>${k+1}</i><b>${esc(x.produto)}</b><small>${esc(x.tipo||'?')}</small></span>${k<list.length-1?'<span class="mx-arr">›</span>':''}`).join('')}</div>`; }
@@ -13830,7 +13835,13 @@ function misturaHtml(r, editable){ const its=(r.itens||[]).filter(it=>it.produto
     const parHtml=x=>`<div class="mx-pair mx-pair-${esc(x.risco)}"><div class="mx-pair-h"><span class="mi-chip ${(MIST_RISCO[x.risco]||{}).cls||''}">${esc((MIST_RISCO[x.risco]||{}).lbl||x.risco)}</span><b>${esc(x.a)}</b><span class="mx-plus">+</span><b>${esc(x.b)}</b></div>${x.motivo?`<div class="mx-pair-m">${esc(x.motivo)}</div>`:''}${x.fazer?`<div class="mx-pair-f">${esc(x.fazer)}</div>`:''}</div>`;
     const velho=!!(ia.assin&&ia.assin!==mistAssin(its));
     const ordIa=(ia.ordem||[]).map(n=>{ const x=A.itens.find(y=>bulaKey(y.produto)===bulaKey(n)); return {produto:n, tipo:x?x.tipo:''}; });
-    const ordIgual=ordIa.length&&ordIa.map(x=>bulaKey(x.produto)).join('|')===A.ordem.map(x=>bulaKey(x.produto)).join('|');
+    const kIa=ordIa.map(x=>bulaKey(x.produto)), kRg=A.ordem.map(x=>bulaKey(x.produto)), kAt=its.map(it=>bulaKey(it.produto));
+    const ordIgual=ordIa.length&&kIa.join('|')===kRg.join('|'), ordIaAtual=ordIa.length&&kIa.join('|')===kAt.join('|');
+    // v465: onde a ordem da IA difere da das regras (posição a posição) + botão para aplicar a da IA
+    const difs=[]; if(ordIa.length&&!ordIgual) kIa.forEach((k,i)=>{ if(k!==kRg[i]) difs.push(i); });
+    const difTxt=difs.length?`<div class="mx-ord-dif"><span><b>Regras:</b> ${difs.map(i=>`${i+1}. ${esc(A.ordem[i].produto)}`).join(' · ')}</span><span><b>IA:</b> ${difs.map(i=>`${i+1}. ${esc(ordIa[i].produto)}`).join(' · ')}</span></div>`:'';
+    const ordIaSt=ordIaAtual?'<span class="lim-ok" style="margin:0;font-weight:600">✓ é a ordem atual da recomendação</span>':(ordIgual?'<span class="lim-ok" style="margin:0;font-weight:600">· igual à sugerida pelas regras</span>':'<span class="mist-medio" style="font-weight:600">· difere da sugerida pelas regras</span>');
+    const ordIaBtn=(ordIa.length&&!ordIaAtual&&editable)?` <button class="btn btn-outline btn-sm" data-act="recomMistOrdemIa" data-id="${esc(r.id)}" title="Reordena os produtos da recomendação na ordem que a IA sugeriu">Aplicar ordem da IA</button>`:'';
     const antigo=!ia.veredito;   // parecer de antes da v462: sem avaliação da calda inteira
     iaBox=`${mistErroHtml(r.id)}<div class="mx-ia mx-ia-ok">
       <div class="mx-vered ${VI.cls}"><span class="mx-vered-ico">${VI.ico}</span><div class="mx-vered-t"><b>${esc(VI.lbl)}</b><small>${esc(VI.sub)} · ${RI.lbl}${antigo?' · veredito derivado do risco (parecer antigo)':''}</small>${ia.resumo?`<p>${esc(ia.resumo)}</p>`:''}</div></div>
@@ -13838,7 +13849,7 @@ function misturaHtml(r, editable){ const its=(r.itens||[]).filter(it=>it.produto
       ${ia.aviso?`<div class="mx-al mx-al-info"><span class="mx-al-ico">ℹ️</span><div class="mx-al-t">${esc(ia.aviso)}</div></div>`:''}
       ${(ia.pontos||[]).length?`<div class="mx-ia-sec"><div class="mx-lbl">Pontos-chave da calda inteira</div><ul class="mx-pontos">${ia.pontos.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:(antigo?`<div class="mx-ia-sec mut">Este parecer é anterior à avaliação da calda inteira — toque em "Atualizar parecer" para ter o veredito e os pontos-chave.</div>`:'')}
       ${pares.length?`<div class="mx-ia-sec"><div class="mx-lbl">Pares de produtos <small class="mut">${prob.length?`${prob.length} com atenção · `:''}${okp.length} sem problema conhecido</small></div>${prob.length?`<div class="mx-pairs">${prob.map(parHtml).join('')}</div>`:'<div class="mx-hist-ok">Nenhum par com problema conhecido pela IA.</div>'}${okp.length?`<details class="mx-det"><summary>ver os ${okp.length} par${okp.length>1?'es':''} sem problema</summary><div class="mx-pairs">${okp.map(parHtml).join('')}</div></details>`:''}</div>`:''}
-      ${ordIa.length?`<div class="mx-ia-sec"><div class="mx-lbl">Ordem de adição (IA) ${ordIgual?'<span class="lim-ok" style="margin:0;font-weight:600">· igual à sugerida pelas regras</span>':'<span class="mist-medio" style="font-weight:600">· difere da sugerida pelas regras</span>'}</div>${mistStepsHtml(ordIa)}</div>`:''}
+      ${ordIa.length?`<div class="mx-ia-sec"><div class="mx-lbl">Ordem de adição (IA) ${ordIaSt}</div>${mistStepsHtml(ordIa)}${difTxt}${ordIaBtn?`<div class="mx-ord-st">${ordIaBtn}</div>`:''}</div>`:''}
       ${(ia.ph||ia.jarra||(ia.avisos||[]).length)?`<div class="mx-ia-sec mx-ia-cond">${ia.ph?`<div><b>pH da calda</b> ${esc(ia.ph)}</div>`:''}${ia.jarra?`<div><b>Teste da jarra</b> ${esc(ia.jarra)}</div>`:''}${(ia.avisos||[]).map(a=>`<div><b>Aviso</b> ${esc(a)}</div>`).join('')}</div>`:''}
       <div class="mx-ia-foot"><span class="mut">${ia.ts?esc(fmtDataBR(_dISO(ia.ts))):''}${ia.modelo?' · '+esc(ia.modelo):''}</span><div class="spacer"></div>${iaBtn('btn-outline')}</div>
     </div>`; }
@@ -13852,7 +13863,7 @@ function misturaHtml(r, editable){ const its=(r.itens||[]).filter(it=>it.produto
     </div>
     <div class="mx-sec"><div class="mx-sec-h">Ordem de adição sugerida <small class="mut">condicionador › WG/WP › SC › EC › OD › SL › fertilizante › adjuvante/óleo</small></div>
       ${mistStepsHtml(A.ordem)}
-      <div class="mx-ord-st">${A.ordemDif?`<span class="mist-medio">difere da ordem atual</span>${editable?` <button class="btn btn-outline btn-sm" data-act="recomMistOrdem" data-id="${esc(r.id)}">Aplicar esta ordem</button>`:''}`:'<span class="lim-ok" style="margin:0">✓ igual à ordem atual</span>'}</div>
+      <div class="mx-ord-st">${A.ordemDif?`<span class="mist-medio">difere da ordem atual da recomendação</span>${editable?` <button class="btn btn-outline btn-sm" data-act="recomMistOrdem" data-id="${esc(r.id)}" title="Reordena os produtos da recomendação pela formulação">Aplicar ordem das regras</button>`:''}`:'<span class="lim-ok" style="margin:0">✓ é a ordem atual da recomendação</span>'}</div>
       <div class="mx-legs">${legenda}${fontes.length?`<span class="mx-leg mut">fonte: ${esc(fontes.join(' / '))}</span>`:''}${comFq.length?`<span class="mx-leg" title="pH do produto, solubilidade, solventes e materiais incompatíveis entram nas regras e no parecer da IA"><b>FISPQ</b> ${esc(comFq.join(', '))}</span>`:`<span class="mx-leg mut">sem FISPQ lida — leia na ficha da bula para regras mais completas</span>`}</div></div>
     <div class="mx-sec"><div class="mx-sec-h">Avisos pelas regras <small class="mut">${avisosTit}</small></div>${avisos||'<div class="mx-hist-ok">Nenhuma incompatibilidade conhecida entre estes produtos pelas regras do app.</div>'}</div>
     <div class="mx-sec"><div class="mx-sec-h">Histórico na fazenda <small class="mut">módulo Misturas</small></div><div class="mx-hist-l1">${esc(HR.linha)}</div>${HR.det}</div>
@@ -17367,6 +17378,9 @@ document.addEventListener('click',e=>{
     else if(a.act==='recomMist'){ RECOM_UI.mist[a.id]=!RECOM_UI.mist[a.id]; route({keepScroll:true}); }   // v357: compatibilidade da calda
     else if(a.act==='recomMistIa'){ misturaIaPedir(a.id); }
     else if(a.act==='recomMistOrdem' && String(a.id).indexOf('op:')===0){ const r=mistAlvo(a.id); if(r&&r.itens&&r._rl.status!=='concluido'){ const A=misturaAnalise(r), com=r.itens.filter(it=>it.produto); const refs=A.ordem.map(x=>{ const it=com[x.i]; return it.ei!=null?'e'+it.ei:String(it.iid); }); r._rl.app=r._rl.app||{}; r._rl.app.ordem=refs; stampReal(r.opKey); route({keepScroll:true}); toast('Ordem de mistura da operação ajustada pela formulação'); } }   // v380: no Campo
+    else if(a.act==='recomMistOrdemIa'){ const r=mistAlvo(a.id); const ia=r&&r.mist; if(!r||!ia||!(ia.ordem||[]).length){ toast('Sem ordem da IA para aplicar'); }   // v465
+      else if(r._rl){ if(r._rl.status==='concluido'){ toast('Operação concluída — ordem travada'); } else { const com=r.itens.filter(it=>it.produto), idx=mistOrdemIaIdx(com, ia.ordem); if(!idx){ toast('A ordem da IA não bate com os produtos atuais — peça um novo parecer'); } else { r._rl.app=r._rl.app||{}; r._rl.app.ordem=idx.map(i=>{ const it=com[i]; return it.ei!=null?'e'+it.ei:String(it.iid); }); stampReal(r.opKey); route({keepScroll:true}); toast('Ordem de mistura da operação ajustada pela IA'); } } }
+      else { if(r.status!=='rascunho'){ toast('Só dá para reordenar uma recomendação em rascunho'); } else { const com=r.itens.filter(it=>it.produto), sem=r.itens.filter(it=>!it.produto), idx=mistOrdemIaIdx(com, ia.ordem); if(!idx){ toast('A ordem da IA não bate com os produtos atuais — peça um novo parecer'); } else { r.itens=idx.map(i=>com[i]).concat(sem); saveRecom(); route({keepScroll:true}); toast('Ordem de mistura ajustada pela IA'); } } } }
     else if(a.act==='recomMistOrdem'){ const r=recomById(a.id); if(r&&r.status==='rascunho'&&r.itens){ const A=misturaAnalise(r), com=r.itens.filter(it=>it.produto), sem=r.itens.filter(it=>!it.produto); r.itens=A.ordem.map(x=>com[x.i]).concat(sem); saveRecom(); route({keepScroll:true}); toast('Ordem de mistura ajustada pela formulação'); } }
     else if(a.act==='recomItUp'||a.act==='recomItDown'){ const r=recomById(a.id); if(r&&r.itens){ const i=+a.i, j=a.act==='recomItUp'?i-1:i+1;   // ordem de mistura
       if(j>=0&&j<r.itens.length){ const tmp=r.itens[i]; r.itens[i]=r.itens[j]; r.itens[j]=tmp; saveRecom();
