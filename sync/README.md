@@ -349,6 +349,17 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Fotos da embalagem no lugar do PDF (v470 · Code.gs 2026.12.02-l)
+
+- `__bulaIa` e `__fispqIa` aceitam `imgs:[{b64, mime}]` (até 6 fotos JPEG/PNG, ≤ 6 MB cada, 18 MB no total) —
+  `_iaImagens_` vira blocos `image` na mensagem à IA, no lugar do bloco `document` do PDF. O resto (prompt,
+  sanitização, retorno) é igual.
+
+### Composição do fertilizante (v469 · Code.gs 2026.12.02-k)
+
+- `bulaIa_` em modo rótulo devolve também `comp:[{nome, conc, grupo}]` (os `ingredientes` do rótulo), que o app
+  transforma no cadastro de nutrientes e componentes da ficha (`comp` no JSON da BULAS APP). Nada muda na planilha.
+
 ### Rótulo de fertilizante / adjuvante (v467 · Code.gs 2026.12.02-j)
 
 - `__bulaIa` aceita `tipo:"rotulo"`: `bulaIa_` usa um prompt de rótulo / ficha técnica (nutrientes e componentes como

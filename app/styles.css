@@ -2996,6 +2996,16 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 /* v465: diferença entre a ordem das regras e a da IA */
 .mx-ord-dif{display:flex;flex-direction:column;gap:2px;margin:4px 0 2px;font-size:.75rem;color:#33474f}.mx-ord-dif b{color:var(--ink);margin-right:3px}
 
+/* v469: composição do fertilizante foliar na ficha da bula */
+.nut-box{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--bg)}
+.nut-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.nut-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.nut-chips .chip-f{padding:3px 9px;font-size:.72rem}
+.nut-row{display:grid;grid-template-columns:minmax(0,1fr) 90px 100px 30px;gap:6px;align-items:center;padding:4px 0;border-top:1px dashed var(--line)}
+.nut-nome{font-weight:600;color:var(--ink);font-size:.8rem;min-width:0}.nut-nome .txt{width:100%}
+.nut-row .cell{width:100%;text-align:right}.nut-row .sel{width:100%}
+.nut-sum{margin-top:6px;font-size:.75rem}
+@media (max-width:640px){ .nut-row{grid-template-columns:minmax(0,1fr) 74px 86px 28px;gap:4px} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}

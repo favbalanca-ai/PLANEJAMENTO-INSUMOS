@@ -480,17 +480,26 @@ function _jsonRepara_(txt){ txt = String(txt || ''); var i = txt.lastIndexOf('{'
   }
   return null; }
 var CATEXTRA_SHEET = 'CATÁLOGO EXTRA';
+// v470 (Code.gs l): fotos da embalagem (JPEG/PNG, até 6) no lugar do PDF — bula, rótulo e FISPQ fotografados com o celular
+function _iaImagens_(p){ var L = (p && Array.isArray(p.imgs)) ? p.imgs : []; var out = [], tot = 0;
+  for (var i = 0; i < L.length && out.length < 6; i++){ var x = L[i] || {}; var b = S(x.b64); if (!b) continue; if (b.length > 6 * 1024 * 1024) return { erro:'foto grande demais (reduza no aparelho)' };
+    var mime = /png/i.test(S(x.mime)) ? 'image/png' : 'image/jpeg'; tot += b.length; if (tot > 18 * 1024 * 1024) return { erro:'fotos somam mais de 18 MB — mande menos fotos' };
+    out.push({ type:'image', source:{ type:'base64', media_type:mime, data:b } }); }
+  return { blocos:out };
+}
 function bulaIa_(p){
   var key = iaChave_(); if (!key) return { erro:'IA desligada: falta ANTHROPIC_KEY nas Propriedades do Script' };
   var produto = S(p && p.produto); if (!produto) return { erro:'produto não informado' };
-  var blob = null;
-  if (p.b64){ try { blob = Utilities.newBlob(Utilities.base64Decode(S(p.b64)), 'application/pdf', S(p.nome) || 'bula.pdf'); } catch (e) { return { erro:'PDF ilegível' }; } }
+  var blob = null, imgs = _iaImagens_(p); if (imgs.erro) return imgs; var fotos = imgs.blocos;   // v470: fotos da embalagem
+  if (fotos.length){ }
+  else if (p.b64){ try { blob = Utilities.newBlob(Utilities.base64Decode(S(p.b64)), 'application/pdf', S(p.nome) || 'bula.pdf'); } catch (e) { return { erro:'PDF ilegível' }; } }
   else if (p.url){ var m = String(p.url).match(/[-\w]{25,}/); if (!m) return { erro:'o link da bula precisa ser do Drive (anexe o PDF primeiro)' };
     try { blob = DriveApp.getFileById(m[0]).getBlob(); } catch (e) { return { erro:'não consegui abrir o PDF no Drive: ' + e }; } }
-  else return { erro:'mande o PDF da bula (arquivo) ou o link dela no Drive' };
-  var bytes = blob.getBytes(); if (bytes.length > 20 * 1024 * 1024) return { erro:'PDF grande demais (máximo 20 MB)' };
-  if (!(bytes.length > 4 && bytes[0] === 37 && bytes[1] === 80)) return { erro:'o arquivo não é um PDF' };
-  var b64 = Utilities.base64Encode(bytes);
+  else return { erro:'mande o PDF da bula (arquivo), o link dela no Drive ou fotos da embalagem' };
+  var b64 = '';
+  if (!fotos.length){ var bytes = blob.getBytes(); if (bytes.length > 20 * 1024 * 1024) return { erro:'PDF grande demais (máximo 20 MB)' };
+    if (!(bytes.length > 4 && bytes[0] === 37 && bytes[1] === 80)) return { erro:'o arquivo não é um PDF' };
+    b64 = Utilities.base64Encode(bytes); }
   // v382: resposta enxuta — alvos só pelo nome comum (até 15 por cultura), sem nome científico: bulas de herbicida com 20
   // culturas × 30 alvos estouravam o limite de saída (JSON cortado = "IA respondeu fora do formato") e demoravam demais.
   var system = 'Você lê a BULA (rótulo) de um agrotóxico ou produto agrícola registrado no Brasil, em PDF, para o sistema de uma fazenda de grãos. Responda SOMENTE com JSON válido, compacto (sem espaços nem quebras de linha desnecessários), sem comentários nem markdown. Números com ponto decimal. Se um campo não existir na bula, deixe vazio, 0 ou lista vazia. ' +
@@ -506,9 +515,10 @@ function bulaIa_(p){
     '"culturas":[{"cultura":"","alvos":[],"dose_min":0,"dose_max":0,"dose_un":"ex.: L/ha, mL/ha, kg/ha","volume_calda":"","carencia_dias":0,"num_aplicacoes":"","intervalo_dias":"","epoca":"estádio ou momento de aplicação"}],"obs":"compatibilidade, mistura e restrições (ex.: não misturar com produtos alcalinos, cálcio, cobre; fazer teste de compatibilidade) — até 300 caracteres"}. ' +
     'Liste todos os nutrientes garantidos e os componentes declarados (algas, aminoácidos, ácidos húmicos…). Doses na unidade do rótulo. Carência de fertilizante costuma ser 0.';
   var rotulo = S(p.tipo) === 'rotulo';
-  var doc = { type:'document', source:{ type:'base64', media_type:'application/pdf', data:b64 } }, pergunta = (rotulo ? 'Extraia os dados deste rótulo / ficha técnica.' : 'Extraia os dados desta bula.') + ' O produto no sistema chama-se "' + produto.replace(/"/g, '') + '".';
+  var doc = fotos.length ? null : { type:'document', source:{ type:'base64', media_type:'application/pdf', data:b64 } }, pergunta = (rotulo ? 'Extraia os dados deste rótulo / ficha técnica.' : 'Extraia os dados desta bula.') + (fotos.length ? ' São ' + fotos.length + ' foto(s) da embalagem: leia o texto impresso (garantias, natureza física, densidade, instruções de uso, registro).' : '') + ' O produto no sistema chama-se "' + produto.replace(/"/g, '') + '".';
+  var conteudo = (fotos.length ? fotos : [doc]).concat([{ type:'text', text:pergunta }]);
   var chamada = function(sys, maxTok){   // devolve { d } ou { erro }
-    var payload = { model:IA_MODELO, max_tokens:maxTok, system:sys, messages:[{ role:'user', content:[doc, { type:'text', text:pergunta }] }] };
+    var payload = { model:IA_MODELO, max_tokens:maxTok, system:sys, messages:[{ role:'user', content:conteudo }] };
     var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
     catch (e) { return { erro:'IA sem resposta: ' + e }; }
     var code = resp.getResponseCode(), body = resp.getContentText();
@@ -557,6 +567,7 @@ function _bulaIaSaneia_(d, produto, rotulo){ d = d && typeof d === 'object' ? d 
     var phP = S(d.ph_produto).slice(0, 80), mm = phP.replace(/\d+(?:[.,]\d+)?\s*%/g, '').match(/\d+(?:[.,]\d+)?/g), phN = 0;
     if (mm && mm.length){ var vals = mm.slice(0, 2).map(function(x){ return +String(x).replace(',', '.'); }).filter(function(x){ return x > 0 && x <= 14; }); if (vals.length) phN = Math.round((vals.reduce(function(a, b){ return a + b; }, 0) / vals.length) * 10) / 10; }
     out.fqRotulo = { ph:phP, phNum:phN, densidade:S(d.densidade).slice(0, 60), estado:S(d.natureza_fisica).slice(0, 20), obsMistura:S(d.obs).slice(0, 220), fonte:'rótulo' };
+    out.comp = ings.map(function(x){ return { nome:x.nome, conc:x.conc, grupo:x.grupo }; });   // v469 (Code.gs k): nutrientes e componentes para o cadastro de composição do app
     out.resumo = ficha.ia + (reg ? ' · reg. ' + reg : '') + (phP ? ' · pH ' + phP : '') + ' · ' + culturas.length + ' cultura(s)'; }
   return out;
 }
@@ -713,21 +724,23 @@ function _misturaIaSaneia_(d, nomes){ d = d && typeof d === 'object' ? d : {};
 function fispqIa_(p){
   var key = iaChave_(); if (!key) return { erro:'IA desligada: falta ANTHROPIC_KEY nas Propriedades do Script' };
   var produto = S(p && p.produto); if (!produto) return { erro:'produto não informado' };
-  var blob = null;
-  if (p.b64){ try { blob = Utilities.newBlob(Utilities.base64Decode(S(p.b64)), 'application/pdf', S(p.nome) || 'fispq.pdf'); } catch (e) { return { erro:'PDF ilegível' }; } }
+  var blob = null, imgs = _iaImagens_(p); if (imgs.erro) return imgs; var fotos = imgs.blocos;   // v470: fotos da ficha
+  if (fotos.length){ }
+  else if (p.b64){ try { blob = Utilities.newBlob(Utilities.base64Decode(S(p.b64)), 'application/pdf', S(p.nome) || 'fispq.pdf'); } catch (e) { return { erro:'PDF ilegível' }; } }
   else if (p.url){ var m = String(p.url).match(/[-\w]{25,}/); if (!m) return { erro:'o link da FISPQ precisa ser do Drive (anexe o PDF primeiro)' };
     try { blob = DriveApp.getFileById(m[0]).getBlob(); } catch (e) { return { erro:'não consegui abrir o PDF no Drive: ' + e }; } }
-  else return { erro:'mande o PDF da FISPQ (arquivo) ou o link dela no Drive' };
-  var bytes = blob.getBytes(); if (bytes.length > 20 * 1024 * 1024) return { erro:'PDF grande demais (máximo 20 MB)' };
-  if (!(bytes.length > 4 && bytes[0] === 37 && bytes[1] === 80)) return { erro:'o arquivo não é um PDF' };
-  var b64 = Utilities.base64Encode(bytes);
+  else return { erro:'mande o PDF da FISPQ (arquivo), o link dela no Drive ou fotos da ficha' };
+  var b64 = '';
+  if (!fotos.length){ var bytes = blob.getBytes(); if (bytes.length > 20 * 1024 * 1024) return { erro:'PDF grande demais (máximo 20 MB)' };
+    if (!(bytes.length > 4 && bytes[0] === 37 && bytes[1] === 80)) return { erro:'o arquivo não é um PDF' };
+    b64 = Utilities.base64Encode(bytes); }
   var system = 'Você lê a FISPQ / FDS (Ficha de Informações de Segurança de Produtos Químicos, ABNT NBR 14725 / GHS) de um produto agrícola, em PDF, para o sistema de mistura de tanque de uma fazenda. Extraia só o que pesa na compatibilidade da calda: seção 3 (composição), seção 9 (propriedades físico-químicas), seção 10 (estabilidade e reatividade), seção 7 (manuseio e armazenamento) e seção 2 (perigos). ' +
     'Responda SOMENTE com JSON válido e compacto, sem markdown. Se um campo não existir, deixe vazio, 0, false ou lista vazia. Formato: ' +
     '{"estado":"líquido|sólido|pó|gel|outro","ph":"pH como está na ficha, com a condição (ex.: 4,5 a 5,5 em solução 1%)","ph_num":0,"densidade":"ex.: 1,12 g/mL a 20 °C","solubilidade":"solubilidade em água como na ficha","viscosidade":"","ponto_fulgor":"ex.: 62 °C ou não inflamável","inflamavel":false,"corrosivo":false,"oxidante":false,' +
     '"composicao":[{"nome":"","conc":"","funcao":"ingrediente ativo|solvente|tensoativo|outro"}],"solventes":["solventes presentes, ex.: xileno, nafta aromática, água"],"incompativeis":["materiais incompatíveis da seção 10, um por item, ex.: agentes oxidantes fortes"],"reacoes":"reações perigosas e condições a evitar, até 200 caracteres","armazenamento":"incompatibilidades de armazenamento, até 120 caracteres","obs_mistura":"qualquer frase da ficha sobre mistura, compatibilidade ou pH da calda, até 200 caracteres"}. ' +
     'ph_num = valor médio numérico do pH (0 se não houver). Não invente: copie o que está na ficha.';
-  var doc = { type:'document', source:{ type:'base64', media_type:'application/pdf', data:b64 } }, pergunta = 'Extraia os dados desta FISPQ. O produto no sistema chama-se "' + produto.replace(/"/g, '') + '".';
-  var payload = { model:IA_MODELO, max_tokens:2500, system:system, messages:[{ role:'user', content:[doc, { type:'text', text:pergunta }] }] };
+  var doc = fotos.length ? null : { type:'document', source:{ type:'base64', media_type:'application/pdf', data:b64 } }, pergunta = 'Extraia os dados desta FISPQ.' + (fotos.length ? ' São ' + fotos.length + ' foto(s) das páginas da ficha.' : '') + ' O produto no sistema chama-se "' + produto.replace(/"/g, '') + '".';
+  var payload = { model:IA_MODELO, max_tokens:2500, system:system, messages:[{ role:'user', content:(fotos.length ? fotos : [doc]).concat([{ type:'text', text:pergunta }]) }] };
   var resp; try { resp = UrlFetchApp.fetch(IA_URL, { method:'post', contentType:'application/json', headers:{ 'x-api-key':key, 'anthropic-version':'2023-06-01' }, payload:JSON.stringify(payload), muteHttpExceptions:true }); }
   catch (e) { return { erro:'IA sem resposta: ' + e }; }
   var code = resp.getResponseCode(), body = resp.getContentText();
@@ -3667,7 +3680,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-j';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-l';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -3959,7 +3972,7 @@ function gravaUm_(payload, acc, cfg, out){
       if (out.arquivo && out.arquivo.url) out.ok = 1; else { out.fail = 1; out.msgs.push((out.arquivo && out.arquivo.erro) || 'não baixou'); }
     } else if (payload && payload.__bulaIa){          // v351: lê a bula em PDF com a IA → campos da ficha + CATÁLOGO EXTRA
       var bi = bulaIa_(payload.__bulaIa);   // grava CATÁLOGO EXTRA → invalida só catalogo_extra (APP_INVALIDA_)
-      if (bi && !bi.erro){ out.ok = 1; out.bula = bi.bula; out.extra = bi.extra; out.resumo = bi.resumo; if (bi.fqRotulo) out.fqRotulo = bi.fqRotulo; if (bi.aviso) out.msgs.push(bi.aviso); }
+      if (bi && !bi.erro){ out.ok = 1; out.bula = bi.bula; out.extra = bi.extra; out.resumo = bi.resumo; if (bi.fqRotulo) out.fqRotulo = bi.fqRotulo; if (bi.comp) out.comp = bi.comp; if (bi.aviso) out.msgs.push(bi.aviso); }
       else { out.fail = 1; out.msgs.push('bula: ' + ((bi && bi.erro) || 'não li')); }
     } else if (payload && payload.__fispqIa){         // v463: lê a FISPQ em PDF com a IA → dados para a mistura (o app guarda na ficha da bula)
       var fqi = fispqIa_(payload.__fispqIa);
