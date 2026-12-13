@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-469';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-470';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -8807,17 +8807,26 @@ function nutBoxHtml(comp){ const has=new Set((comp||[]).map(c=>c.k));
 function nutLer(ov){ ov=ov||document.getElementById('bula-ov'); if(!ov) return null; const rows=[...ov.querySelectorAll('#nut-rows .nut-row')]; if(!rows.length && !ov.querySelector('#nut-box')) return null;
   return rows.map(r=>{ const k=r.dataset.nut, nomeEl=r.querySelector('[data-nut-nome]'), v=String(r.querySelector('[data-nut-v]').value||'').trim(); return {k, nome:nomeEl?nomeEl.value.trim():'', v:v===''?'':numBR(v), un:r.querySelector('[data-nut-un]').value}; }).filter(c=>c.k&&(c.k!=='OUT'||c.nome||c.v!=='')); }
 function nutSet(comp){ const box=document.getElementById('nut-box'); if(!box) return; box.outerHTML=nutBoxHtml(comp); }
+// v470: PDF ou FOTOS da embalagem (várias) → payload para a planilha. Fotos são reduzidas no aparelho (1280 px, JPEG) antes de subir.
+async function iaArquivosPayload(files, pl, rotulo){ const L=[...(files||[])].filter(Boolean); if(!L.length) return 'nada';
+  const pdf=L.find(f=>/pdf/i.test(f.type||'')||/\.pdf$/i.test(f.name||'')), fotos=L.filter(f=>/^image\//i.test(f.type||'')||/\.(jpe?g|png|heic)$/i.test(f.name||''));
+  if(pdf){ if(pdf.size>8*1024*1024) return 'PDF muito grande para subir pelo celular (máximo 8 MB) — anexe pelo link e leia depois';
+    pl.b64=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]||''); fr.onerror=rej; fr.readAsDataURL(pdf); }); pl.nome=pdf.name; return ''; }
+  if(!fotos.length) return 'Envie um PDF ou fotos (JPG/PNG) da embalagem';
+  if(fotos.length>6) return 'No máximo 6 fotos por leitura';
+  pl.imgs=[]; for(const f of fotos){ try{ const d=await recFotoReduzir(f); pl.imgs.push({mime:'image/jpeg', b64:String(d).split(',')[1]||''}); }catch(e){} }
+  if(!pl.imgs.length) return 'Não consegui ler as fotos'; pl.nome=`${fotos.length} foto(s)`; return ''; }
 // v467: fertilizante, adjuvante, biológico e condicionador não têm bula de agrotóxico — a IA lê o RÓTULO / ficha técnica
 function bulaEhRotulo(p){ const P=PROD[p]||{}, b=bulaDe(p)||{}; const t=_agNorm([P.classe, b.grupo, b.form].join(' ')); return /nutri|fertil|foliar|adjuv|biolog|inocul|condicion|bioestim|espalhante|\boleo\b/.test(t); }
 async function bulaIaLer(file){ const p=bulaEditProd, ov=document.getElementById('bula-ov'); if(!p||!ov||bulaIaLendo) return; const box=document.getElementById('bula-mapa');
+  const files=(file&&typeof file.length==='number'&&!(file instanceof File))?[...file]:(file?[file]:[]);   // v470: um PDF ou várias fotos
   if(!syncUrl()){ toast('Configure a Sincronização: é a planilha que lê o PDF com a IA'); return; }
   if(!bulasServerOk()){ toast('A planilha ainda não tem a versão nova do Code.gs (aba BULAS APP)'); return; }
   const inp=ov.querySelector('input[data-bula="bulaUrl"]'), url=((inp&&inp.value)||'').trim()||String((bulaDe(p)||{}).bulaUrl||''), rot=bulaEhRotulo(p), pl={produto:p, tipo:rot?'rotulo':'bula'};
-  if(file){ if(!/pdf/i.test(file.type||'')&&!/\.pdf$/i.test(file.name||'')){ toast('Envie um arquivo PDF'); return; } if(file.size>8*1024*1024){ toast('PDF muito grande para subir pelo celular (máximo 8 MB) — anexe pelo link e leia depois'); return; }
-    pl.b64=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]||''); fr.onerror=rej; fr.readAsDataURL(file); }); pl.nome=file.name; }
+  if(files.length){ if(box) box.innerHTML='<span class="mut">📷 Preparando as fotos…</span>'; const err=await iaArquivosPayload(files, pl, rot); if(err){ toast(err); if(box) box.innerHTML=''; return; } }
   else if(/drive\.google\.com/i.test(url)) pl.url=url;
-  else { const fi=ov.querySelector('input[data-bulaia]'); if(fi) fi.click(); else toast(rot?'Anexe o PDF do rótulo primeiro':'Anexe o PDF da bula primeiro'); return; }   // sem PDF no Drive: escolhe o arquivo no aparelho
-  bulaIaLendo=true; if(box) box.innerHTML=`<span class="mut">🤖 Lendo ${rot?'o rótulo':'a bula'} com a IA… pode levar até um minuto.</span>`;
+  else { const fi=ov.querySelector('input[data-bulaia]'); if(fi) fi.click(); else toast(rot?'Anexe o PDF do rótulo ou tire fotos da embalagem':'Anexe o PDF da bula ou tire fotos'); return; }   // sem PDF no Drive: escolhe PDF ou fotos no aparelho
+  bulaIaLendo=true; if(box) box.innerHTML=`<span class="mut">🤖 Lendo ${rot?'o rótulo':'a bula'}${pl.imgs?` (${pl.imgs.length} foto${pl.imgs.length>1?'s':''})`:''} com a IA… pode levar até um minuto.</span>`;
   let r=null; try{ r=await syncPost(syncUrl(), JSON.stringify({__bulaIa:pl})); }catch(e){ r=null; }
   bulaIaLendo=false;
   if(!(r&&r.bula)){ const m=permAviso((r&&r.msgs&&r.msgs[0])||'sem resposta da planilha'); if(box) box.innerHTML=`<span class="bula-warn">${esc(m)}</span>`; toast('Não li a bula: '+m); return; }
@@ -8829,7 +8838,7 @@ async function bulaIaLer(file){ const p=bulaEditProd, ov=document.getElementById
     bulaFqPend={prod:bulaKey(p), fq}; const bx=document.getElementById('bula-fispq'); if(bx) bx.innerHTML=`<span class="lim-ok" style="margin:0">✔ pH e densidade do rótulo entram na mistura — toque em Salvar.</span>${fispqResumoHtml(fq,'agora')}`; }
   if(r.extra&&r.extra.key){ if(!DATA) DATA={}; DATA.catalogo_extra=DATA.catalogo_extra||{}; DATA.catalogo_extra[r.extra.key]=r.extra; try{ if(AGROFIT.dados) agrofitExtraMescla(AGROFIT.dados); }catch(e){} }
   const ds=(r.extra&&r.extra.doses)||[], tb=ds.length?`<table class="bula-ia-tb"><thead><tr><th>Cultura</th><th>Dose</th><th>Carência</th><th>Alvos</th></tr></thead><tbody>${ds.slice(0,12).map(d=>`<tr><td>${esc(d.cu)}</td><td>${d.min||d.max?`${d.min&&d.max&&d.min!==d.max?fmtDose(d.min)+' a ':''}${fmtDose(d.max||d.min)} ${esc(d.un||'')}`:'—'}</td><td>${d.car?d.car+' d':'—'}</td><td>${(((r.extra.alvos||{})[d.cu])||[]).slice(0,4).map(a=>esc(a[0])).join(', ')||'—'}</td></tr>`).join('')}${ds.length>12?`<tr><td colspan="4" class="mut">+${ds.length-12} cultura(s)</td></tr>`:''}</tbody></table>`:'';
-  if(box) box.innerHTML=`<span class="lim-ok">✔ ${r.fqRotulo?'Rótulo lido':'Bula lida'}: ${esc(r.resumo||'')} — ${n} campo(s) preenchido(s). Confira e toque em Salvar.</span>${r.aviso?`<div class="bula-warn" style="font-size:11px">⚠️ ${esc(r.aviso)}</div>`:''}${tb}<span class="mut" style="font-size:11px">O produto entrou no 🏛️ Catálogo MAPA do app como complemento (aba CATÁLOGO EXTRA), para todos os aparelhos.</span>`;
+  if(box) box.innerHTML=`<span class="lim-ok">✔ ${(rot||r.fqRotulo||r.comp)?'Rótulo lido':'Bula lida'}: ${esc(r.resumo||'')} — ${n} campo(s) preenchido(s). Confira e toque em Salvar.</span>${r.aviso?`<div class="bula-warn" style="font-size:11px">⚠️ ${esc(r.aviso)}</div>`:''}${tb}<span class="mut" style="font-size:11px">O produto entrou no 🏛️ Catálogo MAPA do app como complemento (aba CATÁLOGO EXTRA), para todos os aparelhos.</span>`;
   toast(`Bula lida pela IA: ${n} campo(s) preenchido(s)`); }
 // ===== v463: LER A FISPQ EM PDF COM A IA (planilha, __fispqIa) → `fq` na ficha da bula; a análise de mistura e o parecer da IA usam =====
 let fispqIaLendo=false, bulaFqPend=null;   // fq lido e ainda não salvo (vai no Salvar)
@@ -8840,13 +8849,13 @@ function fispqResumoHtml(fq, quando){ if(!fq) return ''; const L=[];
   if(fq.reacoes) L.push(['Reatividade', fq.reacoes]); if(fq.armazenamento) L.push(['Armazenamento', fq.armazenamento]); if(fq.obsMistura) L.push(['Sobre mistura', fq.obsMistura]);
   return `<div class="fq-box"><div class="fq-h"><b>🧾 ${fq.fonte==='rótulo'?'Dados do rótulo lidos pela IA':'FISPQ lida pela IA'}</b>${quando?`<span class="mut">${esc(quando)}</span>`:''}</div>${L.map(([k,v])=>`<div class="fq-l"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')||'<span class="mut">sem dados</span>'}</div>`; }
 async function fispqIaLer(file){ const p=bulaEditProd, ov=document.getElementById('bula-ov'); if(!p||!ov||fispqIaLendo) return; const box=document.getElementById('bula-fispq');
+  const files=(file&&typeof file.length==='number'&&!(file instanceof File))?[...file]:(file?[file]:[]);   // v470
   if(!syncUrl()){ toast('Configure a Sincronização: é a planilha que lê o PDF com a IA'); return; }
   const inp=ov.querySelector('input[data-bula="fispqUrl"]'), url=((inp&&inp.value)||'').trim()||String((bulaDe(p)||{}).fispqUrl||''), pl={produto:p};
-  if(file){ if(!/pdf/i.test(file.type||'')&&!/\.pdf$/i.test(file.name||'')){ toast('Envie um arquivo PDF'); return; } if(file.size>8*1024*1024){ toast('PDF muito grande para subir pelo celular (máximo 8 MB) — anexe pelo link e leia depois'); return; }
-    pl.b64=await new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]||''); fr.onerror=rej; fr.readAsDataURL(file); }); pl.nome=file.name; }
+  if(files.length){ if(box) box.innerHTML='<span class="mut">📷 Preparando as fotos…</span>'; const err=await iaArquivosPayload(files, pl); if(err){ toast(err); if(box) box.innerHTML=''; return; } }
   else if(/drive\.google\.com/i.test(url)) pl.url=url;
-  else { const fi=ov.querySelector('input[data-fispqia]'); if(fi) fi.click(); else toast('Anexe o PDF da FISPQ primeiro'); return; }
-  fispqIaLendo=true; if(box) box.innerHTML='<span class="mut">🤖 Lendo a FISPQ com a IA… pode levar até um minuto.</span>';
+  else { const fi=ov.querySelector('input[data-fispqia]'); if(fi) fi.click(); else toast('Anexe o PDF da FISPQ ou tire fotos das páginas'); return; }
+  fispqIaLendo=true; if(box) box.innerHTML=`<span class="mut">🤖 Lendo a FISPQ${pl.imgs?` (${pl.imgs.length} foto${pl.imgs.length>1?'s':''})`:''} com a IA… pode levar até um minuto.</span>`;
   let r=null; try{ r=await syncPost(syncUrl(), JSON.stringify({__fispqIa:pl})); }catch(e){ r=null; }
   fispqIaLendo=false;
   if(!(r&&r.fispq)){ const m=permAviso((r&&r.msgs&&r.msgs[0])||'sem resposta da planilha'); if(box) box.innerHTML=`<span class="bula-warn">${esc(m)}</span>`; toast('Não li a FISPQ: '+m); return; }
@@ -8939,11 +8948,11 @@ function bulaRender(){
       <label class="btn btn-outline btn-sm">Anexar PDF<input type="file" accept="application/pdf,.pdf" data-bulaarq="${t}" hidden></label></div>`; };
   ov.innerHTML=`<div class="modal-box bula-box"><div class="modal-head"><h3>📘 Bula — ${esc(p)}</h3><button class="icon-btn" data-act="bulaFechar" title="Fechar">✕</button></div>
     <div class="mut" style="font-size:12px">${[P.classe, P.empresa, P.un?'un. '+P.un:'', P.ativos?'planilha: '+P.ativos:''].filter(Boolean).map(esc).join(' · ')||'produto fora do portfólio da planilha'}</div>
-    <div class="bula-web" style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" data-act="bulaMapa" title="Procura o produto no catálogo do Ministério e preenche ingrediente ativo, concentração, classe tox., formulação e registro">🏛️ Buscar no catálogo MAPA</button><button type="button" class="btn btn-primary btn-sm" data-act="bulaIa" title="${bulaEhRotulo(p)?'A planilha lê o PDF do rótulo / ficha técnica com a IA e preenche a ficha: nutrientes e componentes, registro, formulação, densidade, pH, doses por cultura e observações de mistura. ':''}A planilha lê o PDF da bula com a IA e preenche a ficha: ativo, concentração, registro, classe, formulação, doses por cultura, carência, reentrada, pH. O produto entra no catálogo MAPA do app como complemento.">🤖 ${bulaEhRotulo(p)?'Ler o rótulo com a IA':'Ler a bula com a IA'}</button><input type="file" accept="application/pdf,.pdf" data-bulaia="1" hidden><div id="bula-mapa" class="bula-mapa"></div></div>
+    <div class="bula-web" style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" data-act="bulaMapa" title="Procura o produto no catálogo do Ministério e preenche ingrediente ativo, concentração, classe tox., formulação e registro">🏛️ Buscar no catálogo MAPA</button><button type="button" class="btn btn-primary btn-sm" data-act="bulaIa" title="${bulaEhRotulo(p)?'A planilha lê o PDF do rótulo / ficha técnica com a IA e preenche a ficha: nutrientes e componentes, registro, formulação, densidade, pH, doses por cultura e observações de mistura. ':''}A planilha lê o PDF da bula com a IA e preenche a ficha: ativo, concentração, registro, classe, formulação, doses por cultura, carência, reentrada, pH. O produto entra no catálogo MAPA do app como complemento.">🤖 ${bulaEhRotulo(p)?'Ler o rótulo com a IA':'Ler a bula com a IA'}</button><span class="mut" style="font-size:11px;align-self:center">PDF ou fotos da embalagem 📷</span><input type="file" accept="application/pdf,.pdf,image/*" multiple data-bulaia="1" hidden><div id="bula-mapa" class="bula-mapa"></div></div>
     <div class="bula-body">${bulaEhRotulo(p)?nutBoxHtml(('comp' in cur)?cur.comp:(r.comp||[])):''}<div class="app-grid bula-grid">${BULA_CAMPOS.map(([f,l,t,ph])=>`<label${f==='obs'||t==='url'?' class="w2"':''}>${l}<input ${t==='num'?'class="cell" inputmode="decimal"':'class="txt"'} data-bula="${f}" value="${esc(val(f))}" placeholder="${esc(ph)}">${t==='url'?`<span class="bula-web"><button type="button" class="btn btn-outline btn-sm" data-act="bulaBuscar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="Abre a busca na web já montada com o nome do produto">🔎 Buscar na web</button><button type="button" class="btn btn-outline btn-sm" data-act="bulaBaixar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="A planilha baixa o PDF deste link e guarda na pasta Bulas do Drive">⬇ Baixar e anexar pelo link</button></span>`:''}</label>`).join('')}</div>
       ${arq('bula','Bula')}${arq('fispq','FISPQ')}
-      <div class="bula-arq"><span>🧾 Dados da FISPQ para a mistura</span><button type="button" class="btn btn-primary btn-sm" data-act="fispqIa" title="A planilha lê o PDF da FISPQ com a IA: pH do produto, densidade, solubilidade, solventes, materiais incompatíveis e reatividade — a análise de mistura e o parecer da IA passam a usar"${syncUrl()?'':' disabled'}>🤖 Ler a FISPQ com a IA</button><input type="file" accept="application/pdf,.pdf" data-fispqia hidden></div>
-      <div id="bula-fispq">${(bulaFqPend&&bulaFqPend.prod===k)?`<span class="lim-ok" style="margin:0">✔ FISPQ lida — toque em Salvar.</span>${fispqResumoHtml(bulaFqPend.fq,'agora')}`:(r.fq?fispqResumoHtml(r.fq, r.fq._u?fmtDataBR(_dISO(r.fq._u)):''):'<span class="mut" style="font-size:11px">Sem FISPQ lida. Anexe o PDF (ou o link do Drive) e toque em "Ler a FISPQ com a IA".</span>')}</div>
+      <div class="bula-arq"><span>🧾 Dados da FISPQ para a mistura</span><button type="button" class="btn btn-primary btn-sm" data-act="fispqIa" title="A planilha lê o PDF da FISPQ com a IA: pH do produto, densidade, solubilidade, solventes, materiais incompatíveis e reatividade — a análise de mistura e o parecer da IA passam a usar"${syncUrl()?'':' disabled'}>🤖 Ler a FISPQ com a IA</button><input type="file" accept="application/pdf,.pdf,image/*" multiple data-fispqia hidden></div>
+      <div id="bula-fispq">${(bulaFqPend&&bulaFqPend.prod===k)?`<span class="lim-ok" style="margin:0">✔ FISPQ lida — toque em Salvar.</span>${fispqResumoHtml(bulaFqPend.fq,'agora')}`:(r.fq?fispqResumoHtml(r.fq, r.fq._u?fmtDataBR(_dISO(r.fq._u)):''):'<span class="mut" style="font-size:11px">Sem FISPQ lida. Anexe o PDF (ou o link do Drive) e toque em "Ler a FISPQ com a IA" — ou escolha fotos das páginas da ficha.</span>')}</div>
       <p class="mut" style="font-size:11px;margin:6px 0 0">Vai para a aba <b>BULAS APP</b> da planilha e os PDFs para a pasta <b>Bulas</b> no Drive. A recomendação usa o ingrediente ativo, a carência, a reentrada e a faixa de dose.</p></div>
     <div class="cp-btns" style="margin-top:10px"><button class="btn btn-primary" data-act="bulaSalvar">Salvar</button>${bulaTem(r)?`<button class="btn btn-ghost" data-act="bulaExcluir">🗑 Apagar ficha</button>`:''}<button class="btn btn-outline" data-act="bulaFechar">Fechar</button></div></div>`;
 }
@@ -13255,8 +13264,8 @@ document.addEventListener('change',e=>{
   if(e.target.matches&&e.target.matches('input[data-mistfoto]')){ const fs=e.target.files; if(fs&&fs.length) mistFotosAdd(fs); e.target.value=''; return; }
   if(e.target.id==='mi-filtro'){ mistFiltro=e.target.value; setTimeout(()=>route({keepScroll:true}),0); return; }
   if(e.target.matches&&e.target.matches('input[data-bulaarq]')){ const fs=e.target.files; if(fs&&fs.length) bulaArqAdd(fs[0], e.target.dataset.bulaarq); e.target.value=''; return; }
-  if(e.target.matches&&e.target.matches('input[data-bulaia]')){ const fs=e.target.files; if(fs&&fs.length) bulaIaLer(fs[0]); e.target.value=''; return; }   // v351
-  if(e.target.matches&&e.target.matches('input[data-fispqia]')){ const fs=e.target.files; if(fs&&fs.length) fispqIaLer(fs[0]); e.target.value=''; return; }   // v463
+  if(e.target.matches&&e.target.matches('input[data-bulaia]')){ const fs=e.target.files; if(fs&&fs.length) bulaIaLer([...fs]); e.target.value=''; return; }   // v351 · v470: PDF ou fotos
+  if(e.target.matches&&e.target.matches('input[data-fispqia]')){ const fs=e.target.files; if(fs&&fs.length) fispqIaLer([...fs]); e.target.value=''; return; }   // v463 · v470: PDF ou fotos
   if(e.target.matches&&e.target.matches('input[type="checkbox"][data-oc]')){ const f=ocFormAtual(); if(f) f[e.target.dataset.oc]=e.target.checked; return; }
   if(e.target.matches&&e.target.matches('select[data-oc]')){ const f=ocFormAtual(); if(f){ f[e.target.dataset.oc]=e.target.value; const fl=document.getElementById('oc-falta'); if(fl){ const x=ocFalta(f); fl.textContent=x.length?'Falta: '+x.join(', '):''; } } return; }
   if(e.target.id==='af-tal'){ location.hash='#/afericao/'+(e.target.dataset.tipo||'')+'~'+encodeURIComponent(e.target.value); return; }
@@ -14925,7 +14934,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.12.02-k'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-l'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){
