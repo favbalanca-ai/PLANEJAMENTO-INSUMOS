@@ -734,6 +734,11 @@ code{background:#eef2f4;padding:1px 5px;border-radius:4px;font-size:.92em}
   #print-area .rx-lines{margin-top:6px}
   #print-area .rx-line{font-size:11.5px;padding:4px 0;border-bottom:1px dotted #bbb}
   #print-area .rx-warn-s{font-size:9.5px;margin-top:8px}
+  #print-area .rx-link.rx-link-c{padding:6px 10px;gap:10px;margin:8px 0 4px}
+  #print-area .rx-link.rx-link-c .rx-qr{width:22mm;height:22mm;padding:1.5mm}
+  #print-area .rx-link.rx-link-c a{padding:6px 12px;font-size:12px}
+  #print-area .rx-link.rx-link-c span{font-size:9.5px}
+  #print-area .rx-sign.rx-sign-c{margin-top:16px;font-size:10px;gap:14px}
   /* Produtos planejados por operação — um CARTÃO por operação (borda sempre imprime; cores forçadas) */
   #print-area .pop-head,#print-area .pop-seq,#print-area .pop-card,#print-area .pop-card *,#print-area .pop-tot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #print-area .pop-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:10px 0 6px;padding:8px 10px;border:1.5px solid #2f4a55;border-radius:6px}
@@ -3724,7 +3729,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-470';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-471';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -14258,9 +14263,10 @@ function rastroSecHtml(r, F){ const R=rastroCalc(r), aereo=R.modo==='aereo', aut
     ${R.lm?`<label class="rs-satlbl"><input type="checkbox" class="rs-reta" data-id="${esc(r.id)}"${R.reta?' checked':''}> mostrar a reta do rumo no desenho (PDF e prévia)</label><label class="rs-satlbl"><input type="checkbox" class="rs-sat"${rastroSatOn()?' checked':''}> fundo de satélite no desenho (PDF e prévia)</label>`:'<div class="rc-obs">🗺️ Este talhão ainda não tem contorno importado — o desenho sai no PDF quando o limite for importado em <b>Mapa → Limites</b>.</div>'}
     ${(R.lm&&rastroSatOn()&&!rastroFundo(r.talhao,R.lm))?(rastroFundoPrep(r.talhao,R.lm).then(f=>{ if(f&&location.hash.startsWith('#/recomendacao')) route({keepScroll:true}); if(f) rastroSheetRefresh(r.id); }),''):''}
     <div class="rs-prev" data-rec="${esc(r.id)}">${rastroPdfHtml(r)||'<span class="mut">Informe o rumo ou os pontos A e B para ver o rastro.</span>'}</div>`; }
-function recomPdfLink(r){
+function recomPdfLink(r, compacto){
   if(r.status==='aprovada') return `<div class="rx-link" style="border-color:#555;background:#f3f3f3"><span>✅ <b>Baixa já registrada</b>${r.retorno&&r.retorno.quem?' por '+esc(r.retorno.quem):''}${r.aprov&&r.aprov.ts?' · aprovada em '+fmtDataBR(_dISO(r.aprov.ts)):''} — esta cópia não tem link de baixa.</span></div>`;
   const L=_PDFLINK||{link:recomLink(r), curto:false, qr:''};
+  if(compacto) return `<div class="rx-link rx-link-c">${L.qr?`<div class="rx-qr">${L.qr}</div>`:''}<div class="rx-link-in"><a href="${esc(L.link)}">👉 ABRIR PARA DAR BAIXA</a><span>${L.qr?'Aponte a câmera para o QR Code ou toque no botão':'Toque no botão'} para informar o que foi usado. O administrador aprova a baixa no estoque.</span></div></div>`;   // v471: versão simples, sem o texto longo e sem a URL (ela vai no rodapé da página)
   return `<div class="rx-link">${L.qr?`<div class="rx-qr">${L.qr}</div>`:''}<div class="rx-link-in"><a href="${esc(L.link)}">👉 ABRIR PARA DAR BAIXA</a>
     <span>${L.qr?'<b>Aponte a câmera do celular para o QR Code</b> ou toque no botão':'Toque no botão'} para ver a recomendação e informar o que foi usado — o administrador confere e aprova a baixa no estoque.${syncUrl()?'':' <b>(configure a Sincronização no app para a baixa voltar automática)</b>'} <i>No Android, se o botão não abrir, use o link enviado por mensagem ou abra o PDF no Google Drive/Chrome.</i></span>
     ${L.curto?`<span class="rx-url">${esc(L.link)}</span>`:''}</div></div>`;
@@ -14441,7 +14447,8 @@ function exportRecomPDFSimples_(r){
   const t=findTalhao(r.talhao), area=+r.area||0, cd=recomCalda(r), its=(r.itens||[]).filter(it=>it.produto), RS=rastroCabPdf(r);   // v389: rastro no cabeçalho
   const kv=(l,v)=>v?`<div><small>${l}</small>${v}</div>`:'';
   const dp=(r.opKey)?(()=>{ const o=opsDoTalhao(t).find(x=>x.key===r.opKey); return o?opDataPlan(t.id,o.tagoi,o.op&&o.op.dap):''; })():'';
-  const temAtivo=its.some(it=>it.ativo), temCar=its.some(it=>it.car), temReal=its.some(it=>it.real!=null), temTk=cd.haTk>0;
+  const temAtivo=its.some(it=>it.ativo), temCar=false, temReal=its.some(it=>it.real!=null), temTk=cd.haTk>0;   // v471: carência sai da tabela e vai resumida na linha Segurança
+  const carMax=its.filter(it=>+String(it.car).replace(',','.')>0).sort((a,b)=>(+String(b.car).replace(',','.'))-(+String(a.car).replace(',','.')))[0];
   let h=`<div class="rx-title"><h1>RECOMENDAÇÃO DE APLICAÇÃO</h1><span class="n">Nº ${esc(r.id)} · ${esc(fmtData(r.data))}</span></div>
   <div class="rx-cab"><div class="rx-kv rx-kv-s">${kv('Talhão',`<b>${esc(t?tNome(t):r.talhao)}</b>`)}${kv('Área',area?`${num(area)} ha`:'')}${kv('Cultura',esc(r.cultura||''))}${kv('Operação',esc(r.opNome||''))}${r.tipo!=='ts'?kv('Origem',esc(recomOrigemInfo(r).txt)):''}${kv('Data prevista',dp?fmtDataBR(dp):(r.data?fmtData(r.data):''))}${kv('Janela',esc(r.janela||''))}${kv('Aplicação',esc(r.nome||''))}${kv('Estádio',esc(r.estadio||''))}${kv('Alvo',esc(r.alvo||''))}${kv('Máquina',esc(r.maquina||''))}${RS.kv}</div>${RS.mini}</div>
   <div class="rx-sec"><h2>Produtos — na ordem de mistura no tanque</h2>
@@ -14460,12 +14467,12 @@ function exportRecomPDFSimples_(r){
   h+=`</div>`;
   const calda=[]; if(cd.calda) calda.push(`<b>${num(cd.calda)} L/ha</b>`); if(cd.tk) calda.push(`tanque ${num(cd.tk)} L`); if(cd.haTk) calda.push(`${num(cd.haTk)} ha por tanque`); if(cd.nTk) calda.push(`<b>${cd.nTk} tanque(s)</b>${(cd.ultimo&&cd.ultimo<cd.haTk-0.01)?` (último: ${num(cd.ultimo)} ha)`:''}`); if(cd.total) calda.push(`${num(cd.total)} L no total`);
   const cond=[]; if(r.ponta) cond.push(`ponta ${esc(r.ponta)}`); if(r.pressao) cond.push(`${esc(r.pressao)} bar`); if(r.velocidade) cond.push(`${esc(r.velocidade)} km/h`); if(r.horario) cond.push(`horário ${esc(r.horario)}`); if(+r.tmax) cond.push(`temperatura ≤ ${esc(String(r.tmax))} °C`); if(+r.urmin) cond.push(`umidade ≥ ${esc(String(r.urmin))} %`); if(+r.vmax) cond.push(`vento ≤ ${esc(String(r.vmax))} km/h`); if(r.cond) cond.push(esc(r.cond));
-  const seg=[]; if(r.epi) seg.push(`EPI: ${esc(r.epi)}`); if(r.reentrada) seg.push(`reentrada ${esc(r.reentrada)} h`); if(temCar) seg.push('carência na tabela');
+  const seg=[]; if(r.epi) seg.push(`EPI: ${esc(r.epi)}`); if(r.reentrada) seg.push(`reentrada ${esc(r.reentrada)} h`); if(carMax) seg.push(`carência até ${esc(carMax.car)} d (${esc(carMax.produto)})`);
   if(calda.length||cond.length||seg.length) h+=`<div class="rx-sec rx-lines">${calda.length?`<div class="rx-line">💧 <b>Calda:</b> ${calda.join(' · ')}</div>`:''}${cond.length?`<div class="rx-line">🌤 <b>Condições:</b> ${cond.join(' · ')}</div>`:''}${seg.length?`<div class="rx-line">🦺 <b>Segurança:</b> ${seg.join(' · ')}</div>`:''}</div>`;
   if(r.obs) h+=`<div class="rx-sec"><h2>Observações</h2><div class="rx-note">${esc(r.obs)}</div></div>`;
-  h+=recomPdfLink(r);
-  h+=`<div class="rx-warn rx-warn-s">Respeitar a ordem de mistura, a carência e o intervalo de reentrada. Fazer o teste da jarra antes de misturar no tanque. Tríplice lavagem e devolução das embalagens vazias.</div>
-  <div class="rx-sign"><div>Responsável técnico<br><b>${esc(r.resp||'')}</b>${r.crea?`<br>${esc(r.crea)}`:''}</div><div>Operador${(r.retorno&&r.retorno.quem)?`<br><b>${esc(r.retorno.quem)}</b>`:''}</div><div>Data / hora da execução${r.status==='aprovada'&&r.aprov&&r.aprov.ts?`<br><b>${esc(fmtData(new Date(r.aprov.ts).toISOString().slice(0,10)))}</b>`:''}</div></div>
+  h+=recomPdfLink(r, true);
+  h+=`<div class="rx-warn rx-warn-s">Respeitar a ordem de mistura, a carência e a reentrada · teste da jarra antes do tanque · tríplice lavagem das embalagens.</div>
+  <div class="rx-sign rx-sign-c"><div>Responsável técnico<br><b>${esc(r.resp||'')}</b>${r.crea?`<br>${esc(r.crea)}`:''}</div><div>Operador${(r.retorno&&r.retorno.quem)?`<br><b>${esc(r.retorno.quem)}</b>`:''}</div><div>Data / hora da execução${r.status==='aprovada'&&r.aprov&&r.aprov.ts?`<br><b>${esc(fmtData(new Date(r.aprov.ts).toISOString().slice(0,10)))}</b>`:''}</div></div>
   <div class="pdf-foot">Planejamento de Safra 26/27 · gerado em ${fmtDataBR(_hojeISO())} · status: ${esc((RECOM_ST[r.status]||{}).lbl||r.status)} · versão simples</div>`;
   return h;
 }
