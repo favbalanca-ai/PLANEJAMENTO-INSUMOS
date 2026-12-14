@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-471';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-472';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -14230,7 +14230,7 @@ function exportCotacaoPDF(){
   const order=Object.keys(groups).sort((a,b)=>(a==='(sem fornecedor)')-(b==='(sem fornecedor)')||a.localeCompare(b,'pt'));
   const hojeIso=_hojeISO(), hoje=fmtDataBR(hojeIso), base='COT-'+hojeIso.replace(/-/g,'').slice(2);
   const emps=(cotaEmpSel.size?[...cotaEmpSel].join(', '):'todos os empreendimentos')+(comprasSemEstoque?' · quantidades sem descontar o estoque (estoque ignorado)':'')+(cotaPct!==100?` · volumes a ${cotaPctTxt()}% da demanda`:'');   // v455 · v458
-  let h='<div class="dm">';
+  let h='<div class="dm">'; const pags=[];   // v472: arquivo PDF (uma página por fornecedor) em vez da impressão do navegador
   if(order.length>1){
     h+=`<div class="dm-head"><div><div class="dm-kicker">Planejamento de Safra 2026/2027</div><h1>Cotação de insumos</h1><div class="dm-sub">gerado em ${hoje} · ${esc(emps)}</div></div>
       <div class="dm-filt"><span>${order.length} fornecedores</span><span>${rows.length} itens</span></div></div>
@@ -14248,6 +14248,8 @@ function exportCotacaoPDF(){
     its.forEach(r=>{ if((r.classe||'—')!==cl){ cl=r.classe||'—'; body+=`<tr class="cq-grp"><td colspan="8">${esc(cl==='—'?'Sem classe':cl)}</td></tr>`; }
       n++; body+=`<tr><td class="num cq-n">${n}</td><td><b>${esc(r.produto)}</b>${r.ativos?`<div class="cq-at">${esc(r.ativos)}</div>`:''}</td>
         <td class="num"><b>${num(r.comprar)}</b></td><td>${esc(r.un||'')}</td><td class="cq-fill"></td><td class="cq-fill"></td><td class="cq-fill"></td><td class="cq-fill"></td></tr>`; });
+    if(order.length>1&&i===0){ pags.push(h+'</div>'); h='<div class="dm">'; }   // v472: o índice vira a 1ª página
+    if(i>0){ pags.push(h+'</div>'); h='<div class="dm">'; }
     h+=`<section class="cq${(i>0||order.length>1)?' cq-pb':''}">
       <div class="dm-head"><div><div class="dm-kicker">Solicitação de cotação · Safra 2026/2027</div><h1>${esc(forn)}</h1><div class="dm-sub">${esc(emps)}</div></div>
         <div class="cq-id"><div><small>Nº</small><b>${num_}</b></div><div><small>Emissão</small><b>${hoje}</b></div><div><small>Responder até</small><b>___/___/______</b></div></div></div>
@@ -14267,9 +14269,8 @@ function exportCotacaoPDF(){
       <div class="dm-sign"><div>Comprador<br>_______________________</div><div>Fornecedor (carimbo e assinatura)<br>_______________________</div><div>Data<br>____/____/______</div></div>
     </section>`;
   });
-  h+='</div>';
-  printDoc(h);
-  toast('Gerando solicitações de cotação — escolha "Salvar como PDF"');
+  h+='</div>'; pags.push(h);
+  pdfDocumento(pags, `cotacao_${hojeIso}.pdf`, `Solicitações de cotação · ${order.length} fornecedor(es)`);   // v472: gera o arquivo e abre o compartilhar (WhatsApp, e-mail…)
 }
 // RELATÓRIO DE DEMANDA (PDF): respeita os filtros da tela (empreendimento, talhão, classe, só a comprar).
 // Capa com indicadores, resumo por classe (barras), resumo por empreendimento e detalhe por classe.
@@ -14327,8 +14328,7 @@ function exportDemandaEmpPDF(){
   h+=`<div class="dm-total"><span>TOTAL A COMPRAR</span><b>${brl0(vBuy)}</b></div>
   <div class="dm-foot">${comprasSemEstoque?'<b>Estoque ignorado:</b> A comprar = demanda inteira do planejamento, sem descontar saldo em estoque, já aplicado, em pedido e a caminho (as colunas Estoque e Ped.+cam. são só informativas).':'A comprar = máx(0; demanda ainda não aplicada − saldo em estoque − em pedido − a caminho)'}. A caminho = NF-e a entregar + em trânsito + pendências de recebimento. Estoque = saldo real (inicial + compras − aplicado). Valores pelo preço de referência do app.</div>
   <div class="dm-sign"><div>Responsável<br>_______________________</div><div>Aprovação<br>_______________________</div><div>Data<br>____/____/______</div></div></div>`;
-  printDoc(h);
-  toast('Gerando relatório de demanda — escolha "Salvar como PDF"');
+  pdfDocumento([h], `demanda_${_hojeISO()}.pdf`, 'Relatório de demanda');   // v472: arquivo PDF em vez da impressão do navegador
 }
 // TALHÃO: planejamento do talhão por safra/empreendimento (operações, insumos e doses)
 // CRONOGRAMA DE PLANEJAMENTO (leve, para orientar a execução): por safra, uma tabela em ordem de data com
