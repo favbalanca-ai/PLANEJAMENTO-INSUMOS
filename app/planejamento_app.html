@@ -3729,7 +3729,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-472';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-473';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -7507,7 +7507,7 @@ function exportEstoquePDF(){
   h+=`<div class="dm-total"><span>VALOR TOTAL EM ESTOQUE</span><b>${brl0(vSaldo)}</b></div>
   <div class="dm-foot">Saldo = inicial + entradas (compras) − saídas (aplicações aprovadas/operações concluídas). Dem. rest. = demanda planejada ainda não aplicada. Situação: <b>Atende</b> = saldo + pedido cobrem a demanda; <b>Comprar</b> = quanto falta; <b>Negativo</b> = saídas maiores que o estoque (conferir lançamentos). Use a coluna <b>Contagem</b> para o inventário físico.</div>
   <div class="dm-sign"><div>Conferido por<br>_______________________</div><div>Responsável<br>_______________________</div><div>Data<br>____/____/______</div></div></div>`;
-  printDoc(h); toast('Gerando relatório de estoque — escolha "Salvar como PDF"');
+  pdfRelatorio(h, `estoque_${_hojeISO()}.pdf`, 'Relatório de estoque');   // v473: arquivo PDF
 }
 // EXTRATO do produto (v245): de onde vieram as entradas e as saídas que aparecem no Estoque
 // Saídas conhecidas: operações concluídas/parciais com baixa, TS feito e recomendações avulsas aprovadas (usoProdutosDe);
@@ -15674,7 +15674,7 @@ function exportUsoProdutosPDF(){
     tals.forEach(x=>{ const b=usoProdutosPdfBloco(x); if(!b) return; html+=`<section class="${n>0||tot.length?'pb':''}">${b}</section>`; n++; }); }
   if(!n){ toast('Nenhuma baixa aprovada para imprimir'); return; }
   html+=`<div class="pdf-foot">Quantidades = baixas aprovadas (operação concluída, TS feito ou retorno do operador aprovado). Custo real = quantidade × custo médio do produto no dia da aplicação (estoque inicial + notas pagas, com frete e impostos). Referência = quantidade × preço da planilha.</div>`;
-  printDoc(html); toast('Gerando relatório — escolha "Salvar como PDF"');
+  pdfRelatorio(html, `uso_produtos_${_hojeISO()}.pdf`, 'Uso de produtos');   // v473
 }
 // ===== APLICAÇÕES NO PERÍODO (v271) — relatório para lançar no sistema externo (Agro1) =====
 // Uma ficha por OPERAÇÃO realizada (data da aplicação, talhão, área, operador, máquina, calda, estádio…) com os insumos
@@ -15802,7 +15802,7 @@ function exportAplicacoesPDF(){
         <tbody>${f.itens.map(i=>`<tr><td>${esc(i.classe||'—')}</td><td>${esc(i.produto)}</td><td>${esc(i.un||'—')}</td><td class="num">${num(f.area)} ha</td><td class="num">${f.area>0?fmtDose(i.dose):'—'}</td><td class="num"><b>${fmtDose(i.qtd)}</b> ${esc(i.un)}</td></tr>`).join('')}</tbody></table></section>`;
   });
   html+=`<div class="pdf-foot">${R.lista.length} aplicações · ${nf2.format(R.lista.reduce((s,f)=>s+f.area,0))} ha · quantidades = baixas aprovadas (operação concluída, TS feito ou recomendação avulsa aprovada). Dose/ha = total ÷ área aplicada.</div>`;
-  printDoc(html); toast('Gerando relatório — escolha "Salvar como PDF"');
+  pdfRelatorio(html, `aplicacoes_${_hojeISO()}.pdf`, 'Aplicações');   // v473
 }
 // ===== v413: CUSTO DENTRO E FORA DO PLANO (fase 2 da origem) =====
 // Valor de uma recomendação: aprovada → quantidade do retorno (ou dose × área) a CUSTO MÉDIO; demais → dose × área a preço de referência.
@@ -17941,6 +17941,17 @@ function exportCotacaoCSV(){
   window.addEventListener('orientationchange', ()=>setTimeout(resetZoom, 250));
   if(window.screen && screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', ()=>setTimeout(resetZoom, 250));
 })();
+// v473: relatórios como ARQUIVO PDF (compartilhar / baixar), como o PDF da recomendação. Quebra em páginas nas
+// seções marcadas (section.pb, .pdf-seq após a primeira); o cabeçalho fica na 1ª página e o rodapé na última.
+function pdfPaginasDe(html){ const d=document.createElement('div'); d.innerHTML=html; const pags=[]; let cur='', seq=0;
+  [...d.childNodes].forEach(n=>{ const el=n.nodeType===1?n:null; let quebra=false;
+    if(el&&el.classList.contains('pb')) quebra=true;
+    if(el&&el.classList.contains('pdf-seq')){ seq++; if(seq>1) quebra=true; }
+    if(quebra&&cur.trim()){ pags.push(cur); cur=''; }
+    cur+=el?el.outerHTML:(n.textContent||''); });
+  if(cur.trim()) pags.push(cur); return pags.length?pags:[html]; }
+function pdfNomeId(id){ return String(id||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w-]+/g,'_').slice(0,30)||'x'; }
+function pdfRelatorio(html, nome, titulo){ return pdfDocumento(pdfPaginasDe(html), nome, titulo); }
 function printDoc(html){
   let el=document.getElementById('print-area');
   if(!el){ el=document.createElement('div'); el.id='print-area'; document.body.appendChild(el); }
@@ -18090,7 +18101,7 @@ function exportCronogramaPDF(id){
   const html=`<div class="pdf-head"><h1>Cronograma de planejamento</h1><div class="meta">Safra 2026/2027 · gerado em ${hoje}</div></div>
     ${cronogramaTalhaoHtml(t)}
     <div class="pdf-foot">Data prevista = plantio + DAE (recalcula pelo plantio realizado). Ao executar, marque ☐ e anote a data real — ou conclua a operação no módulo Campo.</div>`;
-  printDoc(html); toast('Gerando cronograma — escolha "Salvar como PDF"');
+  pdfRelatorio(html, `cronograma_${pdfNomeId(id)}_${_hojeISO()}.pdf`, 'Cronograma do talhão');   // v473
 }
 // todos os talhões (um bloco por talhão, cada um começando em página nova)
 function exportCronogramaGeralPDF(){
@@ -18102,7 +18113,7 @@ function exportCronogramaGeralPDF(){
     html+=`<section class="${n>0?'pb':''}">${b}</section>`; n++; });
   if(!n){ toast('Nenhum talhão com operações planejadas'); return; }
   html+=`<div class="pdf-foot">Data prevista = plantio + DAE (recalcula pelo plantio realizado). Ao executar, marque ☐ e anote a data real — ou conclua a operação no módulo Campo.</div>`;
-  printDoc(html); toast(`Gerando cronograma de ${n} talhões — escolha "Salvar como PDF"`);
+  pdfRelatorio(html, `cronograma_geral_${_hojeISO()}.pdf`, `Cronograma · ${n} talhões`);   // v473
 }
 // PRODUTOS PLANEJADOS POR OPERAÇÃO (gerencial, simples): uma tabela por safra — cada operação é uma
 // linha de grupo (com o custo/ha só como referência) e, abaixo, os produtos com dose/ha e total na área.
@@ -18144,7 +18155,7 @@ function exportProdutosOpPDF(id){
   const html=`<div class="pdf-head"><h1>Produtos planejados por operação</h1><div class="meta">Safra 2026/2027 · gerado em ${hoje}</div></div>
     ${produtosOpTalhaoHtml(t)}
     <div class="pdf-foot">Total na área = dose/ha × área do talhão. Custo/ha por operação é só referência (preços do app).</div>`;
-  printDoc(html); toast('Gerando relatório — escolha "Salvar como PDF"');
+  pdfRelatorio(html, `produtos_${pdfNomeId(id)}_${_hojeISO()}.pdf`, 'Produtos por operação');   // v473
 }
 function exportProdutosOpGeralPDF(){
   const ts=talhoesAll().slice().sort((a,b)=>String(a.id).localeCompare(String(b.id),'pt',{numeric:true}));
@@ -18154,7 +18165,7 @@ function exportProdutosOpGeralPDF(){
   let n=0; ts.forEach(t=>{ const b=produtosOpTalhaoHtml(t); if(!/<table/.test(b)) return; html+=`<section class="${n>0?'pb':''}">${b}</section>`; n++; });
   if(!n){ toast('Nenhum talhão com operações planejadas'); return; }
   html+=`<div class="pdf-foot">Total na área = dose/ha × área do talhão. Custo/ha por operação é só referência (preços do app).</div>`;
-  printDoc(html); toast(`Gerando relatório de ${n} talhões — escolha "Salvar como PDF"`);
+  pdfRelatorio(html, `produtos_operacao_${_hojeISO()}.pdf`, `Produtos por operação · ${n} talhões`);   // v473
 }
 function exportTalhaoPDF(id){
   const t=findTalhao(id); if(!t){ toast('Talhão não encontrado'); return; }
@@ -18207,7 +18218,7 @@ function exportTalhaoPDF(id){
   html+=seqBlock('principal','P',cult1,prodvDe(t));
   if(temSafrinha(t)) html+=seqBlock('safrinha','S',cult2,prodSafDe(t));
   html+=`<div class="pdf-foot">Planejamento de Safra 26/27 · ${esc(tNome(t))} · preços de referência do app · custo total = custo/ha × ${num(area)} ha · data prevista = plantio + DAE.</div>`;
-  printDoc(html);
+  pdfRelatorio(html, `talhao_${pdfNomeId(id)}_${_hojeISO()}.pdf`, 'Ficha do talhão');   // v473
   toast('Gerando PDF do talhão — escolha "Salvar como PDF"');
 }
 /* ---- sincronização com a planilha (Apps Script Web App) ---- */
