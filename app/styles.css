@@ -3042,6 +3042,15 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .oq-pct i{position:absolute;left:0;top:0;bottom:0;background:#9fdbb6}
 .oq-pct span{position:relative;padding-left:4px;white-space:nowrap}
 
+/* v483: QR Code da baixa na tela */
+.qrl-box{width:min(420px,100%);text-align:center}
+.qrl-sub{font-size:13px;margin:4px 0 8px}
+.qrl-img{display:flex;justify-content:center;padding:6px 0}
+.qrl-img svg{width:min(72vw,300px);height:auto;border:8px solid #fff;border-radius:8px;box-shadow:0 0 0 1px var(--line)}
+.qrl-txt{font-size:12px;margin:6px 0 2px}
+.qrl-aviso{font-size:11.5px;color:var(--warn-ink,#9a6400);margin-top:6px}
+.qrl-foot{flex-wrap:wrap;gap:6px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3623,4 +3632,7 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .cot-pct{font-size:10px}
   .app-tk .tk-mv .op-mv{font-size:10.5px}
   .fin-etapas{font-size:9.5px}
+  .qrl-sub{font-size:10.5px}
+  .qrl-txt{font-size:9.5px}
+  .qrl-aviso{font-size:9.5px}
 }
