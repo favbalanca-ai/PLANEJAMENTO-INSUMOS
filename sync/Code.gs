@@ -2884,11 +2884,12 @@ function retornosSheet(){
 function readRetornos(){
   var s = ss().getSheetByName(RETORNOS_SHEET); if (!s) return [];
   var last = s.getLastRow(); if (last < 2) return [];
-  var v = s.getRange(2, 1, last - 1, 10).getValues(), out = [];
+  var v = s.getRange(2, 1, last - 1, 13).getValues(), out = [];
   for (var i = 0; i < v.length; i++){
     var r = v[i], id = S(r[1]); if (!id) continue;
     out.push({ ts:(r[0] instanceof Date)?r[0].getTime():N(r[0]), id:id, talhao:S(r[2]), operador:S(r[3]),
-      produto:S(r[4]), un:S(r[5]), plan:N(r[6]), real:N(r[7]), obs:S(r[8]), i:(r[9] === '' || r[9] == null) ? null : N(r[9]) });
+      produto:S(r[4]), un:S(r[5]), plan:N(r[6]), real:N(r[7]), obs:S(r[8]), i:(r[9] === '' || r[9] == null) ? null : N(r[9]),
+      tanques:N(r[10]), area:N(r[11]), parcial:N(r[12]) === 1 });   // v476: baixa parcial (tanques / área feitos nesta etapa)
   }
   return out;
 }
@@ -2921,14 +2922,16 @@ function writeRetorno(ret){
   ret.obs = S(ret.obs).slice(0, 500); ret.operador = S(ret.operador).slice(0, 80); ret.talhao = S(ret.talhao).slice(0, 40);
   var s = retornosSheet(), when = new Date(), itens = ((ret && ret.itens) || []).slice(0, 200), rows = [];
   if (!S(s.getRange(1, 10).getValue())) s.getRange(1, 10).setValue('LINHA');
+  if (!S(s.getRange(1, 11).getValue())) s.getRange(1, 11, 1, 3).setValues([['TANQUES', 'ÁREA (ha)', 'PARCIAL']]);   // v476 (Code.gs m): baixa parcial
+  var parcial = (ret.parcial === true || ret.parcial === 1 || ret.parcial === '1') ? 1 : 0, tq = N(ret.tanques), ar = N(ret.area);
   for (var i = 0; i < itens.length; i++){
     var it = itens[i];
-    rows.push([when, T_(ret.id), T_(ret.talhao), T_(ret.operador), T_(it.produto), T_(it.un), N(it.plan), N(it.real), T_(ret.obs), (it.i == null || it.i === '') ? '' : N(it.i)]);
+    rows.push([when, T_(ret.id), T_(ret.talhao), T_(ret.operador), T_(it.produto), T_(it.un), N(it.plan), N(it.real), T_(ret.obs), (it.i == null || it.i === '') ? '' : N(it.i), tq, ar, parcial]);
   }
-  if (!rows.length) rows.push([when, T_(ret.id), T_(ret.talhao), T_(ret.operador), '', '', 0, 0, T_(ret.obs), '']);
+  if (!rows.length) rows.push([when, T_(ret.id), T_(ret.talhao), T_(ret.operador), '', '', 0, 0, T_(ret.obs), '', tq, ar, parcial]);
   var r0 = _novaLinha_(s);   // 1ª linha livre (cria se faltar); o resto abaixo:
   var falta = r0 + rows.length - 1 - s.getMaxRows(); if (falta > 0) s.insertRowsAfter(s.getMaxRows(), falta);
-  s.getRange(r0, 1, rows.length, 10).setValues(rows);   // 1 escrita para a baixa inteira
+  s.getRange(r0, 1, rows.length, 13).setValues(rows);   // 1 escrita para a baixa inteira (v476: 13 colunas)
   // A SAÍDA de estoque NÃO é lançada aqui: o retorno do operador é só a informação do volume.
   // A baixa no estoque é lançada quando o Adm APROVA a recomendação (writeSaida), ponto único
   // de commit — assim não conta duas vezes e sincroniza entre aparelhos.
@@ -3680,7 +3683,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-l';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-m';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){

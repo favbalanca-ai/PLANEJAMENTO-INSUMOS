@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-473';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-476';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -1668,6 +1668,11 @@ function pushEntradasPendentes(){
 function pushSaida(r){
   const url=syncUrl(); if(!url||!r) return Promise.resolve(false);
   const rn=recomNorm(r);
+  if(recomEtapas(rn).length){   // v476: uma saída por etapa aprovada (id "<recom>-e<n>"), nunca o acumulado no id da recomendação
+    const S0=custoMedioCalc().saida, pend=recomEtapas(rn).filter(e=>e.aprov&&!e.saidaPushed);
+    const uma=e=>{ const dataS=e.ts?_dISO(e.ts):(r.data||''); const itens=(e.itens||[]).filter(x=>x.produto&&+x.real>0).map(x=>{ const cm=S0[_cmKeySaida({data:dataS, seq:'', op:r.opNome||'Recomendação', origem:'Recomendação', produto:x.produto}, r.talhao)]; return {produto:x.produto, un:x.un||'', real:+x.real||0, custo:+((cm!=null?cm:custoMedioDe(x.produto))||0).toFixed(4)}; });
+      return syncPost(url, JSON.stringify({__saida:{id:recomEtapaSaidaId(r,e), talhao:r.talhao||'', data:dataS, operador:e.quem||(r.aprov&&r.aprov.por)||'', origem:`Recom · ${r.talhao||''} · etapa ${e.n}`, itens, local:estoqueDoTalhao(r.talhao)}})).then(j=>{ if(!postOk(j)) return false; e.saidaPushed=true; saveRecom(); return true; }).catch(()=>false); };
+    return pend.reduce((pr,e)=>pr.then(ok=>ok?uma(e):false), Promise.resolve(true)).then(ok=>{ if(ok){ r.saidaPushed=true; saveRecom(); } return ok; }); }
   const dataS=_isISO(r.data)?String(r.data).slice(0,10):(r.aprov&&r.aprov.ts?_dISO(r.aprov.ts):''), S=custoMedioCalc().saida;   // v272: custo médio no dia
   const itens=(rn.itens||[]).filter(it=>it.produto&&it.real!=null&&+it.real>0).map(it=>{ const cm=(r.tipo==='ts'&&r.tsOp)?custoSaidaOp(r.tsOp,it.produto,'TS'):S[_cmKeySaida({data:dataS, seq:'', op:r.opNome||'Recomendação', origem:'Recomendação', produto:it.produto}, r.talhao)];
     return {produto:it.produto, un:it.un||'', real:+it.real||0, custo:+((cm!=null?cm:custoMedioDe(it.produto))||0).toFixed(4)}; });
@@ -1680,7 +1685,9 @@ function clearSaida(r){
   if(!r) return Promise.resolve(false);
   r.saidaPushed=false; saveRecom();
   const url=syncUrl(); if(!url) return Promise.resolve(false);   // manda sempre (é idempotente): a baixa pode ter subido sem a resposta voltar
-  return syncPost(url, JSON.stringify({__saida:{id:r.id, itens:[]}})).then(()=>true).catch(()=>false);
+  recomEtapas(r).forEach(e=>{ e.saidaPushed=false; });
+  const ids=[r.id].concat(recomEtapas(r).map(e=>recomEtapaSaidaId(r,e)));   // v476: limpa também as saídas das etapas
+  return ids.reduce((pr,id)=>pr.then(()=>syncPost(url, JSON.stringify({__saida:{id, itens:[]}})).catch(()=>null)), Promise.resolve()).then(()=>true);
 }
 // reenvia as baixas aprovadas que ainda não subiram (ex.: aprovadas offline)
 function pushSaidasPendentes(){
@@ -3637,7 +3644,9 @@ function _estoqueSaidasCalc(local){
   if(mov&&mov.saidas){
     const src=local?((mov.porLocal&&mov.porLocal[local])||{}).saidas||(local===ESTOQUE_PADRAO?mov.saidas:{}):mov.saidas;   // Code.gs antigo (sem porLocal): tudo no padrão
     for(const k in src) add(k, src[k]);                                        // planilha (todos os aparelhos)
-    (RECOM&&RECOM.registros||[]).forEach(r0=>{ if(r0.saidaPushed||r0.opKey) return; const r=recomNorm(r0); if(r.status!=='aprovada'||!okT(r.talhao)) return;
+    (RECOM&&RECOM.registros||[]).forEach(r0=>{ if(r0.saidaPushed||r0.opKey) return; const r=recomNorm(r0); if(!okT(r.talhao)) return;
+      if(recomEtapas(r).length){ recomEtapas(r).forEach(e=>{ if(e.aprov&&!e.saidaPushed){ const b=recomEtapaBaixa(e); for(const pr in b) add(pr, b[pr]); } }); return; }   // v476: etapas aprovadas pendentes
+      if(r.status!=='aprovada') return;
       (r.itens||[]).forEach(it=>{ if(it.produto && it.real!=null) add(it.produto, it.real); }); });   // recoms avulsas pendentes
     opBaixas(true);
   } else {                                                                     // sem sincronização: só o local
@@ -9588,8 +9597,31 @@ const RECOM_ST={
   rascunho:{lbl:'Rascunho',cls:'rc-rasc',ico:'✏️'},
   enviada:{lbl:'Enviada ao operador',cls:'rc-env',ico:'📲'},
   retorno:{lbl:'Retorno recebido',cls:'rc-ret',ico:'↩️'},
+  parcial:{lbl:'Parcial — aguardando o restante',cls:'rc-par',ico:'🔁'},   // v476: etapa(s) recebida(s), aplicação não terminou
   aprovada:{lbl:'Aplicação aprovada',cls:'rc-apr',ico:'✅'}
 };
+// ===== v476: ETAPAS da recomendação (baixa parcial) =====
+// r.etapas = [{n, ts, quem, obs, tanques, area, parcial, itens:[{i, produto, un, real}], aprov:{por,ts}|null, saidaPushed}]
+// it.real = soma das etapas. Cada etapa aprovada vira uma saída própria no razão (id "<recom>-e<n>"); a operação do
+// Campo ligada recebe a área feita e a baixa acumulada (um id só, como já era).
+function recomEtapas(r){ return (r&&Array.isArray(r.etapas))?r.etapas:[]; }
+function recomAreaFeita(r){ return +recomEtapas(r).reduce((s,e)=>s+(+e.area||0),0).toFixed(2); }
+function recomRestam(r){ return Math.max(0, +((+r.area||0)-recomAreaFeita(r)).toFixed(2)); }
+function recomEtapasPend(r){ return recomEtapas(r).filter(e=>!e.aprov); }
+function recomSomaEtapas(r){ const its=(r.itens||[]).filter(it=>it.produto); its.forEach(it=>{ it.real=null; });
+  recomEtapas(r).forEach(e=>(e.itens||[]).forEach(x=>{ let it=(x.i!=null&&its[+x.i]&&bulaKey(its[+x.i].produto)===bulaKey(x.produto))?its[+x.i]:its.find(y=>bulaKey(y.produto)===bulaKey(x.produto)); if(!it) return; it.real=+(((+it.real)||0)+(+x.real||0)).toFixed(4); })); }
+// etapas aprovadas da recomendação → operação do Campo ligada (área feita, etapas e baixa acumulada; status parcial ou concluído)
+function recomEtapasParaOp(r, final){ if(!r||!r.opKey) return; const rl=realEnsure(r.opKey), t=findTalhao(r.opKey.slice(0,r.opKey.indexOf('|'))), areaTal=t?areaDe(t):0;
+  const aprov=recomEtapas(r).filter(e=>e.aprov); if(!aprov.length) return;
+  rl.etapas=aprov.map(e=>({data:e.ts?_dISO(e.ts):(r.data||_hojeISO()), area:+e.area||0, baixa:recomEtapaBaixa(e), recomEtapa:e.n})); delete rl.etapaAtual;
+  const tot={}; rl.etapas.forEach(e=>{ for(const p in e.baixa) tot[p]=(tot[p]||0)+(+e.baixa[p]||0); }); rl.baixa=tot;
+  rl.areaFeita=+rl.etapas.reduce((s,e)=>s+(+e.area||0),0).toFixed(2);
+  const completa=final||(areaTal>0&&rl.areaFeita>=areaTal-0.005);
+  rl.status=completa?'concluido':'parcial'; if(completa&&areaTal>0&&Math.abs(rl.areaFeita-areaTal)<0.005&&rl.etapas.length===1) delete rl.areaFeita;
+  if(!rl.data) rl.data=rl.etapas[rl.etapas.length-1].data; rl.app=rl.app||{}; if(!rl.app.operador&&r.retorno&&r.retorno.quem) rl.app.operador=r.retorno.quem;
+  rl.saidaPushed=false; stampReal(r.opKey); }
+function recomEtapaSaidaId(r, e){ return `${r.id}-e${e.n}`; }
+function recomEtapaBaixa(e){ const b={}; (e&&e.itens||[]).forEach(x=>{ if(x.produto&&+x.real>0) b[x.produto]=(b[x.produto]||0)+(+x.real||0); }); return b; }
 function recomById(id){ return RECOM.registros.find(x=>x.id===id)||null; }
 // v412: ORIGEM da recomendação — de onde ela nasceu (muda a leitura do custo: dentro ou fora do plano)
 const RECOM_ORIG={
@@ -9812,6 +9844,7 @@ function recomPayload(r){
   if(!tanque && r.opKey){ const rl=realOf(r.opKey); if(rl&&rl.app&&rl.app.tanque!=null&&rl.app.tanque!=='') tanque=+rl.app.tanque||0; }
   const payload={ u:syncUrl(), id:r.id, t:r.talhao, tn:t?tNome(t):'', c:(t?empDe(t):'')||'',
     a:+r.area||0, v:_mmC(r.calda), tk:tanque, al:r.alvo||'', dt:r.data||'', jn:r.janela||'', aj:r.adjuvante||'', cd:r.tipo==='ts'?'':recomCondTxt(r), op:r.opNome||'', es:r.estadio||'',
+    ...(recomEtapas(r).length?{fe:recomAreaFeita(r), et:recomEtapas(r).length+1}:{}),   // v476: continuação de uma baixa parcial
     it:(r.itens||[]).filter(it=>it.produto).map(it=>({p:it.produto, u:it.un||'', d:+it.dose||0, l:vaiNoTanque(it)?1:0, ...(embDe(it.produto)?{e:embDe(it.produto).tam, eu:embDe(it.produto).un}:{}),
       ...((it.sem||(r.tipo!=='ts'&&_isSemente(it)))?{s:1}:{}), ...((r.tipo!=='ts'&&_isTS(it))?{t:1}:{}), ...(+it.ha>0?{h:+(+it.ha).toFixed(2)}:{})})) };
   const pc=(r.tipo!=='ts'&&r.opKey)?plantioCalc(r.opKey):null;
@@ -9906,17 +9939,22 @@ function applyRetornos(retornos){
   Object.keys(byId).forEach(id=>{
     const r=recomById(id); if(!r) return; recomNorm(r);
     if(r.status==='aprovada') return;                       // já concluída: não reprocessa (evita re-baixa)
-    const maxTs=Math.max(...byId[id].map(x=>+x.ts||0));
-    if(r.retornoTs && maxTs<=r.retornoTs) return;           // esse envio já foi aplicado
-    const rows=byId[id].filter(x=>(+x.ts||0)===maxTs), usadas=new Set();
-    (r.itens||[]).filter(it=>it.produto).forEach((it,i)=>{   // i = mesma posição da lista do link (retorno.html)
-      let row=rows.find(x=>x.i!=null && +x.i===i && igual(x.produto,it.produto));
-      if(!row) row=rows.find(x=>!usadas.has(x) && igual(x.produto,it.produto));   // retorno antigo (sem nº de linha)
-      if(row){ usadas.add(row); it.real=+row.real||0; } });
-    const last=rows[0];
-    r.retorno={quem:last.operador||'', obs:last.obs||'', ts:maxTs||Date.now()}; r.retornoTs=maxTs;
-    r.status='retorno';
-    changed=true;
+    // v476: cada envio do operador (ts) é tratado em ordem; envio parcial vira uma ETAPA e a recomendação fica em aberto
+    const tss=[...new Set(byId[id].map(x=>+x.ts||0))].sort((a,b)=>a-b).filter(ts=>ts>(+r.retornoTs||0));
+    tss.forEach(ts=>{
+      const rows=byId[id].filter(x=>(+x.ts||0)===ts), usadas=new Set(), its=(r.itens||[]).filter(it=>it.produto), lidos=[];
+      its.forEach((it,i)=>{   // i = mesma posição da lista do link (retorno.html)
+        let row=rows.find(x=>x.i!=null && +x.i===i && igual(x.produto,it.produto));
+        if(!row) row=rows.find(x=>!usadas.has(x) && igual(x.produto,it.produto));   // retorno antigo (sem nº de linha)
+        if(row){ usadas.add(row); lidos.push({i, produto:it.produto, un:it.un||'', real:+row.real||0}); } });
+      const last=rows[0], parcial=rows.some(x=>x.parcial), comEtapas=recomEtapas(r).length>0;
+      if(parcial || comEtapas){
+        r.etapas=recomEtapas(r); const n=r.etapas.length+1;
+        r.etapas.push({n, ts, quem:last.operador||'', obs:last.obs||'', tanques:+last.tanques||0, area:+last.area||(parcial?0:recomRestam(r)), parcial:!!parcial, itens:lidos, aprov:null, saidaPushed:false});
+        recomSomaEtapas(r); r.status=parcial?'parcial':'retorno';
+      } else { lidos.forEach(x=>{ its[x.i].real=x.real; }); r.status='retorno'; }
+      r.retorno={quem:last.operador||'', obs:last.obs||'', ts:ts||Date.now()}; r.retornoTs=ts;
+      changed=true; });
   });
   if(changed) saveRecom();
   return changed;
@@ -10318,6 +10356,13 @@ function recomCard(r,t){
   } else if(r.status==='aprovada' && r.retorno && (r.retorno.quem||r.retorno.obs)){
     retBlock=`<div class="rc-meta"><span>↩️ Retorno: ${esc(r.retorno.quem||'—')}</span>${r.retorno.obs?`<span>${esc(r.retorno.obs)}</span>`:''}</div>`;
   }
+  if(recomEtapas(r).length){   // v476: etapas da baixa parcial
+    const feita=recomAreaFeita(r), restam=recomRestam(r), tot=+r.area||0;
+    retBlock+=`<div class="rc-etapas"><div class="rc-et-h"><b>🔁 Baixa em etapas</b><span>${num(feita)} de ${num(tot)} ha${restam>0&&r.status!=='aprovada'?` · restam <b>${num(restam)} ha</b>`:''}</span></div>
+      ${recomEtapas(r).map(e=>`<div class="rc-et${e.aprov?' ok':''}"><div class="rc-et-l"><b>Etapa ${e.n}</b> · ${e.ts?esc(fmtDataBR(_dISO(e.ts))):''}${e.quem?' · '+esc(e.quem):''}${e.area?` · ${num(e.area)} ha`:''}${e.tanques?` · ${num(e.tanques)} tanque(s)`:''}${e.parcial?'':' · <i>final</i>'}
+          <div class="mut">${(e.itens||[]).filter(x=>+x.real>0).map(x=>`${esc(x.produto)} <b>${fmtDose(x.real)}</b> ${esc(x.un||'')}`).join(' · ')||'—'}${e.obs?` · <i>${esc(e.obs)}</i>`:''}</div></div>
+        <div class="rc-et-a">${e.aprov?`<span class="rc-ok">✅ aprovada${e.saidaPushed?'':' · subindo'}</span>`:(r.status!=='aprovada'?`<button class="btn btn-primary btn-sm" data-act="recomAprovarEtapa" data-id="${esc(r.id)}" data-n="${e.n}" title="Dá baixa no estoque só desta etapa">✅ Aprovar etapa</button>`:'')}</div></div>`).join('')}</div>`;
+  }
   let actions='';
   if(r.status==='rascunho'){
     actions=`<button class="btn btn-wa btn-sm" data-act="recomEnviar" data-id="${esc(r.id)}">📲 Enviar por WhatsApp</button>
@@ -10327,6 +10372,11 @@ function recomCard(r,t){
       <button class="btn btn-wa btn-sm" data-act="recomWa" data-id="${esc(r.id)}">📲 Reenviar</button>
       <button class="btn btn-ghost btn-sm" data-act="recomReabrir" data-id="${esc(r.id)}">✏️ Editar</button>
       <button class="icon-btn del" data-act="recomDel" data-id="${esc(r.id)}" title="Excluir">🗑</button>`;
+  } else if(r.status==='parcial'){
+    actions=`<span class="rc-hint">Aplicação parcial — o operador segue pelo mesmo QR Code / link.</span>
+      <span class="spacer"></span>
+      <button class="btn btn-wa btn-sm" data-act="recomWa" data-id="${esc(r.id)}" title="Reenvia o link; a página já abre na próxima etapa">📲 Reenviar</button>
+      <button class="btn btn-ghost btn-sm" data-act="recomEncerrar" data-id="${esc(r.id)}" title="Fecha a recomendação com o que já foi aplicado (o restante não será feito)">⏹ Encerrar com o aplicado</button>`;
   } else if(r.status==='retorno'){
     actions=`<span class="rc-hint">Confira o volume utilizado e aprove:</span>
       <span class="spacer"></span>
@@ -10716,11 +10766,20 @@ function pdfPronto(blob, nome, html, link, tal, alt, opts){   // v370: alt = {ri
 }
 // v370: PDF SIMPLES (padrão) — só o que está preenchido: faixa de identificação, produtos (colunas que têm dado), calda e
 // condições em uma linha, compatibilidade em uma linha (bloco inteiro só com alerta), segurança curta, link de baixa, assinaturas
+// v474: quadro simples "Uso dos produtos" — o que o operador informou na baixa (retorno), produto a produto
+function rxUsoHtml(r, its, area){ const usados=(its||[]).filter(it=>it.produto&&it.real!=null&&it.real!==''); if(!usados.length) return '';
+  const rt=r.retorno||{}, quando=rt.ts?fmtDataBR(_dISO(rt.ts)):(r.retornoTs?fmtDataBR(_dISO(r.retornoTs)):'');
+  const rows=usados.map((it,i)=>{ const plan=(area&&it.dose)?it.dose*area:null, real=+it.real||0, dif=plan!=null?real-plan:null, pct=(plan>0&&dif!=null)?dif/plan*100:null;
+    return `<tr><td class="num">${i+1}</td><td><b>${esc(it.produto)}</b></td><td class="num"><b>${fmtDose(real)} ${esc(it.un||'')}</b></td><td class="num mut2">${plan!=null?`${fmtTot(plan)} ${esc(it.un||'')}`:'—'}</td><td class="num${pct!=null&&Math.abs(pct)>=5?(dif>0?' rx-uso-mais':' rx-uso-menos'):''}">${dif!=null?`${dif>0?'+':''}${fmtTot(dif)}${pct!=null?` (${pct>0?'+':''}${nf1.format(pct)}%)`:''}`:'—'}</td></tr>`; }).join('');
+  const et=recomEtapas(r), etTxt=et.length?`<div class="rx-note">${et.map(e=>`Etapa ${e.n}: ${e.ts?fmtDataBR(_dISO(e.ts)):''}${e.quem?' · '+esc(e.quem):''}${e.area?` · ${num(e.area)} ha`:''}${e.tanques?` · ${num(e.tanques)} tanque(s)`:''}${e.aprov?' · aprovada':' · aguardando aprovação'}`).join(' &nbsp;|&nbsp; ')}${r.status==='parcial'?` &nbsp;|&nbsp; <b>restam ${num(recomRestam(r))} ha</b>`:''}</div>`:'';   // v476
+  return `<div class="rx-uso"><div class="rx-uso-h"><b>Uso dos produtos</b><span>${et.length?`${et.length} etapa(s)`:'retorno da baixa'}${rt.quem?` · ${esc(rt.quem)}`:''}${quando?` · ${esc(quando)}`:''}${r.status==='aprovada'?' · aprovada':''}</span></div>${etTxt}
+    <table class="rx rx-s rx-uso-t"><thead><tr><th style="width:5%">#</th><th>Produto</th><th class="num" style="width:18%">Utilizado</th><th class="num" style="width:18%">Planejado</th><th class="num" style="width:20%">Diferença</th></tr></thead><tbody>${rows}</tbody></table>
+    ${rt.obs?`<div class="rx-note">Obs. do operador: ${esc(rt.obs)}</div>`:''}</div>`; }
 function exportRecomPDFSimples_(r){
   const t=findTalhao(r.talhao), area=+r.area||0, cd=recomCalda(r), its=(r.itens||[]).filter(it=>it.produto), RS=rastroCabPdf(r);   // v389: rastro no cabeçalho
   const kv=(l,v)=>v?`<div><small>${l}</small>${v}</div>`:'';
   const dp=(r.opKey)?(()=>{ const o=opsDoTalhao(t).find(x=>x.key===r.opKey); return o?opDataPlan(t.id,o.tagoi,o.op&&o.op.dap):''; })():'';
-  const temAtivo=its.some(it=>it.ativo), temCar=false, temReal=its.some(it=>it.real!=null), temTk=cd.haTk>0;   // v471: carência sai da tabela e vai resumida na linha Segurança
+  const temAtivo=its.some(it=>it.ativo), temCar=false, temReal=false, temTk=cd.haTk>0;   // v471: carência sai da tabela e vai resumida na linha Segurança · v474: o utilizado vai num quadro próprio
   const carMax=its.filter(it=>+String(it.car).replace(',','.')>0).sort((a,b)=>(+String(b.car).replace(',','.'))-(+String(a.car).replace(',','.')))[0];
   let h=`<div class="rx-title"><h1>RECOMENDAÇÃO DE APLICAÇÃO</h1><span class="n">Nº ${esc(r.id)} · ${esc(fmtData(r.data))}</span></div>
   <div class="rx-cab"><div class="rx-kv rx-kv-s">${kv('Talhão',`<b>${esc(t?tNome(t):r.talhao)}</b>`)}${kv('Área',area?`${num(area)} ha`:'')}${kv('Cultura',esc(r.cultura||''))}${kv('Operação',esc(r.opNome||''))}${r.tipo!=='ts'?kv('Origem',esc(recomOrigemInfo(r).txt)):''}${kv('Data prevista',dp?fmtDataBR(dp):(r.data?fmtData(r.data):''))}${kv('Janela',esc(r.janela||''))}${kv('Aplicação',esc(r.nome||''))}${kv('Estádio',esc(r.estadio||''))}${kv('Alvo',esc(r.alvo||''))}${kv('Máquina',esc(r.maquina||''))}${RS.kv}</div>${RS.mini}</div>
@@ -10734,6 +10793,7 @@ function exportRecomPDFSimples_(r){
       ${temCar?`<td class="num">${it.car?`${esc(it.car)} d`:'—'}</td>`:''}${temReal?`<td class="num">${it.real!=null?`${fmtDose(it.real)} ${esc(it.un||'')}`:''}</td>`:''}</tr>`; });
   if(!its.length) h+=`<tr><td colspan="7">— sem produtos —</td></tr>`;
   h+=`</tbody></table>`;
+  h+=rxUsoHtml(r, its, area);   // v474: quadro simples do uso dos produtos (retorno da baixa)
   const notas=[]; if(r.adjuvante) notas.push(`Adjuvante / pH: ${esc(r.adjuvante)}`); if(bulaPhTxt(its)) notas.push(`pH ideal da calda (bula): ${esc(bulaPhTxt(its))}`);
   // v466: o bloco "Compatibilidade da calda" saiu do PDF (a análise fica no app; o WhatsApp continua com o resumo)
   if(notas.length) h+=`<div class="rx-note">${notas.join(' · ')}</div>`;
@@ -13724,10 +13784,13 @@ document.addEventListener('click',e=>{
       r.retorno={quem:(r.retorno&&r.retorno.quem)||'', obs:(r.retorno&&r.retorno.obs)||'', ts:Date.now()};
       (r.itens||[]).forEach(it=>{ if(it.real==null && it.dose) it.real=+(it.dose*((+it.ha>0)?+it.ha:(+r.area||0))).toFixed(2); });
       saveRecom(); route(); toast('Registre o volume utilizado e aprove'); } }
-    else if(a.act==='recomAprovar'){ const r=recomById(a.id); if(r){ r.status='aprovada'; r.aprov={por:(r.resp||''), ts:Date.now()}; r.saidaPushed=false; saveRecom(); try{ misturaDeRecom(r); }catch(e){} route();   // aplicação aprovada → banco de misturas
+    else if(a.act==='recomAprovar'){ const r=recomById(a.id); if(r){ r.status='aprovada'; r.aprov={por:(r.resp||''), ts:Date.now()}; r.saidaPushed=false;
+      recomEtapas(r).forEach(e=>{ if(!e.aprov){ e.aprov={por:(r.resp||''), ts:Date.now()}; e.saidaPushed=false; } });   // v476: aprovação final aprova as etapas que faltavam
+      saveRecom(); try{ misturaDeRecom(r); }catch(e){} route();   // aplicação aprovada → banco de misturas
       if(r.opKey){   // recomendação de uma operação de campo: a baixa é da operação (id op:), sem contar em dobro
         const rl=realEnsure(r.opKey), baixa={};
         (recomNorm(r).itens||[]).forEach(it=>{ if(it.produto&&it.real!=null&&+it.real>0) baixa[it.produto]=(baixa[it.produto]||0)+(+it.real||0); });
+        if(recomEtapas(r).length) recomEtapasParaOp(r, true);   // v476: etapas → área feita / etapas da operação
         rl.baixa=baixa; rl.status='concluido'; if(!rl.data) rl.data=r.data||_hojeISO();
         rl.app=rl.app||{}; if(!rl.app.operador && r.retorno && r.retorno.quem) rl.app.operador=r.retorno.quem;
         rl.saidaPushed=false; stampReal(r.opKey);
@@ -13740,6 +13803,12 @@ document.addEventListener('click',e=>{
         toast(syncUrl()?'Aplicação aprovada — dando baixa no estoque…':'Aplicação aprovada — no histórico do talhão');
         pushSaida(r).then(ok=>{ if(ok && location.hash.indexOf('recomendacao')>=0) route({keepScroll:true}); });
       } } }
+    else if(a.act==='recomAprovarEtapa'){ const r=recomById(a.id), e=r&&recomEtapas(r).find(x=>+x.n===+a.n); if(r&&e&&!e.aprov){   // v476
+        e.aprov={por:(r.resp||''), ts:Date.now()}; e.saidaPushed=false; r.saidaPushed=false; saveRecom();
+        if(r.opKey){ recomEtapasParaOp(r); toast(syncUrl()?`Etapa ${e.n} aprovada — baixa no estoque (operação parcial)`:`Etapa ${e.n} aprovada`); pushOpSaida(r.opKey).then(ok=>{ if(ok) route({keepScroll:true}); }); }
+        else { toast(syncUrl()?`Etapa ${e.n} aprovada — dando baixa no estoque…`:`Etapa ${e.n} aprovada`); pushSaida(r).then(ok=>{ if(ok && location.hash.indexOf('recomendacao')>=0) route({keepScroll:true}); }); }
+        route({keepScroll:true}); } }
+    else if(a.act==='recomEncerrar'){ const r=recomById(a.id); if(r&&r.status==='parcial'&&ask(`Encerrar a recomendação com ${num(recomAreaFeita(r))} ha aplicados? O restante (${num(recomRestam(r))} ha) não será feito.`)){ r.encerrada=true; r.status='retorno'; saveRecom(); route({keepScroll:true}); toast('Recomendação encerrada com o aplicado — confira e aprove'); } }   // v476
     else if(a.act==='recomReprovar'){ const r=recomById(a.id); if(r){ r.status='enviada'; r.aprov=null; try{ mistRemoverDeRecom(a.id); }catch(e){} clearSaida(r); if(r.tipo==='ts') tsMarcaSalva(r,false); if(r.opKey){ clearOpSaida(r.opKey); const rl=realEnsure(r.opKey); rl.status='andamento'; delete rl.baixa; stampReal(r.opKey); } saveRecom(); route(); toast('Retorno reprovado — ajuste e reenvie'); } }
     else if(a.act==='recomReabrir'){ const r=recomById(a.id); if(r){ r.status='rascunho'; r.aprov=null; try{ mistRemoverDeRecom(a.id); }catch(e){} clearSaida(r); if(r.tipo==='ts') tsMarcaSalva(r,false); if(r.opKey){ clearOpSaida(r.opKey); const rl=realEnsure(r.opKey); rl.status='andamento'; delete rl.baixa; stampReal(r.opKey); } saveRecom(); route(); toast('Reaberta para edição'); } }
     else if(a.act==='recomDel'){ if(ask('Remover esta recomendação?')){ const r=recomById(a.id); if(r&&r.saidaPushed) clearSaida(r); try{ mistRemoverDeRecom(a.id); }catch(e){} if(r&&r.tipo==='ts'){ r.status='rascunho'; tsMarcaSalva(r,false); } recomApagar(a.id); saveRecom(); route(); toast('Removido'); } }
@@ -14947,7 +15016,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.12.02-l'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-m'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){

@@ -349,6 +349,13 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Baixa parcial (v476 · Code.gs 2026.12.02-m)
+
+- `__retorno` ganha `parcial` (0/1), `tanques` e `area`; `writeRetorno` grava nas colunas 11–13 da RETORNOS APP
+  (TANQUES, ÁREA (ha), PARCIAL — cabeçalho criado quando falta) e `readRetornos` devolve `tanques`, `area`,
+  `parcial` ao app. As saídas de cada etapa chegam pelo `__saida` normal com id `<recom>-e<n>` (idempotente por
+  etapa, via `movDeleteBySource`). Nada mais muda na planilha.
+
 ### Fotos da embalagem no lugar do PDF (v470 · Code.gs 2026.12.02-l)
 
 - `__bulaIa` e `__fispqIa` aceitam `imgs:[{b64, mime}]` (até 6 fotos JPEG/PNG, ≤ 6 MB cada, 18 MB no total) —

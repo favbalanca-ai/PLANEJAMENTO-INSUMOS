@@ -60,6 +60,7 @@ img{max-width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{background:var(--teal-soft);color:var(--teal);font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
 .sec{padding:18px 16px 0}
+.more{margin:18px 16px 0;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);padding:0 0 6px}.more summary{cursor:pointer;padding:12px 14px;font-weight:700;color:var(--ink-soft);list-style:none}.more summary::-webkit-details-marker{display:none}.more[open] summary{border-bottom:1px solid var(--line)}.more .sec{padding-top:12px}   /* v475 */
 .sec-h{display:flex;align-items:baseline;gap:8px;margin:0 2px 11px}
 .sec-n{width:23px;height:23px;flex:0 0 auto;border-radius:50%;background:var(--teal);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .sec-t{font-size:16.5px;font-weight:700;letter-spacing:-.2px}
@@ -110,6 +111,7 @@ img{max-width:100%}
 .diff.over{color:var(--amber)} .diff.over .dot{background:var(--amber)}
 .diff.none{color:var(--ink-soft)} .diff.none .dot{background:var(--ink-soft);opacity:.5}
 .field{margin-top:11px}
+.fin-card{padding:12px 14px;margin-bottom:11px}.fin-q{font-weight:700;font-size:14px;margin-bottom:8px}.fin-et{font-weight:600;color:var(--teal);font-size:12px;margin-left:6px}.seg{display:flex;gap:6px}.seg-b{flex:1;padding:11px 8px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink-soft);font:inherit;font-weight:700;font-size:14px}.seg-b.on{background:var(--teal);border-color:var(--teal);color:#fff}.fin-hint{font-size:12px;color:var(--ink-soft);margin-top:8px}   /* v476 */
 .field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px}
 .field label .req{color:var(--amber)}
 .field input,.field textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:16px;padding:11px 13px;outline:none;transition:border-color .15s}
@@ -207,7 +209,8 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
   var SD=SEM?SEM.dose:0, BAT=TS?(+TS.b||1):1, BL=TS?(TS.bl||'bag'):'bag';
   function B(n){ return nf.format(n)+' '+esc(BL)+(BL==='bag'&&n>=2?'s':''); }
   function BLs(){ return BL==='bag'?'bags':(BL==='saco'?'sacos':BL); }
-  var AREA=+REC.a||0, VAZAO=+REC.v||0;
+  var AREA_TOT=+REC.a||0, FEITA=+REC.fe||0, ETAPA=+REC.et||1;   // v476: etapas — o que já foi aplicado antes (fe) sai da área desta vez
+  var AREA=Math.max(0, +(AREA_TOT-FEITA).toFixed(2)), VAZAO=+REC.v||0;
   var OUT=PL?ITENS.filter(function(i){return !i.sem && !i.ts;}):ITENS;   // no plantio a semente/TS ficam na regulagem
   var LIQ=OUT.filter(function(i){return i.liquido;}), SOL=OUT.filter(function(i){return !i.liquido;});
 
@@ -215,7 +218,7 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
 
   // ---- monta a página ----
   var chips=[];
-  if(AREA) chips.push('📐 '+nf.format(AREA)+' ha');
+  if(FEITA>0) chips.push('🔁 Etapa '+ETAPA+' · restam '+nf.format(AREA)+' ha de '+nf.format(AREA_TOT)); else if(AREA) chips.push('📐 '+nf.format(AREA)+' ha');
   if(VAZAO) chips.push('💧 '+(PL?'Sulco ':'Calda ')+nf.format(VAZAO)+' L/ha');
   if(REC.es) chips.push('🌱 '+REC.es);
   if(REC.aj) chips.push('🧪 '+REC.aj);
@@ -327,6 +330,13 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
   var baixaSec =
     '<section class="sec"><div class="sec-h"><span class="sec-n">'+(VAZAO>0&&LIQ.length?'2':'2')+'</span><span class="sec-t">'+(TS?'Dar baixa após tratar':(PL?'Dar baixa após plantar':'Dar baixa após aplicar'))+'</span>'+
       '<span class="sec-s">'+(TS?'quanto usou<br>de cada item':'volume usado<br>de cada produto')+'</span></div>'+
+    '<div class="card fin-card"><div class="fin-q">'+(TS?'Tratou tudo?':(PL?'Plantou tudo?':'Terminou a aplicação?'))+(FEITA>0?' <span class="fin-et">etapa '+ETAPA+'</span>':'')+'</div>'+
+      '<div class="seg"><button type="button" class="seg-b on" data-fin="1">Sim, '+(TS?'tudo':(PL?'tudo':'completa'))+'</button><button type="button" class="seg-b" data-fin="0">Não, fiz uma parte</button></div>'+
+      '<div id="finPart" hidden>'+
+        (TANK>0&&VAZAO>0?'<div class="field"><label>Quantos tanques fez?</label><div class="inp-row"><input id="finTanques" type="text" inputmode="decimal" placeholder="ex.: 1"><span class="unit" id="finTanquesDe">tanques</span></div></div>':'')+
+        '<div class="field"><label>'+(TANK>0&&VAZAO>0?'ou a área feita (ha)':'Área feita (ha)')+'</label><div class="inp-row"><input id="finArea" type="text" inputmode="decimal" placeholder="ex.: '+nf.format(Math.round(AREA/2))+'"><span class="unit">de '+nf.format(AREA)+' ha</span></div></div>'+
+        '<div class="fin-hint" id="finHint">O planejado de cada produto abaixo acompanha a parte feita. A recomendação fica em aberto para o restante.</div>'+
+      '</div></div>'+
     '<div class="prod-list" id="baixaList"></div>'+
     '<div class="card" style="padding:14px 16px;margin-top:11px">'+
       '<div class="field"><label>Seu nome <span class="req">*</span></label><input id="operador" type="text" placeholder="ex.: José da Silva"></div>'+
@@ -335,14 +345,16 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
     '<p class="foot">'+(TS?'Ao enviar, a baixa '+(SEM&&SEM.doPlantio?'dos produtos':'da semente e dos produtos de TS')+' vai para o planejamento,<br>onde o administrador confere e aprova.':'Ao enviar, o volume utilizado vai direto para o planejamento da fazenda,<br>onde o administrador confere e aprova a aplicação no histórico.')+'</p>'+
     '</section>';
 
+  // v475: o link de baixa mostra SÓ a baixa dos produtos; a receita do tanque / plantio fica recolhida em "Ver a recomendação"
+  var extraSec = (plSec||recipeSec) ? '<details class="more"><summary>📋 Ver a recomendação (receita do tanque e doses)</summary>'+plSec+recipeSec+'</details>' : '';
   wrap.innerHTML =
     '<header class="top"><div class="brand"><span class="leaf">🌱</span> Planejamento de Safra 26/27</div>'+
-      '<h1>'+(TS?'Tratamento de sementes (TS)':(PL?'Recomendação de plantio':'Recomendação de aplicação'))+'</h1>'+
+      '<h1>'+(TS?'Baixa do tratamento de sementes':(PL?'Baixa do plantio':'Baixa da aplicação'))+'</h1>'+
       '<div class="op">'+(REC.op?esc(REC.op):'Aplicação')+(REC.al?' · alvo: '+esc(REC.al):'')+'</div></header>'+
     '<div class="talhao"><div class="talhao-top"><span class="talhao-id">'+esc(REC.tn||REC.t||'')+'</span></div>'+
       (REC.c?'<div class="talhao-cult">'+esc(REC.c)+'</div>':'')+
       (chips.length?'<div class="chips">'+chips.map(function(c){return '<span class="chip">'+esc(c)+'</span>';}).join('')+'</div>':'')+
-    '</div>'+ plSec + recipeSec + baixaSec;
+    '</div>'+ baixaSec + extraSec;
   document.querySelectorAll('.sec-n').forEach(function(e,i){ e.textContent=i+1; });
 
   // ---- receita do tanque (tanque FIXO, definido pelo escritório) ----
@@ -374,9 +386,9 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
     else if(it.sem && PL && PL.bags && AREA){ it={produto:it.produto, un:PL.bl==='bag'?'bags':it.un, dose:PL.bags/AREA, sem:true}; total=PL.bags; }   // população informada manda
     else if(it.sem && ((TS && BL==='bag')||(PL && PL.bl==='bag'))) it={produto:it.produto, un:'bags', dose:it.dose, sem:true};
     else if(PL){ var cv=CONV(it.un); if(cv.f!==1){ it={produto:it.produto, un:cv.u, dose:it.dose*cv.f, ts:it.ts}; total=it.dose*AREA; } }   // só a exibição: "8 bags" em vez de "8 5MM"
-    return '<div class="card prod" data-i="'+i+'" data-plan="'+total+'" data-un="'+esc(it.un)+'">'+
+    return '<div class="card prod" data-i="'+i+'" data-plan="'+total+'" data-plan0="'+total+'" data-un="'+esc(it.un)+'">'+
       '<div class="prod-head"><div><div class="prod-name">'+(it.sem?(TS?'🌱 Semente tratada — ':'🌱 Semente plantada — '):(it.ts&&PL?'🧪 TS — ':''))+esc(it.produto)+'</div>'+
-      '<div class="prod-plan">Planejado: <b>'+(total?nf.format(total)+' '+esc(it.un):'—')+'</b>'+(it.dose?' ('+nf.format(it.dose)+' '+esc(it.un)+'/ha'+(it.h?' × '+nf.format(it.h)+' ha':'')+')':'')+'</div></div></div>'+
+      '<div class="prod-plan">Planejado<span class="plan-ha"></span>: <b>'+(total?nf.format(total)+' '+esc(it.un):'—')+'</b>'+(it.dose?' ('+nf.format(it.dose)+' '+esc(it.un)+'/ha'+(it.h?' × '+nf.format(it.h)+' ha':'')+')':'')+'</div></div></div>'+
       '<div class="inp-row"><input type="text" inputmode="decimal" placeholder="0" aria-label="Total usado"><span class="unit">'+esc(it.un||'un')+'</span></div>'+
       '<div class="diff none"><span class="dot"></span>Quanto usou no total?</div></div>';
   }).join('');
@@ -408,8 +420,24 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
       var f=(PL && !it.sem)?CONV(it.un).f:1;   // digitado em kg → volta em tonelada (unidade do estoque)
       itens.push({i:i, produto:it.produto, un:it.un, plan:+(parseFloat(card.dataset.plan)||it.dose*(it.h||AREA)).toFixed(4), real:v===''?0:+(num(v)/f).toFixed(4)});   // i = linha (produto repetido em 2 linhas)
     });
-    return {operador:operador, obs:obs, itens:itens};
+    var fin=finEstado();
+    return {operador:operador, obs:obs, itens:itens, parcial:fin.parcial, tanques:fin.tanques, area:fin.area};
   }
+  // ---- v476: baixa parcial — "Terminou?" / tanques ou área feitos; o planejado de cada produto acompanha a parte feita ----
+  var FIN={parcial:false};
+  function finEstado(){ if(!FIN.parcial) return {parcial:false, tanques:0, area:AREA};
+    var tq=num((document.getElementById('finTanques')||{}).value||''), ar=num((document.getElementById('finArea')||{}).value||'');
+    if(!(ar>0) && tq>0 && TANK>0 && VAZAO>0) ar=+(tq*TANK/VAZAO).toFixed(2);
+    if(ar>AREA) ar=AREA;
+    return {parcial:true, tanques:tq>0?tq:0, area:ar>0?ar:0}; }
+  function finAtualiza(){ var st=finEstado(), fator=(st.parcial&&st.area>0&&AREA>0)?Math.min(1, st.area/AREA):1;
+    document.querySelectorAll('.prod').forEach(function(card){ var p0=parseFloat(card.dataset.plan0)||0, un=card.dataset.un||'', b=card.querySelector('.prod-plan b'), ha=card.querySelector('.plan-ha');
+      var plan=+(p0*fator).toFixed(4); card.dataset.plan=plan; if(b) b.textContent=plan?nf.format(plan)+' '+un:'—'; if(ha) ha.textContent=(st.parcial&&st.area>0)?' para '+nf.format(st.area)+' ha':''; });
+    var hint=document.getElementById('finHint'); if(hint){ if(!st.parcial) hint.textContent=''; else if(st.area>0) hint.innerHTML='Esta etapa: <b>'+nf.format(st.area)+' ha</b>'+(st.tanques?' ('+nf.format(st.tanques)+' tanque(s))':'')+' · restam <b>'+nf.format(Math.max(0,AREA-st.area))+' ha</b> para a próxima. A recomendação fica em aberto.'; else hint.textContent='Informe quantos tanques fez ou a área aplicada.'; }
+    var de=document.getElementById('finTanquesDe'); if(de&&TANK>0&&VAZAO>0) de.textContent='de '+Math.ceil(AREA*VAZAO/TANK);
+    document.querySelectorAll('.prod').forEach(function(card){ var inp=card.querySelector('input'); if(inp) inp.dispatchEvent(new Event('input',{bubbles:true})); }); }
+  document.querySelectorAll('.seg-b').forEach(function(b){ b.addEventListener('click',function(){ document.querySelectorAll('.seg-b').forEach(function(x){ x.classList.remove('on'); }); b.classList.add('on'); FIN.parcial=b.dataset.fin==='0'; var fp=document.getElementById('finPart'); if(fp) fp.hidden=!FIN.parcial; finAtualiza(); }); });
+  ['finTanques','finArea'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('input',function(){ if(id==='finTanques'){ var a=document.getElementById('finArea'); if(a) a.value=''; } finAtualiza(); }); });
 
   sendBtn.addEventListener('click',function(){
     sendErr.textContent='';
@@ -418,6 +446,7 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
     if(!dados.operador){ opEl.classList.add('err'); opEl.focus(); sendErr.textContent='Informe o seu nome.'; return; }
     opEl.classList.remove('err');
     if(!dados.itens.some(function(x){return x.real>0;})){ sendErr.textContent='Informe o volume usado de pelo menos um produto.'; return; }
+    if(dados.parcial && !(dados.area>0)){ sendErr.textContent='Informe quantos tanques fez ou a área aplicada nesta parte.'; var fa=document.getElementById('finArea'); if(fa) fa.focus(); return; }
     if(!REC.u){ // sem sincronização: manda os valores de volta por WhatsApp como plano B
       var txt=(TS?'*Baixa do TS* (':(PL?'*Baixa do plantio* (':'*Baixa da aplicação* ('))+(REC.tn||REC.t||'')+')\nOperador: '+dados.operador+'\n'+
         dados.itens.filter(function(x){return x.real>0;}).map(function(x){return '• '+x.produto+': '+nf.format(x.real)+' '+x.un;}).join('\n')+
@@ -426,7 +455,7 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
       done.classList.add('on'); window.scrollTo(0,0); return;
     }
     sendBtn.disabled=true; sendBtn.textContent='Enviando…';
-    var payload={__retorno:{ id:REC.id, talhao:REC.t, operador:dados.operador, obs:dados.obs, itens:dados.itens }};
+    var payload={__retorno:{ id:REC.id, talhao:REC.t, operador:dados.operador, obs:dados.obs, itens:dados.itens, parcial:dados.parcial?1:0, tanques:dados.tanques||0, area:dados.area||0 }};   // v476: etapa parcial
     fetch(REC.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})
       .then(function(r){ return r.json(); })
       .then(function(j){   // só é "enviada" se a planilha ACEITOU (ocupada / erro = tentar de novo)
