@@ -1065,6 +1065,7 @@ code{background:#eef2f4;padding:1px 5px;border-radius:4px;font-size:.92em}
 .recom-card.rc-env{border-left-color:#25d366}
 .recom-card.rc-ret{border-left-color:var(--amber)}
 .recom-card.rc-apr{border-left-color:var(--green)}
+.recom-card.rc-par{border-left-color:#7e57c2}   /* v476 */
 .rc-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:#fafcfc}
 .rc-badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap}
 .rc-badge.rc-rasc{background:#eef1f2;color:var(--muted)}
@@ -3014,6 +3015,14 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .nut-row .cell{width:100%;text-align:right}.nut-row .sel{width:100%}
 .nut-sum{margin-top:6px;font-size:.75rem}
 @media (max-width:640px){ .nut-row{grid-template-columns:minmax(0,1fr) 74px 86px 28px;gap:4px} }
+
+/* v476: etapas da baixa parcial no cartão da recomendação */
+.rc-etapas{margin:6px 12px 8px;border:1px solid var(--line);border-left:4px solid #7e57c2;border-radius:10px;padding:6px 10px;background:#faf8fd;font-size:.8rem}
+.rc-et-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}.rc-et-h span{color:var(--muted)}
+.rc-et{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed var(--line)}.rc-et.ok{opacity:.85}
+.rc-et-l{flex:1;min-width:0}.rc-et-l .mut{font-size:.74rem}
+.rc-et-a{flex:none}
+@media (max-width:640px){ .rc-et{flex-wrap:wrap} .rc-et-a{width:100%;text-align:right} }
 
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
