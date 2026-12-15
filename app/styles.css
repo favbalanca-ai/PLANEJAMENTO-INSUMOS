@@ -3037,6 +3037,11 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .fin-aviso .btn{margin-top:5px}
 .fin-ja{font-size:11px;color:var(--mut);font-weight:400;margin-top:1px}
 
+/* v481: % aplicado no cartão do quadro de operações */
+.oq-pct{position:relative;margin-top:4px;height:16px;border-radius:8px;background:rgba(255,255,255,.7);border:1px solid rgba(22,112,60,.35);overflow:hidden;font-size:10.5px;font-weight:800;color:#16703c;line-height:14px}
+.oq-pct i{position:absolute;left:0;top:0;bottom:0;background:#9fdbb6}
+.oq-pct span{position:relative;padding-left:5px;white-space:nowrap}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
