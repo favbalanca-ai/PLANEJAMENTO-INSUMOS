@@ -12500,7 +12500,7 @@ function oqCard(t,o,n,f,hoje){
   return `<div class="oq-card oq-${f.st}${hoje?' oq-hoje-'+hoje:''}" data-act="oqPop" data-key="${esc(o.key)}" data-n="${n}" title="${esc(OQ_ST[f.st])}${f.ap?` · ${f.ap.pct}% aplicado (${num(f.ap.feita)} de ${num(f.ap.areaTal)} ha)`:''}${f.difer?' · data efetiva diferente da estimada':''}${f.ret?' · retorno do operador aguardando aprovação':''}">
     <div class="oq-c-tx"><div class="oq-c-n">${esc(f.nome)}${f.difer?' '+OQ_ICO_DIF:''}${f.ret?' '+OQ_ICO_RET:''}</div>
       ${f.at.length?`<div class="oq-c-at">${esc(f.at.join(' · '))}</div>`:''}
-      <div>${f.dt?fmtDataBR(f.dt).slice(0,5):'—'}</div>${f.daa!=null?`<div>DAA: ${f.daa}</div>`:''}<div>Pos. Ciclo: ${f.pos!=null?f.pos:'—'}</div>${f.ap?`<div class="oq-pct" title="${num(f.ap.feita)} de ${num(f.ap.areaTal)} ha${f.ap.pend?' · etapa aguardando aprovação':''}"><i style="width:${f.ap.pct}%"></i><span>◔ ${f.ap.pct}% aplicado</span></div>`:''}</div>
+      <div>${f.dt?fmtDataBR(f.dt).slice(0,5):'—'}</div>${f.daa!=null?`<div>DAA: ${f.daa}</div>`:''}<div>Pos. Ciclo: ${f.pos!=null?f.pos:'—'}</div>${f.ap?`<div class="oq-pct" title="${num(f.ap.feita)} de ${num(f.ap.areaTal)} ha${f.ap.pend?' · etapa aguardando aprovação':''}"><i style="width:${f.ap.pct}%"></i><span>◔ ${f.ap.pct}%</span></div>`:''}</div>
     <button class="oq-plus" data-act="oqAbrir" data-key="${esc(o.key)}" title="Abrir a operação">+</button></div>`;
 }
 // produtos da operação: dose/ha (realizada, se informada; senão a do plano) e total no talhão
