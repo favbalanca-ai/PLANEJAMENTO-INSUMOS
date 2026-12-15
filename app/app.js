@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-479';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-480';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -9639,6 +9639,17 @@ function recomAprovaEtapa(r, e, semPush){ if(!r||!e||e.aprov) return Promise.res
   return semPush?Promise.resolve(false):pushSaida(r); }
 // etapas da recomendação ligada à operação que ainda não foram aprovadas
 function opEtapasPend(key){ const out=[]; recomDaOp(key).forEach(x=>recomEtapasPend(x).forEach(e=>out.push({r:x,e}))); return out; }
+// v480: exclui uma etapa (envio do operador). O que ela já tinha baixado volta ao estoque; o número das outras etapas não muda
+function recomExcluirEtapa(r, n){ const et=recomEtapas(r), e=et.find(x=>+x.n===+n); if(!r||!e||r.status==='aprovada') return false;
+  const url=syncUrl(), eraAprov=!!e.aprov; r.etapaN=Math.max(+r.etapaN||0, +e.n||0); r.etapas=et.filter(x=>x!==e); if(!r.etapas.length) delete r.etapas;
+  if(r.opKey){ const rl=realEnsure(r.opKey);
+    if(recomEtapas(r).some(x=>x.aprov)){ recomEtapasParaOp(r); pushOpSaida(r.opKey); }   // operação recalculada só com o que ficou
+    else if(eraAprov || (rl.etapas&&rl.etapas.length)){ delete rl.etapas; delete rl.baixa; delete rl.areaFeita; delete rl.etapaAtual; if(rl.status==='parcial'||rl.status==='concluido') rl.status='andamento'; rl.saidaPushed=false; clearOpSaida(r.opKey); stampReal(r.opKey); } }
+  else if(eraAprov && url) syncPost(url, JSON.stringify({__saida:{id:recomEtapaSaidaId(r,e), itens:[]}})).catch(()=>null);   // limpa a saída só desta etapa
+  const resto=recomEtapas(r);
+  if(resto.length){ recomSomaEtapas(r); const last=resto[resto.length-1]; r.status=(r.encerrada||!last.parcial)?'retorno':'parcial'; r.retorno={quem:last.quem||'', obs:last.obs||'', ts:last.ts||Date.now()}; }
+  else { (r.itens||[]).forEach(it=>{ it.real=null; }); r.status='enviada'; delete r.retorno; delete r.encerrada; }
+  r.linkOk=false; saveRecom(); setTimeout(()=>recomLinkAtualizar(r),0); return true; }
 function recomEtapaSaidaId(r, e){ return `${r.id}-e${e.n}`; }
 function recomEtapaBaixa(e){ const b={}; (e&&e.itens||[]).forEach(x=>{ if(x.produto&&+x.real>0) b[x.produto]=(b[x.produto]||0)+(+x.real||0); }); return b; }
 function recomById(id){ return RECOM.registros.find(x=>x.id===id)||null; }
@@ -9968,7 +9979,7 @@ function applyRetornos(retornos){
         if(row){ usadas.add(row); lidos.push({i, produto:it.produto, un:it.un||'', real:+row.real||0}); } });
       const last=rows[0], parcial=rows.some(x=>x.parcial), comEtapas=recomEtapas(r).length>0;
       if(parcial || comEtapas){
-        r.etapas=recomEtapas(r); const n=r.etapas.length+1;
+        r.etapas=recomEtapas(r); const n=Math.max(+r.etapaN||0, r.etapas.reduce((m,x)=>Math.max(m,+x.n||0),0))+1; r.etapaN=n;   // v480: número nunca se repete (etapa excluída não é reaproveitada)
         r.etapas.push({n, ts, quem:last.operador||'', obs:last.obs||'', tanques:+last.tanques||0, area:+last.area||(parcial?0:recomRestam(r)), parcial:!!parcial, itens:lidos, aprov:null, saidaPushed:false});
         recomSomaEtapas(r); r.status=parcial?'parcial':'retorno'; r.linkOk=false; if(parcial) setTimeout(()=>recomLinkAtualizar(r),0);   // v477: QR Code passa a abrir na próxima etapa
       } else { lidos.forEach(x=>{ its[x.i].real=x.real; }); r.status='retorno'; }
@@ -10378,9 +10389,9 @@ function recomCard(r,t){
   if(recomEtapas(r).length){   // v476: etapas da baixa parcial
     const feita=recomAreaFeita(r), restam=recomRestam(r), tot=+r.area||0;
     retBlock+=`<div class="rc-etapas"><div class="rc-et-h"><b>🔁 Baixa em etapas</b><span>${num(feita)} de ${num(tot)} ha${restam>0&&r.status!=='aprovada'?` · restam <b>${num(restam)} ha</b>`:''}</span></div>
-      ${recomEtapas(r).map(e=>`<div class="rc-et${e.aprov?' ok':''}"><div class="rc-et-l"><b>Etapa ${e.n}</b> · ${e.ts?esc(fmtDataBR(_dISO(e.ts))):''}${e.quem?' · '+esc(e.quem):''}${e.area?` · ${num(e.area)} ha`:''}${e.tanques?` · ${num(e.tanques)} tanque(s)`:''}${e.parcial?'':' · <i>final</i>'}
+      ${recomEtapas(r).map(e=>`<div class="rc-et${e.aprov?' ok':''}"><div class="rc-et-l"><b>Etapa ${e.n}</b> · ${e.ts?esc(fmtDataBR(_dISO(e.ts))):''}${e.quem?' · '+esc(e.quem):''}${e.area?` · ${num(e.area)} ha`:''}${e.tanques?` · ${fmtTot(e.tanques)} tanque(s)`:''}${e.parcial?'':' · <i>final</i>'}
           <div class="mut">${(e.itens||[]).filter(x=>+x.real>0).map(x=>`${esc(x.produto)} <b>${fmtDose(x.real)}</b> ${esc(x.un||'')}`).join(' · ')||'—'}${e.obs?` · <i>${esc(e.obs)}</i>`:''}</div></div>
-        <div class="rc-et-a">${e.aprov?`<span class="rc-ok">✅ aprovada${e.saidaPushed?'':' · subindo'}</span>`:(r.status!=='aprovada'?`<button class="btn btn-primary btn-sm" data-act="recomAprovarEtapa" data-id="${esc(r.id)}" data-n="${e.n}" title="Dá baixa no estoque só desta etapa">✅ Aprovar etapa</button>`:'')}</div></div>`).join('')}</div>`;
+        <div class="rc-et-a">${e.aprov?`<span class="rc-ok">✅ aprovada${e.saidaPushed?'':' · subindo'}</span>`:(r.status!=='aprovada'?`<button class="btn btn-primary btn-sm" data-act="recomAprovarEtapa" data-id="${esc(r.id)}" data-n="${e.n}" title="Dá baixa no estoque só desta etapa">✅ Aprovar etapa</button>`:'')}${r.status!=='aprovada'?`<button class="btn btn-ghost btn-sm" data-act="recomExcluirEtapa" data-id="${esc(r.id)}" data-n="${e.n}" title="Excluir esta etapa (envio errado ou duplicado)">🗑</button>`:''}</div></div>`).join('')}</div>`;
   }
   let actions='';
   if(r.status==='rascunho'){
@@ -12346,7 +12357,8 @@ function finalizarOpModal(key){
   const recEt=[]; recomDaOp(key).forEach(x=>recomEtapas(x).forEach(e=>recEt.push({r:x,e})));
   const pend=recEt.filter(z=>!z.e.aprov), feitaRec=+recEt.reduce((s,z)=>s+(+z.e.area||0),0).toFixed(2);
   const feita=Math.max(opAreaFeita(r), feitaRec), cont=feita>0, restam=Math.max(0,+(areaTal-feita).toFixed(2));
-  const area=(r.app&&+r.app.area>0)?+r.app.area:((cont&&restam>0.005)?restam:(areaTal||0));   // já tem etapa: a área padrão é o que falta
+  const tudo=cont&&restam<=0.005;   // v480: as etapas já cobrem a área toda — não sugerir a área inteira de novo
+  const area=(r.app&&+r.app.area>0&&!tudo)?+r.app.area:(tudo?0:((cont&&restam>0.005)?restam:(areaTal||0)));   // já tem etapa: a área padrão é o que falta
   const ja={}; if(recEt.length) recEt.forEach(z=>{ const b=recomEtapaBaixa(z.e); for(const p in b) ja[p]=(ja[p]||0)+b[p]; }); else (r.etapas||[]).forEach(e=>{ for(const p in (e.baixa||{})) ja[p]=(ja[p]||0)+(+e.baixa[p]||0); });
   effItems(t.id,o.tagoi,o.op.itens).forEach(it=>{ if(!it.produto || itemFora(r,it)) return; const iid=it.kind==='base'?String(it.ii):'a'+it.ai;
     const doseHa=(r.doses&&(iid in r.doses)&&r.doses[iid]!=='')?+r.doses[iid]:(+it.dose||0);
@@ -12362,8 +12374,8 @@ function finalizarOpModal(key){
     <div style="overflow:auto;max-height:60vh">
       <p class="mut" style="font-size:12px;margin:0 0 8px">Informe a <b>área aplicada</b> e o <b>volume total usado</b> de cada insumo${cont?` <b>nesta etapa</b> (já aplicados ${num(feita)} ha antes)`:''}. Ao confirmar, dá <b>baixa no estoque</b> e entra no <b>histórico do talhão</b>.</p>
       ${cont?`<div class="fin-etapas"><div class="fin-et-h"><b>◔ Já aplicados ${num(feita)} ha</b> de ${num(areaTal)} · restam <b>${num(restam)} ha</b></div>
-        ${recEt.map(z=>`<div class="fin-et${z.e.aprov?' ok':' pend'}">Etapa ${z.e.n}: <b>${num(+z.e.area||0)} ha</b>${z.e.tanques?` · ${fmtTot(z.e.tanques)} tanque(s)`:''}${z.e.ts?` · ${esc(fmtDataBR(_dISO(z.e.ts)))}`:''}${z.e.quem?` · ${esc(z.e.quem)}`:''} — ${z.e.aprov?'✅ aprovada':'⏳ aguardando aprovação'}</div>`).join('')}
-        ${pend.length?`<div class="fin-aviso">⚠ ${pend.length===1?`A etapa ${pend[0].e.n} ainda não foi aprovada`:`${pend.length} etapas ainda não foram aprovadas`} em Recomendações. Sem aprovar, os volumes já usados ficam <b>fora da baixa no estoque</b>. <button class="btn btn-outline btn-sm" data-act="finAprovarEtapas" data-key="${esc(key)}">✅ Aprovar agora</button></div>`:''}</div>`:''}
+        ${recEt.map(z=>`<div class="fin-et${z.e.aprov?' ok':' pend'}"><span>Etapa ${z.e.n}: <b>${num(+z.e.area||0)} ha</b>${z.e.tanques?` · ${fmtTot(z.e.tanques)} tanque(s)`:''}${z.e.ts?` · ${esc(fmtDataBR(_dISO(z.e.ts)))}`:''}${z.e.quem?` · ${esc(z.e.quem)}`:''} — ${z.e.aprov?'✅ aprovada':'⏳ aguardando aprovação'}</span>${z.r.status!=='aprovada'?`<button class="btn btn-ghost btn-sm" data-act="recomExcluirEtapa" data-id="${esc(z.r.id)}" data-n="${z.e.n}" data-key="${esc(key)}" title="Excluir esta etapa (envio errado ou duplicado)">🗑</button>`:''}</div>`).join('')}
+        ${pend.length?`<div class="fin-aviso">⚠ ${tudo?`As etapas já cobrem a área toda. ${pend.length===1?`A etapa ${pend[0].e.n} ainda não foi aprovada`:`${pend.length} etapas ainda não foram aprovadas`}: aprove e a operação fecha sozinha.`:`${pend.length===1?`A etapa ${pend[0].e.n} ainda não foi aprovada`:`${pend.length} etapas ainda não foram aprovadas`} em Recomendações. Sem aprovar, os volumes já usados ficam <b>fora da baixa no estoque</b>.`} <button class="btn btn-outline btn-sm" data-act="finAprovarEtapas" data-key="${esc(key)}">✅ Aprovar agora</button></div>`:(tudo?`<div class="fin-aviso">✔ Toda a área já foi aplicada nas etapas. Se não houve mais nada, confirme com área 0 — a operação fecha com o que as etapas baixaram.</div>`:'')}</div>`:''}
       <div class="app-grid" style="margin-bottom:8px">
         <label>Área aplicada (ha)<input class="cell" inputmode="decimal" data-finmeta="area" value="${String(+(+area).toFixed(2)).replace('.',',')}" title="Talhão: ${num(areaTal)} ha. Maior = transpasse; menor = parcial."></label>
         <label>Operador<input class="txt" data-finmeta="operador" value="${esc((r.app&&r.app.operador)||'')}" placeholder="quem executou"></label>
@@ -13660,7 +13672,8 @@ document.addEventListener('click',e=>{
       r.app=r.app||{}; if(opEl) r.app.operador=opEl.value.trim();
       r.data=(dtEl&&dtEl.value)||r.data||_hojeISO();
       { const t=findTalhao(key.slice(0,key.indexOf('|'))), areaTal=t?areaDe(t):0, aEl=document.querySelector('#fin-ov [data-finmeta="area"]'), enc=document.querySelector('#fin-ov [data-finmeta="encerrar"]');
-        const areaEt=(aEl&&_mmC(aEl.value)>0)?_mmC(aEl.value):opAreaDe(t,r);
+        const aV=aEl?_mmC(aEl.value):NaN, jaFeita=(r.etapas&&r.etapas.length)||recomDaOp(key).some(x=>recomAreaFeita(x)>0);
+        const areaEt=(aV>0)?aV:((aV===0&&jaFeita)?0:opAreaDe(t,r));   // v480: área 0 com etapas = fecha só com o que as etapas baixaram
         // 2ª etapa (aplicar o restante): soma a baixa e a área das etapas anteriores
         const tot={}; (r.etapas||[]).forEach(e=>{ for(const p in (e.baixa||{})) tot[p]=(tot[p]||0)+(+e.baixa[p]||0); }); for(const p in baixa) tot[p]=(tot[p]||0)+baixa[p];
         r.etapaAtual={data:r.data, area:areaEt, baixa}; r.baixa=tot; r.areaFeita=+(((r.etapas||[]).reduce((s,e)=>s+(+e.area||0),0))+areaEt).toFixed(2);
@@ -13842,9 +13855,15 @@ document.addEventListener('click',e=>{
         else { toast(syncUrl()?`Etapa ${e.n} aprovada — dando baixa no estoque…`:`Etapa ${e.n} aprovada`); pr.then(ok=>{ if(ok && location.hash.indexOf('recomendacao')>=0) route({keepScroll:true}); }); }
         route({keepScroll:true}); } }
     else if(a.act==='finAprovarEtapas'){ const key=a.key, pend=opEtapasPend(key); if(!pend.length){ finalizarOpModal(key); return; }   // v479: aprova as etapas pendentes sem sair do Finalizar
-      pend.forEach(z=>recomAprovaEtapa(z.r, z.e, true)); route({keepScroll:true}); finalizarOpModal(key);
-      toast(syncUrl()?`${pend.length===1?'Etapa aprovada':pend.length+' etapas aprovadas'} — baixa no estoque; agora informe o restante`:`${pend.length===1?'Etapa aprovada':pend.length+' etapas aprovadas'} — agora informe o restante`);
+      pend.forEach(z=>recomAprovaEtapa(z.r, z.e, true)); const rl=realEnsure(key), n=pend.length===1?'Etapa aprovada':pend.length+' etapas aprovadas';
+      if(rl.status==='concluido'){ const ov=document.getElementById('fin-ov'); if(ov) ov.remove(); try{ recomFecharPelaOp(key, rl); }catch(e){} route(); toast(syncUrl()?`${n} — área completa: operação concluída, baixa no estoque`:`${n} — área completa: operação concluída`); }   // v480: etapas cobrem o talhão
+      else { route({keepScroll:true}); finalizarOpModal(key); toast(syncUrl()?`${n} — baixa no estoque; agora informe o restante`:`${n} — agora informe o restante`); }
       pushOpSaida(key).then(ok=>{ if(ok) route({keepScroll:true}); }); return; }
+    else if(a.act==='recomExcluirEtapa'){ const r=recomById(a.id), e=r&&recomEtapas(r).find(x=>+x.n===+a.n); if(!r||!e) return;   // v480
+      const d=[`${num(+e.area||0)} ha`, e.tanques?`${fmtTot(e.tanques)} tanque(s)`:'', e.quem||''].filter(Boolean).join(', ');
+      if(!ask(`Excluir a etapa ${e.n} (${d})?${e.aprov?' O que ela baixou volta ao estoque.':''} As outras etapas continuam.`)) return;
+      recomExcluirEtapa(r, e.n); if(a.key && document.getElementById('fin-ov')){ route({keepScroll:true}); const rl=realEnsure(a.key); if(rl.status==='andamento'||rl.status==='parcial') finalizarOpModal(a.key); else { const ov=document.getElementById('fin-ov'); if(ov) ov.remove(); } } else route({keepScroll:true});
+      toast(`Etapa ${e.n} excluída${recomEtapas(r).length?'':' — recomendação volta a "Enviada"'}`); return; }
     else if(a.act==='recomEncerrar'){ const r=recomById(a.id); if(r&&r.status==='parcial'&&ask(`Encerrar a recomendação com ${num(recomAreaFeita(r))} ha aplicados? O restante (${num(recomRestam(r))} ha) não será feito.`)){ r.encerrada=true; r.status='retorno'; saveRecom(); route({keepScroll:true}); toast('Recomendação encerrada com o aplicado — confira e aprove'); } }   // v476
     else if(a.act==='recomReprovar'){ const r=recomById(a.id); if(r){ r.status='enviada'; r.aprov=null; try{ mistRemoverDeRecom(a.id); }catch(e){} clearSaida(r); if(r.tipo==='ts') tsMarcaSalva(r,false); if(r.opKey){ clearOpSaida(r.opKey); const rl=realEnsure(r.opKey); rl.status='andamento'; delete rl.baixa; stampReal(r.opKey); } saveRecom(); route(); toast('Retorno reprovado — ajuste e reenvie'); } }
     else if(a.act==='recomReabrir'){ const r=recomById(a.id); if(r){ r.status='rascunho'; r.aprov=null; try{ mistRemoverDeRecom(a.id); }catch(e){} clearSaida(r); if(r.tipo==='ts') tsMarcaSalva(r,false); if(r.opKey){ clearOpSaida(r.opKey); const rl=realEnsure(r.opKey); rl.status='andamento'; delete rl.baixa; stampReal(r.opKey); } saveRecom(); route(); toast('Reaberta para edição'); } }
