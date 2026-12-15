@@ -3773,7 +3773,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-483';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-484';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -11482,7 +11482,7 @@ function recomReabrirPelaOp(key, rl){
 const tsReabrirPelaOp=recomReabrirPelaOp;
 // varredura (ao abrir Recomendações ou o Campo): recomendações abertas cuja operação já está concluída — dados antigos
 // ou operação concluída em outro aparelho
-function recomConciliarOps(){ let n=0; const feitas=new Set(); (RECOM&&RECOM.registros||[]).forEach(x=>{ if(!x||recomNorm(x).status==='aprovada') return; const key=x.tipo==='ts'?x.tsOp:x.opKey; if(!key||feitas.has(key)) return; const rl=realOf(key); if(rl&&rl.status==='concluido'){ n+=recomFecharPelaOp(key, rl); feitas.add(key); } }); return n; }
+function recomConciliarOps(){ let n=0; const feitas=new Set(); try{ for(const k in (OV.realizado||{})) opEtapasSanear(k); }catch(e){} /* v484 */ (RECOM&&RECOM.registros||[]).forEach(x=>{ if(!x||recomNorm(x).status==='aprovada') return; const key=x.tipo==='ts'?x.tsOp:x.opKey; if(!key||feitas.has(key)) return; const rl=realOf(key); if(rl&&rl.status==='concluido'){ n+=recomFecharPelaOp(key, rl); feitas.add(key); } }); return n; }
 const tsConciliarOps=recomConciliarOps;
 // baixa da operação SEM a semente e os produtos de TS quando o TS já deu baixa deles (não conta em dobro)
 function opBaixaEff(r, b0){ const b=b0||(r&&r.baixa)||{}; if(!tsFeito(r) || r.ts.viaOp) return b;   // b0: baixa de UMA etapa (relatório Agro1, v271) · viaOp (v376): a baixa é da própria operação
@@ -13410,9 +13410,28 @@ function recomAprovaEtapa(r, e, semPush){ if(!r||!e||e.aprov) return Promise.res
   return semPush?Promise.resolve(false):pushSaida(r); }
 // v481: quanto da operação já foi aplicado (etapas da operação ou da recomendação ligada, aprovadas ou não) — para operação em andamento/parcial
 function opAplicado(t, key, r){ r=r||realOf(key)||{}; if(r.status==='concluido'||r.status==='cancelado') return null; const areaTal=areaDe(t)||0; if(!areaTal) return null;
-  let rec=0, pend=0; recomDaOp(key).forEach(x=>{ rec+=recomAreaFeita(x); pend+=recomEtapasPend(x).length; });
-  const feita=+Math.max(opAreaFeita(r), rec).toFixed(2); if(!(feita>0)) return null;
-  return {feita, areaTal, pct:Math.min(100, Math.round(feita/areaTal*100)), restam:Math.max(0,+(areaTal-feita).toFixed(2)), pend}; }
+  const i=opEtapasInfo(key, r); if(!(i.feita>0)) return null;
+  return {feita:i.feita, areaTal, pct:Math.min(100, Math.round(i.feita/areaTal*100)), restam:Math.max(0,+(areaTal-i.feita).toFixed(2)), pend:i.pend.length}; }
+// v484: tudo o que conta como "já aplicado" numa operação, sem contar em dobro: recomendações ligadas AINDA ABERTAS (aprovada = estado antigo, não conta),
+// etapas aprovadas (pela operação, que é o espelho delas, ou pela recomendação quando a operação ainda não espelhou) e etapas aguardando aprovação
+function opEtapasInfo(key, r){ r=r||realOf(key)||{}; const recs=recomDaOp(key).filter(x=>x.tipo!=='ts'&&recomNorm(x).status!=='aprovada');
+  const recEt=[]; recs.forEach(x=>recomEtapas(x).forEach(e=>recEt.push({r:x,e}))); const pend=recEt.filter(z=>!z.e.aprov), aprov=recEt.filter(z=>z.e.aprov);
+  const opEt=(r.etapas||[]).map((e,i)=>({e,i})), espelho=opEt.filter(z=>z.e.recomEtapa!=null), soOp=opEt.filter(z=>z.e.recomEtapa==null||!recEt.some(y=>+y.e.n===+z.e.recomEtapa));   // espelho: veio da recomendação · soOp: só na operação (registrada no Campo ou etapa antiga)
+  const base=opEt.length?opAreaFeita(r):+aprov.reduce((s,z)=>s+(+z.e.area||0),0).toFixed(2);
+  const feita=+(base+pend.reduce((s,z)=>s+(+z.e.area||0),0)).toFixed(2);
+  return {recs, recEt, pend, aprov, opEt, espelho, soOp, feita}; }
+// v484: etapas espelhadas na operação que não existem mais (ou não estão mais aprovadas) na recomendação são descartadas — estado antigo de sincronização/versão
+function opEtapasSanear(key){ const r=realOf(key); if(!r||!(r.etapas&&r.etapas.length)||r.status==='concluido') return 0;
+  const i=opEtapasInfo(key, r); if(!i.espelho.length||!i.recs.length) return 0;
+  const ok=new Set(i.aprov.map(z=>+z.e.n)); const ruins=i.espelho.filter(z=>!ok.has(+z.e.recomEtapa)); if(!ruins.length) return 0;
+  opEtapasRecalc(key, r, r.etapas.filter((e,idx)=>!ruins.some(z=>z.i===idx))); return ruins.length; }
+function opEtapasRecalc(key, r, etapas){ r.etapas=etapas; const tot={}; r.etapas.forEach(e=>{ for(const p in (e.baixa||{})) tot[p]=(tot[p]||0)+(+e.baixa[p]||0); });
+  if(r.etapas.length){ r.baixa=tot; r.areaFeita=+r.etapas.reduce((s,e)=>s+(+e.area||0),0).toFixed(2); r.saidaPushed=false; stampReal(key); pushOpSaida(key); }
+  else { delete r.etapas; delete r.baixa; delete r.areaFeita; if(r.status==='parcial') r.status='andamento'; stampReal(key); clearOpSaida(key); } }
+// v484: exclui uma etapa registrada na própria operação (Campo)
+function opExcluirEtapa(key, idx){ const r=realOf(key); if(!r||!r.etapas||!r.etapas[idx]) return false; const e=r.etapas[idx];
+  if(e.recomEtapa!=null){ const z=opEtapasInfo(key, r).recEt.find(y=>+y.e.n===+e.recomEtapa); if(z) return recomExcluirEtapa(z.r, z.e.n); }   // espelho de uma etapa viva: exclui na recomendação (ela recalcula a operação)
+  opEtapasRecalc(key, r, r.etapas.filter((x,i)=>i!==idx)); return true; }
 // etapas da recomendação ligada à operação que ainda não foram aprovadas
 function opEtapasPend(key){ const out=[]; recomDaOp(key).forEach(x=>recomEtapasPend(x).forEach(e=>out.push({r:x,e}))); return out; }
 // v480: exclui uma etapa (envio do operador). O que ela já tinha baixado volta ao estoque; o número das outras etapas não muda
@@ -16154,12 +16173,12 @@ function finalizarOpModal(key){
   const o=opsDoTalhao(t).find(x=>x.key===key); if(!o){ toast('Operação não encontrada'); return; }
   const r=realEnsure(key), areaTal=areaDe(t)||0, agg={};
   // v479: etapas da recomendação ligada (aprovadas ou ainda não) — o Finalizar parte do que já foi aplicado
-  const recEt=[]; recomDaOp(key).forEach(x=>recomEtapas(x).forEach(e=>recEt.push({r:x,e})));
-  const pend=recEt.filter(z=>!z.e.aprov), feitaRec=+recEt.reduce((s,z)=>s+(+z.e.area||0),0).toFixed(2);
-  const feita=Math.max(opAreaFeita(r), feitaRec), cont=feita>0, restam=Math.max(0,+(areaTal-feita).toFixed(2));
+  opEtapasSanear(key);   // v484: etapas antigas da operação (que a recomendação não tem mais) saem antes de montar a janela
+  const EI=opEtapasInfo(key, r), recEt=EI.recEt, pend=EI.pend, soOp=EI.soOp;
+  const feita=EI.feita, cont=feita>0, restam=Math.max(0,+(areaTal-feita).toFixed(2));
   const tudo=cont&&restam<=0.005;   // v480: as etapas já cobrem a área toda — não sugerir a área inteira de novo
   const area=(r.app&&+r.app.area>0&&!tudo)?+r.app.area:(tudo?0:((cont&&restam>0.005)?restam:(areaTal||0)));   // já tem etapa: a área padrão é o que falta
-  const ja={}; if(recEt.length) recEt.forEach(z=>{ const b=recomEtapaBaixa(z.e); for(const p in b) ja[p]=(ja[p]||0)+b[p]; }); else (r.etapas||[]).forEach(e=>{ for(const p in (e.baixa||{})) ja[p]=(ja[p]||0)+(+e.baixa[p]||0); });
+  const ja={}; recEt.forEach(z=>{ const b=recomEtapaBaixa(z.e); for(const p in b) ja[p]=(ja[p]||0)+b[p]; }); soOp.forEach(z=>{ for(const p in (z.e.baixa||{})) ja[p]=(ja[p]||0)+(+z.e.baixa[p]||0); });
   effItems(t.id,o.tagoi,o.op.itens).forEach(it=>{ if(!it.produto || itemFora(r,it)) return; const iid=it.kind==='base'?String(it.ii):'a'+it.ai;
     const doseHa=(r.doses&&(iid in r.doses)&&r.doses[iid]!=='')?+r.doses[iid]:(+it.dose||0);
     if(!agg[it.produto]) agg[it.produto]={un:it.un||'',vol:0}; agg[it.produto].vol+=doseHa*area; });
@@ -16175,6 +16194,7 @@ function finalizarOpModal(key){
       <p class="mut" style="font-size:12px;margin:0 0 8px">Informe a <b>área aplicada</b> e o <b>volume total usado</b> de cada insumo${cont?` <b>nesta etapa</b> (já aplicados ${num(feita)} ha antes)`:''}. Ao confirmar, dá <b>baixa no estoque</b> e entra no <b>histórico do talhão</b>.</p>
       ${cont?`<div class="fin-etapas"><div class="fin-et-h"><b>◔ Já aplicados ${num(feita)} ha</b> de ${num(areaTal)} · restam <b>${num(restam)} ha</b></div>
         ${recEt.map(z=>`<div class="fin-et${z.e.aprov?' ok':' pend'}"><span>Etapa ${z.e.n}: <b>${num(+z.e.area||0)} ha</b>${z.e.tanques?` · ${fmtTot(z.e.tanques)} tanque(s)`:''}${z.e.ts?` · ${esc(fmtDataBR(_dISO(z.e.ts)))}`:''}${z.e.quem?` · ${esc(z.e.quem)}`:''} — ${z.e.aprov?'✅ aprovada':'⏳ aguardando aprovação'}</span>${(!z.e.viaOp&&recomEtapaExcluivel(z.r))?`<button class="btn btn-ghost btn-sm" data-act="recomExcluirEtapa" data-id="${esc(z.r.id)}" data-n="${z.e.n}" data-key="${esc(key)}" title="Excluir esta etapa (envio errado ou duplicado)">🗑</button>`:''}</div>`).join('')}
+        ${soOp.map(z=>`<div class="fin-et ok"><span>${z.e.recomEtapa!=null?`Etapa ${z.e.recomEtapa} (antiga, só na operação)`:'Registrada no Campo'}: <b>${num(+z.e.area||0)} ha</b>${z.e.data?` · ${esc(fmtDataBR(z.e.data))}`:''} — ✅ baixa feita</span><button class="btn btn-ghost btn-sm" data-act="opExcluirEtapa" data-key="${esc(key)}" data-i="${z.i}" title="Excluir esta etapa da operação (a baixa dela volta ao estoque)">🗑</button></div>`).join('')}
         ${pend.length?`<div class="fin-aviso">⚠ ${tudo?`As etapas já cobrem a área toda. ${pend.length===1?`A etapa ${pend[0].e.n} ainda não foi aprovada`:`${pend.length} etapas ainda não foram aprovadas`}: aprove e a operação fecha sozinha.`:`${pend.length===1?`A etapa ${pend[0].e.n} ainda não foi aprovada`:`${pend.length} etapas ainda não foram aprovadas`} em Recomendações. Sem aprovar, os volumes já usados ficam <b>fora da baixa no estoque</b>.`} <button class="btn btn-outline btn-sm" data-act="finAprovarEtapas" data-key="${esc(key)}">✅ Aprovar agora</button></div>`:(tudo?`<div class="fin-aviso">✔ Toda a área já foi aplicada nas etapas. Se não houve mais nada, confirme com área 0 — a operação fecha com o que as etapas baixaram.</div>`:'')}</div>`:''}
       <div class="app-grid" style="margin-bottom:8px">
         <label>Área aplicada (ha)<input class="cell" inputmode="decimal" data-finmeta="area" value="${String(+(+area).toFixed(2)).replace('.',',')}" title="Talhão: ${num(areaTal)} ha. Maior = transpasse; menor = parcial."></label>
@@ -17628,6 +17648,9 @@ document.addEventListener('click',e=>{
       r.status='enviada'; r.enviadaTs=Date.now(); saveRecom(); recomWhats(a.id); route(); toast('Marcada como enviada ao operador'); } }
     else if(a.act==='recomWa'){ recomWhats(a.id); }
     else if(a.act==='recomQr'){ recomQrModal(a.id); return; }   // v483
+    else if(a.act==='opExcluirEtapa'){ const r=realOf(a.key), e=r&&r.etapas&&r.etapas[+a.i]; if(!e) return;   // v484
+      if(!ask(`Excluir a etapa registrada no Campo (${num(+e.area||0)} ha)? A baixa dela volta ao estoque.`)) return;
+      opExcluirEtapa(a.key, +a.i); route({keepScroll:true}); if(document.getElementById('fin-ov')) finalizarOpModal(a.key); toast('Etapa excluída da operação'); return; }
     else if(a.act==='qrlClose'){ const ov=document.getElementById('qrl-ov'); if(ov) ov.remove(); return; }
     else if(a.act==='qrlShare'){ const ov=document.getElementById('qrl-ov'), link=(ov&&ov.dataset.link)||''; if(!link) return;
       (async()=>{ try{ if(navigator.share){ await navigator.share({title:'Baixa da aplicação', url:link}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
