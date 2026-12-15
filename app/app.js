@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-482';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-483';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -9927,6 +9927,24 @@ async function recomPdfPrep(r){
   if(curto){ try{ const Q=await loadQR(), q=Q(0,'M'); q.addData(link); q.make(); qr=q.createSvgTag(4,0); }catch(e){} }
   return {link, curto, qr};
 }
+// v483: QR Code na tela — o operador lê direto do celular do gestor (mesmo link curto do PDF; abre na próxima etapa)
+async function recomQrModal(id){
+  const r=recomById(id); if(!r) return; recomNorm(r);
+  const old=document.getElementById('qrl-ov'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='qrl-ov'; ov.className='modal-ov';
+  const et=recomEtapas(r), feita=recomAreaFeita(r), prox=(et.length?Math.max(+r.etapaN||0, ...et.map(e=>+e.n||0)):0)+1, restam=recomRestam(r);
+  const sub=et.length?`Etapa ${prox} · restam <b>${num(restam)} ha</b> de ${num(+r.area||0)} (já aplicados ${num(feita)} ha)`:`${num(+r.area||0)} ha · ${esc(tNome(findTalhao(r.talhao)||{}))||esc(r.talhao||'')}`;
+  ov.innerHTML=`<div class="modal-box qrl-box"><div class="modal-head"><h3>QR Code da baixa</h3><button class="icon-btn" data-act="qrlClose" title="Fechar">✕</button></div>
+    <div class="qrl-sub">${sub}</div><div class="qrl-img" id="qrl-img"><div class="mut" style="padding:30px 0">Preparando o link…</div></div>
+    <div class="qrl-txt mut">O operador aponta a câmera do celular para o código. A página abre direto na baixa${et.length?' da etapa '+prox:''}.</div>
+    <div class="modal-foot qrl-foot"><button class="btn btn-wa btn-sm" data-act="recomWa" data-id="${esc(r.id)}">📲 WhatsApp</button><button class="btn btn-outline btn-sm" data-act="qrlShare" data-id="${esc(r.id)}">🔗 Compartilhar link</button><span class="spacer"></span><button class="btn btn-ghost btn-sm" data-act="qrlClose">Fechar</button></div></div>`;
+  document.body.appendChild(ov);
+  let info; try{ info=await recomPdfPrep(r); }catch(e){ info={link:recomLink(r), curto:false, qr:''}; }
+  const box=document.getElementById('qrl-img'); if(!box) return; ov.dataset.link=info.link;
+  if(info.qr) box.innerHTML=info.qr;
+  else { let qr=''; try{ const Q=await loadQR(), q=Q(0,'L'); q.addData(info.link); q.make(); qr=q.createSvgTag(4,0); }catch(e){}
+    box.innerHTML=(qr||'<div class="mut">Sem internet para gerar o QR Code — use o WhatsApp.</div>')+(info.curto?'':'<div class="qrl-aviso">⚠ Sem a planilha o QR Code leva o link longo (mais denso). Com a Sincronização ativa ele fica simples.</div>'); }
+}
 // mensagem de WhatsApp: resumo + link para o operador dosar no tanque e dar baixa
 // condições climáticas em texto: limites (T ≤ · UR ≥ · vento ≤) + observação livre
 function recomCondTxt(r){
@@ -10409,12 +10427,14 @@ function recomCard(r,t){
   } else if(r.status==='enviada'){
     actions=`<button class="btn btn-primary btn-sm" data-act="recomRetorno" data-id="${esc(r.id)}">↩️ Registrar retorno</button>
       <button class="btn btn-wa btn-sm" data-act="recomWa" data-id="${esc(r.id)}">📲 Reenviar</button>
+      <button class="btn btn-outline btn-sm" data-act="recomQr" data-id="${esc(r.id)}" title="Mostra o QR Code na tela para o operador ler">▦ QR Code</button>
       <button class="btn btn-ghost btn-sm" data-act="recomReabrir" data-id="${esc(r.id)}">✏️ Editar</button>
       <button class="icon-btn del" data-act="recomDel" data-id="${esc(r.id)}" title="Excluir">🗑</button>`;
   } else if(r.status==='parcial'){
     actions=`<span class="rc-hint">Aplicação parcial — o operador segue pelo mesmo QR Code / link.</span>
       <span class="spacer"></span>
       <button class="btn btn-wa btn-sm" data-act="recomWa" data-id="${esc(r.id)}" title="Reenvia o link; a página já abre na próxima etapa">📲 Reenviar</button>
+      <button class="btn btn-outline btn-sm" data-act="recomQr" data-id="${esc(r.id)}" title="QR Code na tela — abre na próxima etapa">▦ QR Code</button>
       <button class="btn btn-ghost btn-sm" data-act="recomEncerrar" data-id="${esc(r.id)}" title="Fecha a recomendação com o que já foi aplicado (o restante não será feito)">⏹ Encerrar com o aplicado</button>`;
   } else if(r.status==='retorno'){
     actions=`<span class="rc-hint">Confira o volume utilizado e aprove:</span>
@@ -12778,7 +12798,7 @@ V.campo = function(arg){
     const tsBtn=(tc && !soTS && r.status!=='concluido' && tsSt!=='feito')?`<button class="btn btn-outline btn-sm" data-act="waTs" data-key="${esc(o.key)}">🧪 ${tsSt==='enviada'?'Reenviar TS':'Enviar TS'}</button>`:'';
     const acao= r.status==='cancelado' ? `<span class="cp-baixa">🚫 Não será realizada</span><button class="btn btn-ghost btn-sm" data-act="realStatus" data-key="${esc(o.key)}" data-val="pendente">↩ Voltar a pendente</button>`
       : r.status==='pendente' ? `${tsBtn}<button class="btn btn-wa btn-sm" data-act="${soTS?'waTs':'waApp'}" data-key="${esc(o.key)}">📲 ${soTS?'Enviar TS ao operador':pc?'Enviar plantio':'Enviar ao operador'}</button>`
-      : r.status==='andamento' ? `${(ap=>ap?`<span class="cp-baixa">◔ ${ap.pct}% aplicado · ${num(ap.feita)} de ${num(ap.areaTal)} ha${ap.pend?' · etapa aguardando aprovação':''}</span>`:'')(opAplicado(t,o.key,r))}<button class="btn btn-primary btn-sm" data-act="opFinalizar" data-key="${esc(o.key)}">✅ Finalizar${(r.etapas&&r.etapas.length)?` (${num(opRestante(t,r))} ha restantes)`:''}</button>${tsBtn}<button class="btn btn-outline btn-sm" data-act="${soTS?'waTs':'waApp'}" data-key="${esc(o.key)}">📲 Reenviar${soTS?' TS':''}</button>`
+      : r.status==='andamento' ? `${(ap=>ap?`<span class="cp-baixa">◔ ${ap.pct}% aplicado · ${num(ap.feita)} de ${num(ap.areaTal)} ha${ap.pend?' · etapa aguardando aprovação':''}</span>`:'')(opAplicado(t,o.key,r))}<button class="btn btn-primary btn-sm" data-act="opFinalizar" data-key="${esc(o.key)}">✅ Finalizar${(r.etapas&&r.etapas.length)?` (${num(opRestante(t,r))} ha restantes)`:''}</button>${tsBtn}<button class="btn btn-outline btn-sm" data-act="${soTS?'waTs':'waApp'}" data-key="${esc(o.key)}">📲 Reenviar${soTS?' TS':''}</button>${(rc=>rc?`<button class="btn btn-outline btn-sm" data-act="recomQr" data-id="${esc(rc.id)}" title="QR Code da baixa na tela (abre na próxima etapa)">▦ QR Code</button>`:'')(recomDaOp(o.key).find(x=>x.tipo!=='ts'&&(x.status==='parcial'||x.status==='enviada')))}`
       : r.status==='parcial' ? `<span class="cp-baixa">◔ ${num(opAreaFeita(r))} de ${num(areaDe(t))} ha${r.saidaPushed?' · baixa no estoque ✓':(r.baixa?' · baixa pendente de envio':'')}</span><button class="btn btn-primary btn-sm" data-act="opRestante" data-key="${esc(o.key)}">▶ Aplicar o restante (${num(opRestante(t,r))} ha)</button><button class="btn btn-outline btn-sm" data-act="opFinalizarSem" data-key="${esc(o.key)}">✔ Finalizar sem aplicar o resto</button>`
       : `<span class="cp-baixa">${r.saidaPushed?'📦 baixa no estoque ✓':(r.baixa?'📦 baixa pendente de envio':'')}</span>${(()=>{ const m=mistDeOp(o.key); return m?mistChip(m)+mistBtn(m, m.aval&&m.aval.nota?'btn-ghost':'btn-outline'):''; })()}`;
     const tsLinha=!tc?'':(tsSt==='feito'?`<div class="cp-maq">🧪 TS feito${r.ts.quem?' por '+esc(r.ts.quem):''}${r.ts.em?' em '+fmtDataBR(_dISO(r.ts.em)):''} · ${soTS?'baixa dos produtos ✓':'baixa da semente e do TS ✓'}</div>`
@@ -13836,6 +13856,11 @@ document.addEventListener('click',e=>{
     else if(a.act==='recomEnviar'){ const r=recomById(a.id); if(r){ if(!(r.itens||[]).some(it=>it.produto)){ toast('Adicione ao menos um produto'); return; }
       r.status='enviada'; r.enviadaTs=Date.now(); saveRecom(); recomWhats(a.id); route(); toast('Marcada como enviada ao operador'); } }
     else if(a.act==='recomWa'){ recomWhats(a.id); }
+    else if(a.act==='recomQr'){ recomQrModal(a.id); return; }   // v483
+    else if(a.act==='qrlClose'){ const ov=document.getElementById('qrl-ov'); if(ov) ov.remove(); return; }
+    else if(a.act==='qrlShare'){ const ov=document.getElementById('qrl-ov'), link=(ov&&ov.dataset.link)||''; if(!link) return;
+      (async()=>{ try{ if(navigator.share){ await navigator.share({title:'Baixa da aplicação', url:link}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+        try{ await navigator.clipboard.writeText(link); toast('Link copiado'); }catch(e){ window.prompt('Copie o link:', link); } })(); return; }
     else if(a.act==='recomBuscar'){ toast('Buscando retornos…'); syncPull({force:true}).then(()=>route()); }
     else if(a.act==='recomRetorno'){ const r=recomById(a.id); if(r){ r.status='retorno';
       r.retorno={quem:(r.retorno&&r.retorno.quem)||'', obs:(r.retorno&&r.retorno.obs)||'', ts:Date.now()};
