@@ -60,6 +60,7 @@ img{max-width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{background:var(--teal-soft);color:var(--teal);font-size:12px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
 .sec{padding:18px 16px 0}
+.more{margin:18px 16px 0;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);padding:0 0 6px}.more summary{cursor:pointer;padding:12px 14px;font-weight:700;color:var(--ink-soft);list-style:none}.more summary::-webkit-details-marker{display:none}.more[open] summary{border-bottom:1px solid var(--line)}.more .sec{padding-top:12px}   /* v475 */
 .sec-h{display:flex;align-items:baseline;gap:8px;margin:0 2px 11px}
 .sec-n{width:23px;height:23px;flex:0 0 auto;border-radius:50%;background:var(--teal);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .sec-t{font-size:16.5px;font-weight:700;letter-spacing:-.2px}
@@ -335,14 +336,16 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
     '<p class="foot">'+(TS?'Ao enviar, a baixa '+(SEM&&SEM.doPlantio?'dos produtos':'da semente e dos produtos de TS')+' vai para o planejamento,<br>onde o administrador confere e aprova.':'Ao enviar, o volume utilizado vai direto para o planejamento da fazenda,<br>onde o administrador confere e aprova a aplicação no histórico.')+'</p>'+
     '</section>';
 
+  // v475: o link de baixa mostra SÓ a baixa dos produtos; a receita do tanque / plantio fica recolhida em "Ver a recomendação"
+  var extraSec = (plSec||recipeSec) ? '<details class="more"><summary>📋 Ver a recomendação (receita do tanque e doses)</summary>'+plSec+recipeSec+'</details>' : '';
   wrap.innerHTML =
     '<header class="top"><div class="brand"><span class="leaf">🌱</span> Planejamento de Safra 26/27</div>'+
-      '<h1>'+(TS?'Tratamento de sementes (TS)':(PL?'Recomendação de plantio':'Recomendação de aplicação'))+'</h1>'+
+      '<h1>'+(TS?'Baixa do tratamento de sementes':(PL?'Baixa do plantio':'Baixa da aplicação'))+'</h1>'+
       '<div class="op">'+(REC.op?esc(REC.op):'Aplicação')+(REC.al?' · alvo: '+esc(REC.al):'')+'</div></header>'+
     '<div class="talhao"><div class="talhao-top"><span class="talhao-id">'+esc(REC.tn||REC.t||'')+'</span></div>'+
       (REC.c?'<div class="talhao-cult">'+esc(REC.c)+'</div>':'')+
       (chips.length?'<div class="chips">'+chips.map(function(c){return '<span class="chip">'+esc(c)+'</span>';}).join('')+'</div>':'')+
-    '</div>'+ plSec + recipeSec + baixaSec;
+    '</div>'+ baixaSec + extraSec;
   document.querySelectorAll('.sec-n').forEach(function(e,i){ e.textContent=i+1; });
 
   // ---- receita do tanque (tanque FIXO, definido pelo escritório) ----
