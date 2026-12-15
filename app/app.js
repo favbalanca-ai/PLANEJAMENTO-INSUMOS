@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-473';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-474';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -10716,11 +10716,19 @@ function pdfPronto(blob, nome, html, link, tal, alt, opts){   // v370: alt = {ri
 }
 // v370: PDF SIMPLES (padrão) — só o que está preenchido: faixa de identificação, produtos (colunas que têm dado), calda e
 // condições em uma linha, compatibilidade em uma linha (bloco inteiro só com alerta), segurança curta, link de baixa, assinaturas
+// v474: quadro simples "Uso dos produtos" — o que o operador informou na baixa (retorno), produto a produto
+function rxUsoHtml(r, its, area){ const usados=(its||[]).filter(it=>it.produto&&it.real!=null&&it.real!==''); if(!usados.length) return '';
+  const rt=r.retorno||{}, quando=rt.ts?fmtDataBR(_dISO(rt.ts)):(r.retornoTs?fmtDataBR(_dISO(r.retornoTs)):'');
+  const rows=usados.map((it,i)=>{ const plan=(area&&it.dose)?it.dose*area:null, real=+it.real||0, dif=plan!=null?real-plan:null, pct=(plan>0&&dif!=null)?dif/plan*100:null;
+    return `<tr><td class="num">${i+1}</td><td><b>${esc(it.produto)}</b></td><td class="num"><b>${fmtDose(real)} ${esc(it.un||'')}</b></td><td class="num mut2">${plan!=null?`${fmtTot(plan)} ${esc(it.un||'')}`:'—'}</td><td class="num${pct!=null&&Math.abs(pct)>=5?(dif>0?' rx-uso-mais':' rx-uso-menos'):''}">${dif!=null?`${dif>0?'+':''}${fmtTot(dif)}${pct!=null?` (${pct>0?'+':''}${nf1.format(pct)}%)`:''}`:'—'}</td></tr>`; }).join('');
+  return `<div class="rx-uso"><div class="rx-uso-h"><b>Uso dos produtos</b><span>retorno da baixa${rt.quem?` · ${esc(rt.quem)}`:''}${quando?` · ${esc(quando)}`:''}${r.status==='aprovada'?' · aprovada':''}</span></div>
+    <table class="rx rx-s rx-uso-t"><thead><tr><th style="width:5%">#</th><th>Produto</th><th class="num" style="width:18%">Utilizado</th><th class="num" style="width:18%">Planejado</th><th class="num" style="width:20%">Diferença</th></tr></thead><tbody>${rows}</tbody></table>
+    ${rt.obs?`<div class="rx-note">Obs. do operador: ${esc(rt.obs)}</div>`:''}</div>`; }
 function exportRecomPDFSimples_(r){
   const t=findTalhao(r.talhao), area=+r.area||0, cd=recomCalda(r), its=(r.itens||[]).filter(it=>it.produto), RS=rastroCabPdf(r);   // v389: rastro no cabeçalho
   const kv=(l,v)=>v?`<div><small>${l}</small>${v}</div>`:'';
   const dp=(r.opKey)?(()=>{ const o=opsDoTalhao(t).find(x=>x.key===r.opKey); return o?opDataPlan(t.id,o.tagoi,o.op&&o.op.dap):''; })():'';
-  const temAtivo=its.some(it=>it.ativo), temCar=false, temReal=its.some(it=>it.real!=null), temTk=cd.haTk>0;   // v471: carência sai da tabela e vai resumida na linha Segurança
+  const temAtivo=its.some(it=>it.ativo), temCar=false, temReal=false, temTk=cd.haTk>0;   // v471: carência sai da tabela e vai resumida na linha Segurança · v474: o utilizado vai num quadro próprio
   const carMax=its.filter(it=>+String(it.car).replace(',','.')>0).sort((a,b)=>(+String(b.car).replace(',','.'))-(+String(a.car).replace(',','.')))[0];
   let h=`<div class="rx-title"><h1>RECOMENDAÇÃO DE APLICAÇÃO</h1><span class="n">Nº ${esc(r.id)} · ${esc(fmtData(r.data))}</span></div>
   <div class="rx-cab"><div class="rx-kv rx-kv-s">${kv('Talhão',`<b>${esc(t?tNome(t):r.talhao)}</b>`)}${kv('Área',area?`${num(area)} ha`:'')}${kv('Cultura',esc(r.cultura||''))}${kv('Operação',esc(r.opNome||''))}${r.tipo!=='ts'?kv('Origem',esc(recomOrigemInfo(r).txt)):''}${kv('Data prevista',dp?fmtDataBR(dp):(r.data?fmtData(r.data):''))}${kv('Janela',esc(r.janela||''))}${kv('Aplicação',esc(r.nome||''))}${kv('Estádio',esc(r.estadio||''))}${kv('Alvo',esc(r.alvo||''))}${kv('Máquina',esc(r.maquina||''))}${RS.kv}</div>${RS.mini}</div>
@@ -10734,6 +10742,7 @@ function exportRecomPDFSimples_(r){
       ${temCar?`<td class="num">${it.car?`${esc(it.car)} d`:'—'}</td>`:''}${temReal?`<td class="num">${it.real!=null?`${fmtDose(it.real)} ${esc(it.un||'')}`:''}</td>`:''}</tr>`; });
   if(!its.length) h+=`<tr><td colspan="7">— sem produtos —</td></tr>`;
   h+=`</tbody></table>`;
+  h+=rxUsoHtml(r, its, area);   // v474: quadro simples do uso dos produtos (retorno da baixa)
   const notas=[]; if(r.adjuvante) notas.push(`Adjuvante / pH: ${esc(r.adjuvante)}`); if(bulaPhTxt(its)) notas.push(`pH ideal da calda (bula): ${esc(bulaPhTxt(its))}`);
   // v466: o bloco "Compatibilidade da calda" saiu do PDF (a análise fica no app; o WhatsApp continua com o resumo)
   if(notas.length) h+=`<div class="rx-note">${notas.join(' · ')}</div>`;
