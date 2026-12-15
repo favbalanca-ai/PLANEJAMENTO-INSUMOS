@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-477';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-478';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -9847,8 +9847,8 @@ function recomPayload(r){
   if(!tanque && r.opKey){ const rl=realOf(r.opKey); if(rl&&rl.app&&rl.app.tanque!=null&&rl.app.tanque!=='') tanque=+rl.app.tanque||0; }
   const payload={ u:syncUrl(), id:r.id, t:r.talhao, tn:t?tNome(t):'', c:(t?empDe(t):'')||'',
     a:+r.area||0, v:_mmC(r.calda), tk:tanque, al:r.alvo||'', dt:r.data||'', jn:r.janela||'', aj:r.adjuvante||'', cd:r.tipo==='ts'?'':recomCondTxt(r), op:r.opNome||'', es:r.estadio||'',
-    ...(recomEtapas(r).length?{fe:recomAreaFeita(r), et:recomEtapas(r).length+1}:{}),   // v476: continuação de uma baixa parcial
-    it:(r.itens||[]).filter(it=>it.produto).map(it=>({p:it.produto, u:it.un||'', d:+it.dose||0, l:vaiNoTanque(it)?1:0, ...(embDe(it.produto)?{e:embDe(it.produto).tam, eu:embDe(it.produto).un}:{}),
+    ...(recomEtapas(r).length?{fe:recomAreaFeita(r), et:recomEtapas(r).length+1, ej:recomEtapas(r).map(e=>({n:e.n, d:e.ts?_dISO(e.ts):'', q:e.quem||'', a:+e.area||0, t:+e.tanques||0}))}:{}),   // v476/v478: continuação de uma baixa parcial (etapas anteriores)
+    it:(r.itens||[]).filter(it=>it.produto).map((it,ix)=>({p:it.produto, u:it.un||'', d:+it.dose||0, l:vaiNoTanque(it)?1:0, ...(embDe(it.produto)?{e:embDe(it.produto).tam, eu:embDe(it.produto).un}:{}), ...(recomEtapas(r).length&&it.real>0?{x:+it.real}:{}),
       ...((it.sem||(r.tipo!=='ts'&&_isSemente(it)))?{s:1}:{}), ...((r.tipo!=='ts'&&_isTS(it))?{t:1}:{}), ...(+it.ha>0?{h:+(+it.ha).toFixed(2)}:{})})) };
   const pc=(r.tipo!=='ts'&&r.opKey)?plantioCalc(r.opKey):null;
   if(pc){ payload.cd=''; payload.v=0; payload.tk=0;

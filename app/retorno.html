@@ -111,6 +111,7 @@ img{max-width:100%}
 .diff.over{color:var(--amber)} .diff.over .dot{background:var(--amber)}
 .diff.none{color:var(--ink-soft)} .diff.none .dot{background:var(--ink-soft);opacity:.5}
 .field{margin-top:11px}
+.et-card{padding:12px 14px;border-left:4px solid var(--teal)}.et-h{font-weight:700;font-size:13.5px;margin-bottom:6px}.et-row{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--ink-soft);padding:3px 0;border-top:1px dashed var(--line)}.et-row b{color:var(--ink)}.et-rows{margin-top:6px}.et-prod{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.et-nome{font-weight:700;font-size:13px;min-width:0}.et-num{text-align:right}.et-num b{display:block;font-size:14px}.et-num small{display:block;font-size:10.5px;color:var(--ink-soft)}.et-foot{margin-top:8px;font-size:12.5px;color:var(--ink-soft)}.prod-prev{font-size:12px;color:var(--teal);margin-top:3px}   /* v478 */
 .ja-env{margin:14px 16px 0;padding:10px 12px;border-radius:12px;background:#fff8e1;border:1px solid #f0dc9a;color:#6b5400;font-size:13px;font-weight:600}   /* v477 */
 .fin-card{padding:12px 14px;margin-bottom:11px}.fin-q{font-weight:700;font-size:14px;margin-bottom:8px}.fin-et{font-weight:600;color:var(--teal);font-size:12px;margin-left:6px}.seg{display:flex;gap:6px}.seg-b{flex:1;padding:11px 8px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink-soft);font:inherit;font-weight:700;font-size:14px}.seg-b.on{background:var(--teal);border-color:var(--teal);color:#fff}.fin-hint{font-size:12px;color:var(--ink-soft);margin-top:8px}   /* v476 */
 .field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px}
@@ -198,7 +199,8 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
     wrap.innerHTML='<div class="err-page"><h2>Link incompleto</h2><p>Peça para reenviarem a recomendação pelo app. O link precisa vir completo do WhatsApp.</p></div>';
     return;
   }
-  var ITENS=REC.it.map(function(x){ return {produto:x.p, un:x.u||'', dose:+x.d||0, liquido:!!x.l, sem:!!x.s, ts:!!x.t, emb:+x.e||0, embUn:x.eu||x.u||'', h:+x.h||0}; });
+  var ITENS=REC.it.map(function(x){ return {produto:x.p, un:x.u||'', dose:+x.d||0, liquido:!!x.l, sem:!!x.s, ts:!!x.t, emb:+x.e||0, embUn:x.eu||x.u||'', h:+x.h||0, usado:+x.x||0}; });   // v478: usado = já baixado nas etapas anteriores
+  var ETAPAS=Array.isArray(REC.ej)?REC.ej:[];
   // embalagem do produto (ficha da bula): "4 emb. de 5 L" para o preparo da calda
   function embTxt(q,it){ if(!it.emb) return ''; var k=q/it.emb; return (Math.abs(k-Math.round(k))<1e-6?nf0.format(k):nf.format(k))+' emb. de '+nf.format(it.emb)+' '+esc(it.embUn); }
   // ---- plantio: regulagem da plantadeira (sementes por metro) + sulco/adubo ----
@@ -348,6 +350,11 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
 
   // v475: o link de baixa mostra SÓ a baixa dos produtos; a receita do tanque / plantio fica recolhida em "Ver a recomendação"
   var extraSec = (plSec||recipeSec) ? '<details class="more"><summary>📋 Ver a recomendação (receita do tanque e doses)</summary>'+plSec+recipeSec+'</details>' : '';
+  // v478: etapas anteriores (já baixadas) — o que já foi aplicado antes desta vez
+  var etapasSec=ETAPAS.length?'<section class="sec"><div class="card et-card"><div class="et-h">🔁 Já baixado nas etapas anteriores · <b>'+nf.format(FEITA)+' ha de '+nf.format(AREA_TOT)+'</b></div>'+
+      ETAPAS.map(function(e){ var dt=e.d?e.d.slice(8,10)+'/'+e.d.slice(5,7):''; return '<div class="et-row"><span>Etapa '+e.n+(dt?' · '+dt:'')+(e.q?' · '+esc(e.q):'')+'</span><b>'+nf.format(e.a||0)+' ha'+(e.t?' · '+nf.format(e.t)+' tanque(s)':'')+'</b></div>'; }).join('')+
+      '<div class="et-rows">'+ITENS.filter(function(it){ return it.usado>0; }).map(function(it){ var tot=it.dose*AREA_TOT, rest=Math.max(0, tot-it.usado); return '<div class="et-prod"><div class="et-nome">'+esc(it.produto)+'</div><div class="et-num"><b>'+nf.format(it.usado)+' '+esc(it.un)+'</b><small>já baixado</small></div><div class="et-num"><b>'+nf.format(rest)+' '+esc(it.un)+'</b><small>restam de '+nf.format(tot)+'</small></div></div>'; }).join('')+'</div>'+
+      '<div class="et-foot">Agora informe só o que usou <b>nesta etapa</b>.</div></div></section>':'';
   var JA=null; try{ JA=JSON.parse(localStorage.getItem('retorno_env_'+REC.id)||'null'); }catch(e){}   // v477: já enviada neste aparelho?
   var jaSec=(JA&&JA.ts&&(Date.now()-JA.ts)<36*3600*1000)?'<div class="ja-env">'+(JA.parcial?'↩️ Você já enviou uma etapa parcial '+(JA.area?'('+nf.format(JA.area)+' ha) ':'')+'em '+new Date(JA.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'. Esta é a próxima etapa.':'⚠️ A baixa desta recomendação já foi enviada em '+new Date(JA.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'. Só envie de novo se o administrador pedir.')+'</div>':'';
   wrap.innerHTML =
@@ -357,7 +364,7 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
     '<div class="talhao"><div class="talhao-top"><span class="talhao-id">'+esc(REC.tn||REC.t||'')+'</span></div>'+
       (REC.c?'<div class="talhao-cult">'+esc(REC.c)+'</div>':'')+
       (chips.length?'<div class="chips">'+chips.map(function(c){return '<span class="chip">'+esc(c)+'</span>';}).join('')+'</div>':'')+
-    '</div>'+ jaSec + baixaSec + extraSec;
+    '</div>'+ jaSec + etapasSec + baixaSec + extraSec;
   document.querySelectorAll('.sec-n').forEach(function(e,i){ e.textContent=i+1; });
 
   // ---- receita do tanque (tanque FIXO, definido pelo escritório) ----
@@ -391,7 +398,8 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
     else if(PL){ var cv=CONV(it.un); if(cv.f!==1){ it={produto:it.produto, un:cv.u, dose:it.dose*cv.f, ts:it.ts}; total=it.dose*AREA; } }   // só a exibição: "8 bags" em vez de "8 5MM"
     return '<div class="card prod" data-i="'+i+'" data-plan="'+total+'" data-plan0="'+total+'" data-un="'+esc(it.un)+'">'+
       '<div class="prod-head"><div><div class="prod-name">'+(it.sem?(TS?'🌱 Semente tratada — ':'🌱 Semente plantada — '):(it.ts&&PL?'🧪 TS — ':''))+esc(it.produto)+'</div>'+
-      '<div class="prod-plan">Planejado<span class="plan-ha"></span>: <b>'+(total?nf.format(total)+' '+esc(it.un):'—')+'</b>'+(it.dose?' ('+nf.format(it.dose)+' '+esc(it.un)+'/ha'+(it.h?' × '+nf.format(it.h)+' ha':'')+')':'')+'</div></div></div>'+
+      '<div class="prod-plan">Planejado<span class="plan-ha"></span>: <b>'+(total?nf.format(total)+' '+esc(it.un):'—')+'</b>'+(it.dose?' ('+nf.format(it.dose)+' '+esc(it.un)+'/ha'+(it.h?' × '+nf.format(it.h)+' ha':'')+')':'')+'</div>'+
+      (it.usado>0?'<div class="prod-prev">Já baixado antes: <b>'+nf.format(it.usado)+' '+esc(it.un)+'</b> · restam <b>'+nf.format(Math.max(0,it.dose*AREA_TOT-it.usado))+' '+esc(it.un)+'</b> do total de '+nf.format(it.dose*AREA_TOT)+'</div>':'')+'</div></div>'+
       '<div class="inp-row"><input type="text" inputmode="decimal" placeholder="0" aria-label="Total usado"><span class="unit">'+esc(it.un||'un')+'</span></div>'+
       '<div class="diff none"><span class="dot"></span>Quanto usou no total?</div></div>';
   }).join('');
