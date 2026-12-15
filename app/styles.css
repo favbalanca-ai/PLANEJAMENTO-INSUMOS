@@ -3024,6 +3024,16 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .rc-et-a{flex:none}
 @media (max-width:640px){ .rc-et{flex-wrap:wrap} .rc-et-a{width:100%;text-align:right} }
 
+/* v479: Finalizar (Campo) com etapas já aplicadas pela recomendação */
+.fin-etapas{border:1px solid var(--line);border-left:4px solid var(--warn,#d99a1c);border-radius:10px;padding:8px 10px;margin:0 0 10px;font-size:12px;line-height:1.45;background:var(--card)}
+.fin-et-h{margin-bottom:4px}
+.fin-et{color:var(--mut)}
+.fin-et.ok{color:var(--ok,#2e7d32)}
+.fin-et.pend{color:var(--warn-ink,#9a6400)}
+.fin-aviso{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--ink)}
+.fin-aviso .btn{margin-top:5px}
+.fin-ja{font-size:11px;color:var(--mut);font-weight:400;margin-top:1px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3604,4 +3614,5 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .cot-sel-btns .btn{font-size:9.5px}
   .cot-pct{font-size:10px}
   .app-tk .tk-mv .op-mv{font-size:10.5px}
+  .fin-etapas{font-size:9.5px}
 }
