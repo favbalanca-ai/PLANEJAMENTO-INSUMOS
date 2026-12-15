@@ -111,6 +111,7 @@ img{max-width:100%}
 .diff.over{color:var(--amber)} .diff.over .dot{background:var(--amber)}
 .diff.none{color:var(--ink-soft)} .diff.none .dot{background:var(--ink-soft);opacity:.5}
 .field{margin-top:11px}
+.ja-env{margin:14px 16px 0;padding:10px 12px;border-radius:12px;background:#fff8e1;border:1px solid #f0dc9a;color:#6b5400;font-size:13px;font-weight:600}   /* v477 */
 .fin-card{padding:12px 14px;margin-bottom:11px}.fin-q{font-weight:700;font-size:14px;margin-bottom:8px}.fin-et{font-weight:600;color:var(--teal);font-size:12px;margin-left:6px}.seg{display:flex;gap:6px}.seg-b{flex:1;padding:11px 8px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink-soft);font:inherit;font-weight:700;font-size:14px}.seg-b.on{background:var(--teal);border-color:var(--teal);color:#fff}.fin-hint{font-size:12px;color:var(--ink-soft);margin-top:8px}   /* v476 */
 .field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px}
 .field label .req{color:var(--amber)}
@@ -347,6 +348,8 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
 
   // v475: o link de baixa mostra SÓ a baixa dos produtos; a receita do tanque / plantio fica recolhida em "Ver a recomendação"
   var extraSec = (plSec||recipeSec) ? '<details class="more"><summary>📋 Ver a recomendação (receita do tanque e doses)</summary>'+plSec+recipeSec+'</details>' : '';
+  var JA=null; try{ JA=JSON.parse(localStorage.getItem('retorno_env_'+REC.id)||'null'); }catch(e){}   // v477: já enviada neste aparelho?
+  var jaSec=(JA&&JA.ts&&(Date.now()-JA.ts)<36*3600*1000)?'<div class="ja-env">'+(JA.parcial?'↩️ Você já enviou uma etapa parcial '+(JA.area?'('+nf.format(JA.area)+' ha) ':'')+'em '+new Date(JA.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'. Esta é a próxima etapa.':'⚠️ A baixa desta recomendação já foi enviada em '+new Date(JA.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'. Só envie de novo se o administrador pedir.')+'</div>':'';
   wrap.innerHTML =
     '<header class="top"><div class="brand"><span class="leaf">🌱</span> Planejamento de Safra 26/27</div>'+
       '<h1>'+(TS?'Baixa do tratamento de sementes':(PL?'Baixa do plantio':'Baixa da aplicação'))+'</h1>'+
@@ -354,7 +357,7 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
     '<div class="talhao"><div class="talhao-top"><span class="talhao-id">'+esc(REC.tn||REC.t||'')+'</span></div>'+
       (REC.c?'<div class="talhao-cult">'+esc(REC.c)+'</div>':'')+
       (chips.length?'<div class="chips">'+chips.map(function(c){return '<span class="chip">'+esc(c)+'</span>';}).join('')+'</div>':'')+
-    '</div>'+ baixaSec + extraSec;
+    '</div>'+ jaSec + baixaSec + extraSec;
   document.querySelectorAll('.sec-n').forEach(function(e,i){ e.textContent=i+1; });
 
   // ---- receita do tanque (tanque FIXO, definido pelo escritório) ----
@@ -452,20 +455,33 @@ p.st{font-size:14.5px;color:var(--ink-soft);max-width:320px;margin:2px 0 0}
         dados.itens.filter(function(x){return x.real>0;}).map(function(x){return '• '+x.produto+': '+nf.format(x.real)+' '+x.un;}).join('\n')+
         (dados.obs?'\nObs: '+dados.obs:'');
       window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
-      done.classList.add('on'); window.scrollTo(0,0); return;
+      enviadoFinal(dados); done.classList.add('on'); window.scrollTo(0,0); return;
     }
     sendBtn.disabled=true; sendBtn.textContent='Enviando…';
     var payload={__retorno:{ id:REC.id, talhao:REC.t, operador:dados.operador, obs:dados.obs, itens:dados.itens, parcial:dados.parcial?1:0, tanques:dados.tanques||0, area:dados.area||0 }};   // v476: etapa parcial
     fetch(REC.u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})
       .then(function(r){ return r.json(); })
       .then(function(j){   // só é "enviada" se a planilha ACEITOU (ocupada / erro = tentar de novo)
-        if(j && +j.ok>0 && !(+j.fail>0)){ done.classList.add('on'); window.scrollTo(0,0); return; }
+        if(j && +j.ok>0 && !(+j.fail>0)){ enviadoFinal(dados); done.classList.add('on'); window.scrollTo(0,0); return; }
         document.getElementById('failMsg').textContent=(j && j.msgs && j.msgs[0]) ? ('A planilha respondeu: '+j.msgs[0]+'. Tente de novo em instantes.') : 'A planilha não confirmou. Tente de novo.';
         fail.classList.add('on'); window.scrollTo(0,0); })
       .catch(function(){ document.getElementById('failMsg').textContent='Verifique a internet e tente de novo.'; fail.classList.add('on'); window.scrollTo(0,0); })
       .then(function(){ sendBtn.disabled=false; sendBtn.textContent=SEND_TXT; });
   });
-  document.getElementById('againOk').addEventListener('click',function(){ done.classList.remove('on'); });
+  // v477: depois de enviada, a página NÃO volta ao formulário — vira o resumo do que foi enviado (evita enviar duas vezes).
+  // "Fechar" tenta fechar a aba; quando o navegador não deixa, fica o resumo.
+  function enviadoFinal(dados){ var agora=new Date(), hora=('0'+agora.getHours()).slice(-2)+':'+('0'+agora.getMinutes()).slice(-2);
+    try{ localStorage.setItem('retorno_env_'+REC.id, JSON.stringify({ts:agora.getTime(), parcial:!!dados.parcial, area:dados.area||0})); }catch(e){}
+    bar.hidden=true; bar.style.display='none';
+    wrap.innerHTML='<header class="top"><div class="brand"><span class="leaf">🌱</span> Planejamento de Safra 26/27</div><h1>Baixa enviada</h1><div class="op">'+esc(REC.tn||REC.t||'')+(REC.op?' · '+esc(REC.op):'')+'</div></header>'+
+      '<section class="sec"><div class="card" style="padding:16px 18px">'+
+        '<div style="font-size:15px;font-weight:700;margin-bottom:6px">✓ Enviada às '+hora+' por '+esc(dados.operador||'')+'</div>'+
+        (dados.parcial?'<div style="color:var(--ink-soft);margin-bottom:10px">Etapa parcial: <b>'+nf.format(dados.area||0)+' ha</b>'+(dados.tanques?' ('+nf.format(dados.tanques)+' tanque(s))':'')+'. A recomendação continua em aberto — quando fizer a próxima parte, abra o QR Code / link de novo.</div>':'<div style="color:var(--ink-soft);margin-bottom:10px">Aplicação completa. O administrador confere e aprova a baixa no estoque.</div>')+
+        '<div class="recipe" style="border-top:none">'+dados.itens.filter(function(x){return x.real>0;}).map(function(x){ return '<div class="rrow"><div><div class="r-prod">'+esc(x.produto)+'</div></div><div class="r-tank"><div class="big" style="color:var(--ink)">'+nf.format(x.real)+'</div><div class="un">'+esc(x.un)+'</div></div><div class="r-tot">plan. '+nf.format(x.plan)+' '+esc(x.un)+'</div></div>'; }).join('')+'</div>'+
+        (dados.obs?'<div style="margin-top:10px;color:var(--ink-soft)">Obs.: '+esc(dados.obs)+'</div>':'')+
+        '<p class="foot" style="margin-top:14px">Esta baixa já foi enviada e não pode ser enviada de novo por aqui. Errou algum valor? Avise o administrador, que corrige no app antes de aprovar.</p>'+
+      '</div></section>'; }
+  document.getElementById('againOk').addEventListener('click',function(){ done.classList.remove('on'); window.scrollTo(0,0); try{ window.close(); }catch(e){} });
   document.getElementById('againFail').addEventListener('click',function(){ fail.classList.remove('on'); });
   }   // montar()
 })();
