@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-476';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-478';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -9620,6 +9620,9 @@ function recomEtapasParaOp(r, final){ if(!r||!r.opKey) return; const rl=realEnsu
   rl.status=completa?'concluido':'parcial'; if(completa&&areaTal>0&&Math.abs(rl.areaFeita-areaTal)<0.005&&rl.etapas.length===1) delete rl.areaFeita;
   if(!rl.data) rl.data=rl.etapas[rl.etapas.length-1].data; rl.app=rl.app||{}; if(!rl.app.operador&&r.retorno&&r.retorno.quem) rl.app.operador=r.retorno.quem;
   rl.saidaPushed=false; stampReal(r.opKey); }
+// v477: depois de uma etapa, o link curto (QR Code) precisa saber a área já feita — regrava RECOM LINKS em segundo plano
+async function recomLinkAtualizar(r){ try{ if(!r||r.status==='aprovada'||!syncUrl()||!recomExecId()) return false; const d=recomPayload(r), sig=JSON.stringify(d); if(r.linkSig===sig&&r.linkOk) return true;
+  const j=await syncPost(syncUrl(), JSON.stringify({__recomLink:{id:r.id, d}})); if(j&&+j.ok>0&&!(+j.fail>0)){ r.linkSig=sig; r.linkOk=true; saveRecom(); return true; } r.linkOk=false; saveRecom(); return false; }catch(e){ return false; } }
 function recomEtapaSaidaId(r, e){ return `${r.id}-e${e.n}`; }
 function recomEtapaBaixa(e){ const b={}; (e&&e.itens||[]).forEach(x=>{ if(x.produto&&+x.real>0) b[x.produto]=(b[x.produto]||0)+(+x.real||0); }); return b; }
 function recomById(id){ return RECOM.registros.find(x=>x.id===id)||null; }
@@ -9844,8 +9847,8 @@ function recomPayload(r){
   if(!tanque && r.opKey){ const rl=realOf(r.opKey); if(rl&&rl.app&&rl.app.tanque!=null&&rl.app.tanque!=='') tanque=+rl.app.tanque||0; }
   const payload={ u:syncUrl(), id:r.id, t:r.talhao, tn:t?tNome(t):'', c:(t?empDe(t):'')||'',
     a:+r.area||0, v:_mmC(r.calda), tk:tanque, al:r.alvo||'', dt:r.data||'', jn:r.janela||'', aj:r.adjuvante||'', cd:r.tipo==='ts'?'':recomCondTxt(r), op:r.opNome||'', es:r.estadio||'',
-    ...(recomEtapas(r).length?{fe:recomAreaFeita(r), et:recomEtapas(r).length+1}:{}),   // v476: continuação de uma baixa parcial
-    it:(r.itens||[]).filter(it=>it.produto).map(it=>({p:it.produto, u:it.un||'', d:+it.dose||0, l:vaiNoTanque(it)?1:0, ...(embDe(it.produto)?{e:embDe(it.produto).tam, eu:embDe(it.produto).un}:{}),
+    ...(recomEtapas(r).length?{fe:recomAreaFeita(r), et:recomEtapas(r).length+1, ej:recomEtapas(r).map(e=>({n:e.n, d:e.ts?_dISO(e.ts):'', q:e.quem||'', a:+e.area||0, t:+e.tanques||0}))}:{}),   // v476/v478: continuação de uma baixa parcial (etapas anteriores)
+    it:(r.itens||[]).filter(it=>it.produto).map((it,ix)=>({p:it.produto, u:it.un||'', d:+it.dose||0, l:vaiNoTanque(it)?1:0, ...(embDe(it.produto)?{e:embDe(it.produto).tam, eu:embDe(it.produto).un}:{}), ...(recomEtapas(r).length&&it.real>0?{x:+it.real}:{}),
       ...((it.sem||(r.tipo!=='ts'&&_isSemente(it)))?{s:1}:{}), ...((r.tipo!=='ts'&&_isTS(it))?{t:1}:{}), ...(+it.ha>0?{h:+(+it.ha).toFixed(2)}:{})})) };
   const pc=(r.tipo!=='ts'&&r.opKey)?plantioCalc(r.opKey):null;
   if(pc){ payload.cd=''; payload.v=0; payload.tk=0;
@@ -9951,7 +9954,7 @@ function applyRetornos(retornos){
       if(parcial || comEtapas){
         r.etapas=recomEtapas(r); const n=r.etapas.length+1;
         r.etapas.push({n, ts, quem:last.operador||'', obs:last.obs||'', tanques:+last.tanques||0, area:+last.area||(parcial?0:recomRestam(r)), parcial:!!parcial, itens:lidos, aprov:null, saidaPushed:false});
-        recomSomaEtapas(r); r.status=parcial?'parcial':'retorno';
+        recomSomaEtapas(r); r.status=parcial?'parcial':'retorno'; r.linkOk=false; if(parcial) setTimeout(()=>recomLinkAtualizar(r),0);   // v477: QR Code passa a abrir na próxima etapa
       } else { lidos.forEach(x=>{ its[x.i].real=x.real; }); r.status='retorno'; }
       r.retorno={quem:last.operador||'', obs:last.obs||'', ts:ts||Date.now()}; r.retornoTs=ts;
       changed=true; });
@@ -13804,7 +13807,7 @@ document.addEventListener('click',e=>{
         pushSaida(r).then(ok=>{ if(ok && location.hash.indexOf('recomendacao')>=0) route({keepScroll:true}); });
       } } }
     else if(a.act==='recomAprovarEtapa'){ const r=recomById(a.id), e=r&&recomEtapas(r).find(x=>+x.n===+a.n); if(r&&e&&!e.aprov){   // v476
-        e.aprov={por:(r.resp||''), ts:Date.now()}; e.saidaPushed=false; r.saidaPushed=false; saveRecom();
+        e.aprov={por:(r.resp||''), ts:Date.now()}; e.saidaPushed=false; r.saidaPushed=false; saveRecom(); setTimeout(()=>recomLinkAtualizar(r),0);   // v477
         if(r.opKey){ recomEtapasParaOp(r); toast(syncUrl()?`Etapa ${e.n} aprovada — baixa no estoque (operação parcial)`:`Etapa ${e.n} aprovada`); pushOpSaida(r.opKey).then(ok=>{ if(ok) route({keepScroll:true}); }); }
         else { toast(syncUrl()?`Etapa ${e.n} aprovada — dando baixa no estoque…`:`Etapa ${e.n} aprovada`); pushSaida(r).then(ok=>{ if(ok && location.hash.indexOf('recomendacao')>=0) route({keepScroll:true}); }); }
         route({keepScroll:true}); } }
