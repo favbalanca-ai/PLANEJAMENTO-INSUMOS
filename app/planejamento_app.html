@@ -3773,7 +3773,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-484';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-485';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -13417,7 +13417,7 @@ function opAplicado(t, key, r){ r=r||realOf(key)||{}; if(r.status==='concluido'|
 function opEtapasInfo(key, r){ r=r||realOf(key)||{}; const recs=recomDaOp(key).filter(x=>x.tipo!=='ts'&&recomNorm(x).status!=='aprovada');
   const recEt=[]; recs.forEach(x=>recomEtapas(x).forEach(e=>recEt.push({r:x,e}))); const pend=recEt.filter(z=>!z.e.aprov), aprov=recEt.filter(z=>z.e.aprov);
   const opEt=(r.etapas||[]).map((e,i)=>({e,i})), espelho=opEt.filter(z=>z.e.recomEtapa!=null), soOp=opEt.filter(z=>z.e.recomEtapa==null||!recEt.some(y=>+y.e.n===+z.e.recomEtapa));   // espelho: veio da recomendação · soOp: só na operação (registrada no Campo ou etapa antiga)
-  const base=opEt.length?opAreaFeita(r):+aprov.reduce((s,z)=>s+(+z.e.area||0),0).toFixed(2);
+  const base=opEt.length?opAreaFeita(r):Math.max(opAreaFeita(r), +aprov.reduce((s,z)=>s+(+z.e.area||0),0).toFixed(2));   // v485: operação parcial feita pelo Campo (sem etapas ainda) também conta
   const feita=+(base+pend.reduce((s,z)=>s+(+z.e.area||0),0)).toFixed(2);
   return {recs, recEt, pend, aprov, opEt, espelho, soOp, feita}; }
 // v484: etapas espelhadas na operação que não existem mais (ou não estão mais aprovadas) na recomendação são descartadas — estado antigo de sincronização/versão
