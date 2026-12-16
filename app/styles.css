@@ -3071,6 +3071,30 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 /* v488: continuação com outro equipamento */
 .rc-cont{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fff4d6;color:#8a5a00;border:1px solid #f0d28a;margin-left:6px;white-space:nowrap}
 
+/* v489: antagonismo × sinergismo por grupo químico */
+.mx-tipo{font-size:10.5px;font-weight:800;padding:1px 7px;border-radius:999px;border:1px solid var(--line);background:#f4f6f8;color:#33474f;white-space:nowrap}
+.mx-tipo-antagonismo{background:#fde7e7;border-color:#f0b3b3;color:#a61b1b}
+.mx-tipo-sinergismo{background:#e3f5e8;border-color:#a9dcb8;color:#1f6b34}
+.mx-tipo-fitotoxicidade{background:#fff2d6;border-color:#f0d28a;color:#8a5a00}
+.mx-tipo-fisico_quimica{background:#e8eef7;border-color:#b9c9e3;color:#2a4a7a}
+.mx-grp{color:var(--muted);font-size:11px;width:100%}
+.mx-pair-sin{border-left-color:#2e7d32;background:#f6fcf7}
+.mx-grupos{display:flex;flex-wrap:wrap;gap:4px 8px;margin:2px 0 6px}
+.mx-grupo{font-size:11.5px;color:#33474f;background:#f4f6f8;border:1px solid var(--line);border-radius:8px;padding:2px 8px}
+.mx-grupo b{color:var(--ink)}
+.mx-as-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mx-as-col{border:1px solid var(--line);border-radius:10px;padding:6px 9px;background:#fff}
+.mx-as-ant{border-top:3px solid var(--red)}
+.mx-as-sin{border-top:3px solid #2e7d32}
+.mx-as-h{font-weight:800;font-size:12px;margin-bottom:4px}
+.mx-as-h small{color:var(--muted);font-weight:600;margin-left:4px}
+.mx-as-row{font-size:12px;padding:4px 0;border-top:1px dashed var(--line)}
+.mx-as-row:first-of-type{border-top:0}
+.mx-as-row small{color:var(--muted)}
+.mx-as-f{color:#33474f;font-size:11.5px;margin-top:1px}
+.mx-as-none{color:var(--muted);font-size:11.5px}
+@media (max-width:720px){ .mx-as-grid{grid-template-columns:1fr} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3658,4 +3682,9 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .px-per label{font-size:9.5px}
   .px-per-d td{font-size:10px}
   .px-it{font-size:9.5px}
+  .mx-grupo{font-size:9.5px}
+  .mx-as-h{font-size:9.5px}
+  .mx-as-row{font-size:9.5px}
+  .mx-as-f{font-size:9.5px}
+  .mx-as-none{font-size:9.5px}
 }

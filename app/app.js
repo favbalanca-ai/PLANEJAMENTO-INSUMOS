@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-488';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-489';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -10292,6 +10292,7 @@ const MIST_JARRA='Faça o teste da jarra antes de misturar no tanque: na propor�
 let mistIaLendo='';
 const MIST_ERRO={};   // v464: último erro do parecer por recomendação/operação (sessão) — mostrado dentro do painel, não só no toast
 // v461/v462: painel redesenhado — veredito da calda inteira, ordem em etapas, avisos por gravidade, histórico em uma linha e parecer da IA por par
+const MIST_TIPO={antagonismo:{lbl:'antagonismo',ico:'🔴'}, sinergismo:{lbl:'sinergismo',ico:'🟢'}, fitotoxicidade:{lbl:'fitotoxicidade',ico:'🌱'}, fisico_quimica:{lbl:'físico-química',ico:'⚗️'}};   // v489
 const MIST_VERED={aprovada:{lbl:'Calda aprovada',sub:'pode misturar normalmente',cls:'mx-v-ok',ico:'✔'}, cuidados:{lbl:'Aprovada com cuidados',sub:'pode misturar seguindo os cuidados listados',cls:'mx-v-cui',ico:'!'}, nao_recomendada:{lbl:'Mistura não recomendada',sub:'aplicar separado ou trocar produto',cls:'mx-v-nao',ico:'✕'}};
 // v465: índices dos itens (com produto) na ordem da IA; null se faltar ou sobrar produto
 function mistOrdemIaIdx(com, ordem){ const ks=com.map(it=>bulaKey(it.produto)), idx=[]; for(const n of (ordem||[])){ const i=ks.indexOf(bulaKey(n)); if(i<0||idx.includes(i)) return null; idx.push(i); } return idx.length===ks.length?idx:null; }
@@ -10333,7 +10334,15 @@ function misturaHtml(r, editable){ const its=(r.itens||[]).filter(it=>it.produto
   else if(!ia) iaBox=`${mistErroHtml(r.id)}<div class="mx-ia mx-ia-empty"><div class="mx-ia-txt"><b>Sem parecer da IA ainda.</b><div class="mut">A IA recebe as fichas das bulas (formulação, ativos, pH, incompatibilidades), as doses, o volume de calda, as regras acima e o histórico. Devolve o veredito da calda inteira, os pontos-chave e o risco de cada par, com o que fazer.</div></div>${iaBtn()}</div>`;
   else {
     const pares=(ia.pares||[]).slice().sort((a,b)=>(['alto','medio','baixo'].indexOf(a.risco))-(['alto','medio','baixo'].indexOf(b.risco))), prob=pares.filter(x=>x.risco!=='baixo'), okp=pares.filter(x=>x.risco==='baixo');
-    const parHtml=x=>`<div class="mx-pair mx-pair-${esc(x.risco)}"><div class="mx-pair-h"><span class="mi-chip ${(MIST_RISCO[x.risco]||{}).cls||''}">${esc((MIST_RISCO[x.risco]||{}).lbl||x.risco)}</span><b>${esc(x.a)}</b><span class="mx-plus">+</span><b>${esc(x.b)}</b></div>${x.motivo?`<div class="mx-pair-m">${esc(x.motivo)}</div>`:''}${x.fazer?`<div class="mx-pair-f">${esc(x.fazer)}</div>`:''}</div>`;
+    const parHtml=x=>`<div class="mx-pair mx-pair-${esc(x.risco)}${x.tipo==='sinergismo'?' mx-pair-sin':''}"><div class="mx-pair-h"><span class="mi-chip ${(MIST_RISCO[x.risco]||{}).cls||''}">${esc((MIST_RISCO[x.risco]||{}).lbl||x.risco)}</span>${MIST_TIPO[x.tipo]?`<span class="mx-tipo mx-tipo-${esc(x.tipo)}">${MIST_TIPO[x.tipo].ico} ${MIST_TIPO[x.tipo].lbl}</span>`:''}<b>${esc(x.a)}</b><span class="mx-plus">+</span><b>${esc(x.b)}</b>${x.grupo?`<small class="mx-grp">${esc(x.grupo)}</small>`:''}</div>${x.motivo?`<div class="mx-pair-m">${esc(x.motivo)}</div>`:''}${x.fazer?`<div class="mx-pair-f">${esc(x.fazer)}</div>`:''}</div>`;
+    // v489: estudo de antagonismo × sinergismo por grupo químico (tipo de cada par + mecanismo de cada produto)
+    const comTipo=pares.some(x=>x.tipo), antag=pares.filter(x=>x.tipo==='antagonismo'||x.tipo==='fitotoxicidade'||x.tipo==='fisico_quimica'), sinerg=pares.filter(x=>x.tipo==='sinergismo');
+    const grupos=(ia.grupos||[]);
+    const asHtml=comTipo||grupos.length?`<div class="mx-ia-sec mx-as"><div class="mx-lbl">Antagonismo × sinergismo <small class="mut">por grupo químico (HRAC / FRAC / IRAC)</small></div>
+      ${grupos.length?`<div class="mx-grupos">${grupos.map(g=>`<span class="mx-grupo"><b>${esc(g.produto)}</b> ${esc(g.grupo)}</span>`).join('')}</div>`:''}
+      <div class="mx-as-grid"><div class="mx-as-col mx-as-ant"><div class="mx-as-h">🔴 Antagonismo / fitotoxicidade <small>${antag.length}</small></div>${antag.length?antag.map(x=>`<div class="mx-as-row"><b>${esc(x.a)}</b> + <b>${esc(x.b)}</b>${x.grupo?` <small>${esc(x.grupo)}</small>`:''}${x.fazer?`<div class="mx-as-f">${esc(x.fazer)}</div>`:''}</div>`).join(''):'<div class="mx-as-none">nenhum par com antagonismo conhecido</div>'}</div>
+      <div class="mx-as-col mx-as-sin"><div class="mx-as-h">🟢 Sinergismo <small>${sinerg.length}</small></div>${sinerg.length?sinerg.map(x=>`<div class="mx-as-row"><b>${esc(x.a)}</b> + <b>${esc(x.b)}</b>${x.grupo?` <small>${esc(x.grupo)}</small>`:''}${x.motivo?`<div class="mx-as-f">${esc(x.motivo)}</div>`:''}</div>`).join(''):'<div class="mx-as-none">nenhum sinergismo apontado</div>'}</div></div></div>`
+      :(ia.veredito?`<div class="mx-ia-sec mut">Este parecer é anterior ao estudo de antagonismo × sinergismo por grupo químico — toque em "Atualizar parecer" (precisa do Code.gs n).</div>`:'');
     const velho=!!(ia.assin&&ia.assin!==mistAssin(its));
     const ordIa=(ia.ordem||[]).map(n=>{ const x=A.itens.find(y=>bulaKey(y.produto)===bulaKey(n)); return {produto:n, tipo:x?x.tipo:''}; });
     const kIa=ordIa.map(x=>bulaKey(x.produto)), kRg=A.ordem.map(x=>bulaKey(x.produto)), kAt=its.map(it=>bulaKey(it.produto));
@@ -10349,6 +10358,7 @@ function misturaHtml(r, editable){ const its=(r.itens||[]).filter(it=>it.produto
       ${velho?`<div class="mx-al mx-al-medio"><span class="mx-al-ico">⚠️</span><div class="mx-al-t">Os produtos mudaram depois deste parecer — peça um novo.</div></div>`:''}
       ${ia.aviso?`<div class="mx-al mx-al-info"><span class="mx-al-ico">ℹ️</span><div class="mx-al-t">${esc(ia.aviso)}</div></div>`:''}
       ${(ia.pontos||[]).length?`<div class="mx-ia-sec"><div class="mx-lbl">Pontos-chave da calda inteira</div><ul class="mx-pontos">${ia.pontos.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:(antigo?`<div class="mx-ia-sec mut">Este parecer é anterior à avaliação da calda inteira — toque em "Atualizar parecer" para ter o veredito e os pontos-chave.</div>`:'')}
+      ${asHtml}
       ${pares.length?`<div class="mx-ia-sec"><div class="mx-lbl">Pares de produtos <small class="mut">${prob.length?`${prob.length} com atenção · `:''}${okp.length} sem problema conhecido</small></div>${prob.length?`<div class="mx-pairs">${prob.map(parHtml).join('')}</div>`:'<div class="mx-hist-ok">Nenhum par com problema conhecido pela IA.</div>'}${okp.length?`<details class="mx-det"><summary>ver os ${okp.length} par${okp.length>1?'es':''} sem problema</summary><div class="mx-pairs">${okp.map(parHtml).join('')}</div></details>`:''}</div>`:''}
       ${ordIa.length?`<div class="mx-ia-sec"><div class="mx-lbl">Ordem de adição (IA) ${ordIaSt}</div>${mistStepsHtml(ordIa)}${difTxt}${ordIaBtn?`<div class="mx-ord-st">${ordIaBtn}</div>`:''}</div>`:''}
       ${(ia.ph||ia.jarra||(ia.avisos||[]).length)?`<div class="mx-ia-sec mx-ia-cond">${ia.ph?`<div><b>pH da calda</b> ${esc(ia.ph)}</div>`:''}${ia.jarra?`<div><b>Teste da jarra</b> ${esc(ia.jarra)}</div>`:''}${(ia.avisos||[]).map(a=>`<div><b>Aviso</b> ${esc(a)}</div>`).join('')}</div>`:''}
@@ -15199,7 +15209,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.12.02-m'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-n'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){

@@ -654,6 +654,17 @@ function assistenteIa_(p){ p = p || {};
 function _astCompacta_(o, prof){ if (prof > 5) return null; if (Array.isArray(o)) return o.slice(0, 6).map(function(x){ return _astCompacta_(x, prof + 1); });
   if (o && typeof o === 'object'){ var out = {}, n = 0; for (var k in o){ if (n++ > 40) break; out[k] = _astCompacta_(o[k], prof + 1); } return out; }
   if (typeof o === 'string') return o.slice(0, 160); return o; }
+// v489 (Code.gs n): regras por GRUPO QUÍMICO (mecanismo de ação) — a IA identifica o grupo de cada ativo (HRAC/FRAC/IRAC) e aplica
+// as regras a TODOS os produtos do grupo, não só ao nome citado. Cada par sai com o TIPO (antagonismo, sinergismo, fitotoxicidade,
+// físico-química ou nenhum) e o grupo envolvido; "grupos" traz o mecanismo de cada produto. O app mostra num quadro próprio.
+var REGRAS_GRUPO_ = ' REGRAS POR GRUPO QUÍMICO: identifique o mecanismo de ação de cada princípio ativo (HRAC para herbicidas, FRAC para fungicidas, IRAC para inseticidas) e aplique as regras abaixo a TODOS os produtos do grupo. ' +
+  'ANTAGONISMO: graminicida inibidor de ACCase (cletodim, haloxifope, quizalofope, setoxidim, fenoxaprope) com auxínico (2,4-D, dicamba), bentazona ou inibidores de PROTOX (fomesafem, lactofem, saflufenacil) perde eficácia no capim — aplicar separado, com alguns dias de intervalo. ' +
+  'ACCase com inibidor de ALS (imazetapir, clorimurom e demais sulfonilureias e imidazolinonas): antagonismo de efeito variável (o ALS trava o crescimento e reduz a translocação do graminicida) — separar 5 a 7 dias, ou dose cheia + adjuvante em capim jovem. ' +
+  'ACCase ou glufosinato com glifosato: possível antagonismo em algumas gramíneas. Glifosato com cátions (Ca, Mg, Fe, Mn, Zn, Cu), fertilizantes foliares com micronutrientes ou água dura: quelatação e perda de efeito — sulfato de amônio, ou aplicar separado. ' +
+  'Fungicidas químicos (multissítios, cúpricos, triazóis) com biológicos (Trichoderma, Bacillus, Beauveria, Metarhizium) e baculovírus: antagonismo — separar. Piretroides e organofosforados em calda com pH acima de 8: hidrólise (perda de efeito). ' +
+  'FITOTOXICIDADE: no milho, sulfonilureias (nicosulfurom e afins) com organofosforados (clorpirifós etc.) queimam a cultura — respeitar o intervalo da bula. Cúpricos em calda ácida; óleo mineral com produtos de alta carga de solvente em calor forte. ' +
+  'SINERGISMO (cite como ponto a favor, sem alarme): triazina (atrazina) com inibidor de HPPD (mesotriona, tembotriona); paraquate com diurom ou atrazina; glifosato com 2,4-D ou saflufenacil em buva; triazol com estrobilurina; carboxamida (SDHI) com estrobilurina e triazol; multissítio (mancozebe, clorotalonil) com sistêmico; piretroide com neonicotinoide; inseticida fisiológico (diflubenzurom) com adulticida. ' +
+  'Em cada par preencha "tipo" (antagonismo | sinergismo | fitotoxicidade | fisico_quimica | nenhum) e "grupo" (os grupos envolvidos, ex.: "ACCase × ALS", "triazol + estrobilurina"). Em "grupos" dê o mecanismo de cada produto (sigla e nome, ex.: "FRAC 3 · triazol (DMI)"). Regra de ouro: na dúvida, recomende separar e fazer o teste da jarra, e nunca afirme que uma mistura é segura só porque não aparece nesta lista. ';
 // payload __misturaIa: { id, cultura, alvo, calda, adjuvante, produtos:[{produto, ativo, classe, formulacao, tipo, ph, conc, grupo, obs, dose, un}], regras:[...], historico }.
 // Devolve { parecer:{ risco, veredito, resumo, pontos:[], jarra, pares:[{a,b,risco,motivo,fazer}], ordem:[produtos], ph, avisos:[], modelo } }. Nada é gravado na planilha:
 // v462 (Code.gs g): a IA avalia a CALDA INTEIRA (veredito + pontos-chave + o que observar no teste da jarra), além dos pares.
@@ -669,9 +680,9 @@ function misturaIa_(p){
   var system = 'Você é engenheiro(a) agrônomo(a) especialista em tecnologia de aplicação e mistura de tanque de defensivos, fertilizantes foliares e adjuvantes no Brasil. Avalie a compatibilidade FÍSICA (floculação, precipitação, separação, espuma, entupimento) e QUÍMICA (hidrólise por pH, degradação, perda de efeito, fitotoxicidade) da calda descrita, usando as fichas das bulas enviadas (formulação, ingredientes ativos, pH ideal, observações de compatibilidade) e o conhecimento técnico. ' +
     'Quando um produto trouxer "fispq" (dados da FISPQ: pH do produto, solubilidade, solventes, materiais incompatíveis, reatividade), use-os como fonte principal para a compatibilidade física e química e cite-os no motivo. ' +
     'Avalie primeiro a CALDA COMPLETA como um conjunto (todos os produtos juntos, nas doses e no volume de calda informados: carga total de formulações, óleo + fungicidas, número de produtos, pH resultante, condições de aplicação), e só depois cada par. ' +
-    'Responda SOMENTE com JSON válido, sem markdown: {"veredito":"aprovada|cuidados|nao_recomendada","risco":"baixo|medio|alto","resumo":"veredito da calda inteira em até 220 caracteres, linguagem simples e direta","pontos":["até 5 pontos-chave da calda inteira (o que pesa a favor e contra), até 140 caracteres cada"],"jarra":"o que observar no teste da jarra desta calda, até 160 caracteres","pares":[{"a":"produto","b":"produto","risco":"baixo|medio|alto","motivo":"até 160 caracteres","fazer":"o que fazer, até 160 caracteres"}],"ordem":["nome de cada produto na ordem de adição no tanque"],"ph":"faixa de pH recomendada para a calda e como corrigir, até 120 caracteres","avisos":["até 3 avisos curtos"]}. ' +
+    'Responda SOMENTE com JSON válido, sem markdown: {"veredito":"aprovada|cuidados|nao_recomendada","risco":"baixo|medio|alto","resumo":"veredito da calda inteira em até 220 caracteres, linguagem simples e direta","pontos":["até 5 pontos-chave da calda inteira (o que pesa a favor e contra), até 140 caracteres cada"],"jarra":"o que observar no teste da jarra desta calda, até 160 caracteres","pares":[{"a":"produto","b":"produto","risco":"baixo|medio|alto","tipo":"antagonismo|sinergismo|fitotoxicidade|fisico_quimica|nenhum","grupo":"grupos envolvidos, até 60 caracteres","motivo":"até 160 caracteres","fazer":"o que fazer, até 160 caracteres"}],"grupos":[{"produto":"nome","grupo":"sigla HRAC/FRAC/IRAC e nome do mecanismo, até 60 caracteres"}],"ordem":["nome de cada produto na ordem de adição no tanque"],"ph":"faixa de pH recomendada para a calda e como corrigir, até 120 caracteres","avisos":["até 3 avisos curtos"]}. ' +
     '"veredito": aprovada = pode misturar normalmente; cuidados = pode misturar seguindo os cuidados listados; nao_recomendada = aplicar separado ou trocar produto. ' +
-    'Use exatamente os nomes de produto recebidos. Inclua em "pares" TODOS os pares; se um par não tem problema conhecido, risco "baixo" com motivo curto. Quando faltar informação (formulação ou ativo desconhecidos), diga isso no motivo e não invente. Não há garantia sem teste da jarra: lembre isso em "avisos".';
+    'Use exatamente os nomes de produto recebidos. Inclua em "pares" TODOS os pares; se um par não tem problema conhecido, risco "baixo" com motivo curto. Quando faltar informação (formulação ou ativo desconhecidos), diga isso no motivo e não invente. Não há garantia sem teste da jarra: lembre isso em "avisos".' + REGRAS_GRUPO_;
   var dados = { cultura:S(p.cultura).slice(0, 60), alvo:S(p.alvo).slice(0, 80), volume_calda_L_ha:N(p.calda), adjuvante_ph_informado:S(p.adjuvante).slice(0, 120), produtos:prods, avisos_das_regras_do_app:(Array.isArray(p.regras) ? p.regras : []).slice(0, 12).map(function(s){ return S(s).slice(0, 240); }), historico_na_fazenda:S(p.historico).slice(0, 300) };
   // v464 (Code.gs i): resposta cresce com o nº de pares (7 produtos = 21 pares) — limite de saída proporcional, JSON cortado é
   // reparado (_jsonRepara_) e, se ainda assim não der, segunda chamada compacta (só pares com risco médio/alto, textos curtos).
@@ -691,7 +702,7 @@ function misturaIa_(p){
   };
   var c1 = chamada(system, maxTok), d = c1.d, aviso = '';
   if (!d){
-    var systemCurto = system.replace('Inclua em "pares" TODOS os pares; se um par não tem problema conhecido, risco "baixo" com motivo curto.', 'Em "pares" liste SÓ os pares com risco medio ou alto (omita os de risco baixo), com "motivo" e "fazer" de até 90 caracteres.');
+    var systemCurto = system.replace('Inclua em "pares" TODOS os pares; se um par não tem problema conhecido, risco "baixo" com motivo curto.', 'Em "pares" liste SÓ os pares com risco medio ou alto ou com sinergismo (omita os demais de risco baixo), com "motivo" e "fazer" de até 90 caracteres.');
     var c2 = chamada(systemCurto, 4000);
     if (!c2.d) return { erro:c1.erro + ' · 2ª tentativa compacta: ' + c2.erro };
     d = c2.d; aviso = 'Calda com muitos produtos: a IA listou só os pares com risco médio ou alto (' + c1.erro + ').';
@@ -705,7 +716,10 @@ function _misturaIaSaneia_(d, nomes){ d = d && typeof d === 'object' ? d : {};
   var norm = function(s){ return S(s).toUpperCase().replace(/\s+/g, ' ').trim(); }, mapa = {}; nomes.forEach(function(n){ mapa[norm(n)] = n; });
   var nome = function(s){ var k = norm(s); if (mapa[k]) return mapa[k]; var hit = nomes.filter(function(n){ return k && (norm(n).indexOf(k) >= 0 || k.indexOf(norm(n)) >= 0); }); return hit.length === 1 ? hit[0] : ''; };
   var risco = function(s){ s = S(s).toLowerCase().replace(/é/g, 'e'); return /alto/.test(s) ? 'alto' : /medio|moderad/.test(s) ? 'medio' : /baixo/.test(s) ? 'baixo' : ''; };
-  var pares = (Array.isArray(d.pares) ? d.pares : []).map(function(x){ x = x || {}; return { a:nome(x.a), b:nome(x.b), risco:risco(x.risco) || 'baixo', motivo:S(x.motivo).slice(0, 200), fazer:S(x.fazer).slice(0, 200) }; }).filter(function(x){ return x.a && x.b && x.a !== x.b; }).slice(0, 28);
+  var tipo = function(s){ s = S(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return /antag/.test(s) ? 'antagonismo' : /sinerg/.test(s) ? 'sinergismo' : /fitot/.test(s) ? 'fitotoxicidade' : /fisic|quimic|incompat/.test(s) ? 'fisico_quimica' : 'nenhum'; };   // v489
+  var pares = (Array.isArray(d.pares) ? d.pares : []).map(function(x){ x = x || {}; return { a:nome(x.a), b:nome(x.b), risco:risco(x.risco) || 'baixo', tipo:tipo(x.tipo), grupo:S(x.grupo).slice(0, 80), motivo:S(x.motivo).slice(0, 200), fazer:S(x.fazer).slice(0, 200) }; }).filter(function(x){ return x.a && x.b && x.a !== x.b; }).slice(0, 28);
+  pares.forEach(function(x){ if (x.tipo === 'sinergismo' && x.risco !== 'baixo') x.risco = 'baixo'; if (x.tipo === 'nenhum' && x.risco === 'alto') x.tipo = 'fisico_quimica'; });   // sinergismo não é risco; risco alto sem tipo = incompatibilidade
+  var grupos = [], gv = {}; (Array.isArray(d.grupos) ? d.grupos : []).forEach(function(g){ g = g || {}; var n = nome(g.produto), t = S(g.grupo).slice(0, 80); if (n && t && !gv[n]){ gv[n] = 1; grupos.push({ produto:n, grupo:t }); } });
   var ordem = [], visto = {}; (Array.isArray(d.ordem) ? d.ordem : []).forEach(function(s){ var n = nome(s); if (n && !visto[n]){ visto[n] = 1; ordem.push(n); } });
   if (ordem.length !== nomes.length) ordem = [];   // ordem incompleta ou com nome estranho: não vale
   var rg = risco(d.risco); if (!rg) rg = pares.some(function(x){ return x.risco === 'alto'; }) ? 'alto' : pares.some(function(x){ return x.risco === 'medio'; }) ? 'medio' : 'baixo';
@@ -714,7 +728,7 @@ function _misturaIaSaneia_(d, nomes){ d = d && typeof d === 'object' ? d : {};
   var vs = S(d.veredito).toLowerCase().replace(/[ãá]/g, 'a').replace(/[õó]/g, 'o');
   var veredito = /nao|separad|reprov/.test(vs) ? 'nao_recomendada' : /cuidado|ressalva|restri|atenc/.test(vs) ? 'cuidados' : /aprov|ok|viavel|normal/.test(vs) ? 'aprovada' : (rg === 'alto' ? 'nao_recomendada' : rg === 'medio' ? 'cuidados' : 'aprovada');
   var pontos = (Array.isArray(d.pontos) ? d.pontos : []).map(function(s){ return S(s).slice(0, 160); }).filter(Boolean).slice(0, 6);
-  return { parecer:{ risco:rg, veredito:veredito, resumo:resumo, pontos:pontos, jarra:S(d.jarra).slice(0, 200), pares:pares, ordem:ordem, ph:S(d.ph).slice(0, 160), avisos:(Array.isArray(d.avisos) ? d.avisos : []).map(function(s){ return S(s).slice(0, 160); }).filter(Boolean).slice(0, 4) } };
+  return { parecer:{ risco:rg, veredito:veredito, resumo:resumo, pontos:pontos, jarra:S(d.jarra).slice(0, 200), pares:pares, grupos:grupos, ordem:ordem, ph:S(d.ph).slice(0, 160), avisos:(Array.isArray(d.avisos) ? d.avisos : []).map(function(s){ return S(s).slice(0, 160); }).filter(Boolean).slice(0, 4) } };
 }
 // ===== v463 (Code.gs h): LER A FISPQ EM PDF COM A IA → dados físico-químicos e de reatividade que pesam na mistura de tanque =====
 // payload __fispqIa: { produto, b64 (PDF escolhido no aparelho) | url (link do Drive já anexado na ficha), nome }.
@@ -3683,7 +3697,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-m';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-n';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
