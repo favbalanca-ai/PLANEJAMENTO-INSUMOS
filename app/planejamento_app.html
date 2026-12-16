@@ -3792,7 +3792,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-486';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-487';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -14695,7 +14695,7 @@ function exportRecomPDFSimples_(r){
       ${temCar?`<td class="num">${it.car?`${esc(it.car)} d`:'—'}</td>`:''}${temReal?`<td class="num">${it.real!=null?`${fmtDose(it.real)} ${esc(it.un||'')}`:''}</td>`:''}</tr>`; });
   if(!its.length) h+=`<tr><td colspan="7">— sem produtos —</td></tr>`;
   h+=`</tbody></table>`;
-  h+=rxUsoHtml(r, its, area);   // v474: quadro simples do uso dos produtos (retorno da baixa)
+  // v487: o quadro "Uso dos produtos" (v474) saiu do PDF — a baixa fica no app e no link do operador
   const notas=[]; if(r.adjuvante) notas.push(`Adjuvante / pH: ${esc(r.adjuvante)}`); if(bulaPhTxt(its)) notas.push(`pH ideal da calda (bula): ${esc(bulaPhTxt(its))}`);
   // v466: o bloco "Compatibilidade da calda" saiu do PDF (a análise fica no app; o WhatsApp continua com o resumo)
   if(notas.length) h+=`<div class="rx-note">${notas.join(' · ')}</div>`;
