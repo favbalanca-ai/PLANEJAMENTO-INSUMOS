@@ -349,6 +349,19 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Antagonismo × sinergismo por grupo químico (v489 · Code.gs 2026.12.02-n)
+
+- `REGRAS_GRUPO_`: regras por mecanismo de ação (HRAC / FRAC / IRAC) anexadas ao prompt de `misturaIa_` — antagonismos
+  (ACCase × auxínico / bentazona / PROTOX / ALS / glifosato; glifosato × cátions e micronutrientes; químico × biológico;
+  piretroide e organofosforado em pH alto), fitotoxicidade (sulfonilureia × organofosforado no milho; cúpricos em calda ácida)
+  e sinergismos (triazol + estrobilurina, SDHI + estrobilurina, atrazina + HPPD, paraquate + diurom, multissítio + sistêmico,
+  piretroide + neonicotinoide). A IA aplica a regra a todos os produtos do grupo, não só ao nome citado.
+- Resposta: cada par ganha `tipo` (antagonismo | sinergismo | fitotoxicidade | fisico_quimica | nenhum) e `grupo`; novo
+  `grupos:[{produto, grupo}]` com o mecanismo de cada produto. `_misturaIaSaneia_` normaliza o tipo, derruba o risco de
+  sinergismo para baixo, marca risco alto sem tipo como físico-química e só aceita grupos de produtos da calda. A segunda
+  chamada compacta (caldas grandes) mantém os pares com sinergismo.
+- Nada muda nas abas. **Cole o arquivo no Apps Script e crie uma Nova versão na implantação em uso.**
+
 ### Baixa parcial (v476 · Code.gs 2026.12.02-m)
 
 - `__retorno` ganha `parcial` (0/1), `tanques` e `area`; `writeRetorno` grava nas colunas 11–13 da RETORNOS APP
