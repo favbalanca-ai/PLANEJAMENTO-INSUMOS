@@ -2035,3 +2035,10 @@ app/
 `data.json` é gerado a partir do workbook. Para regerar após mudar a planilha,
 use o extrator (ver `scripts/` na raiz do repositório) apontando para o
 `PLANEJAMENTO_SAFRA_2627_ORIGINAL.xlsx`.
+
+## Regras de mistura por grupo químico (v489)
+A análise de calda (`mistRegrasPar`) agora olha o **grupo químico** (HRAC/FRAC/IRAC) de cada produto, em
+`MIST_ATIVOS` (ativo → grupo) e `MIST_GRUPO_REGRAS` (regras entre grupos), em `app/app.js`. O AGROFIT não traz o
+código do grupo, então ele sai do **princípio ativo**. Para um ativo novo, acrescente o nome (sem acento) na
+expressão do grupo certo; para uma regra nova, acrescente uma linha em `MIST_GRUPO_REGRAS`
+(`a`, `b`, `nivel`, `tipo`, `conf`, `txt`). Vale para todos os produtos do grupo, nos dois sentidos.

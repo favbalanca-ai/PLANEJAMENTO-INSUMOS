@@ -3796,7 +3796,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-488';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.12.16-489';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -14014,6 +14014,51 @@ function mistInfo(produto){ const p=String(produto||'').trim(), b=bulaDe(p)||{},
     oxidante:!!(fq&&fq.oxidante)||/hipoclorito|permangan|peroxid|clorato|percarbonat/.test(tok), inflamavel:!!(fq&&fq.inflamavel), corrosivo:!!(fq&&fq.corrosivo),
     insoluvel:!!fq&&/insol|pouco sol|praticamente insol/.test(_agNorm(fq.solubilidade||'')), incomp, incompRaw, fqObs:fq?String(fq.obsMistura||''):''};
   return Object.assign({produto:p, classe, ativo, grupo, formTxt, tipo, fonteForm, ph:mistPh(b.ph), phTxt:String(b.ph||''), obs:String(b.obs||''), conc:String(b.conc||''), tok, oleo, bio, semFicha:!bulaTem(b)}, F); }
+// ===== v489: REGRAS POR GRUPO QUÍMICO (mecanismo de ação HRAC / FRAC / IRAC) — antagonismo, sinergismo e fitotoxicidade =====
+// O AGROFIT não traz o código do grupo (o campo "ma" é só sistêmico/contato), então o grupo sai do PRINCÍPIO ATIVO (lista abaixo).
+// Cada regra vale para TODOS os produtos do grupo, inclusive os que forem cadastrados depois. Só informação: nada bloqueia a aplicação.
+// Para incluir um ativo novo, acrescente o nome (sem acento, minúsculo) na expressão do grupo certo.
+const MIST_ATIVOS=[
+  ['HRAC1','graminicida inibidor de ACCase',/cletodim|clethodim|haloxifope|quizalofope|setoxidim|fluazifope|propaquizafope|fenoxaprope|cialofope|clodinafope|tepraloxidim/],
+  ['HRAC2','inibidor de ALS',/imazetapir|imazapique|imazapir|imazamox|imazaquin|clorimurom|nicossulfurom|foramsulfurom|rimsulfurom|mesossulfurom|metsulfurom|iodossulfurom|halossulfurom|tifensulfurom|trifloxissulfurom|bispiribaque|penoxsulam|flumetsulam|diclosulam|cloransulam|sulfometurom|flazassulfurom|pirazossulfurom|azimsulfurom|trissulfurom/],
+  ['HRAC2M','sulfonilureia do milho',/nicossulfurom|foramsulfurom|rimsulfurom|mesossulfurom|iodossulfurom/],
+  ['HRAC4','auxínico',/2,4-d|2\.4-d|2,4 d|dicamba|triclopir|fluroxipir|clopiralida|picloram|aminopiralida|halauxifen|florpirauxifen|\bmcpa\b/],
+  ['HRAC5','inibidor do fotossistema II (triazina)',/atrazina|simazina|ametrina|terbutilazina|metribuzim|hexazinona/],
+  ['HRAC6','inibidor do fotossistema II (bentazona)',/bentazona/],
+  ['HRAC7','inibidor do fotossistema II (ureia)',/diurom|linurom|tebutiurom/],
+  ['HRAC9','glifosato',/glifosato|glyphosate/],
+  ['HRAC10','glufosinato',/glufosinato/],
+  ['HRAC14','inibidor de PROTOX',/fomesafem|lactofem|saflufenacil|flumioxazina|carfentrazona|oxifluorfem|sulfentrazona|piraflufem|tiafenacil|oxadiazona/],
+  ['HRAC22','bipiridílio',/paraquate|diquate/],
+  ['HRAC27','inibidor de HPPD',/mesotriona|tembotriona|topramezona|isoxaflutol/],
+  ['FRAC3','triazol (DMI)',/ciproconazol|tebuconazol|protioconazol|epoxiconazol|difenoconazol|metconazol|flutriafol|tetraconazol|propiconazol|miclobutanil|ipconazol/],
+  ['FRAC7','carboxamida (SDHI)',/benzovindiflupir|fluxapiroxade|bixafem|isopirazam|carboxina|fluopiram|penflufem|pidiflumetofem|inpirfluxam/],
+  ['FRAC11','estrobilurina (QoI)',/azoxistrobina|piraclostrobina|trifloxistrobina|picoxistrobina|fluoxastrobina|kresoxim|metominostrobina|mandestrobina/],
+  ['FRACM','fungicida multissítio',/mancozebe|metiram|propinebe|zinebe|clorotalonil|folpete|captana|oxicloreto de cobre|hidroxido de cobre|sulfato de cobre|oxido cuproso/],
+  ['IRAC1A','carbamato',/metomil|carbaril|tiodicarbe|carbofurano/],
+  ['IRAC1B','organofosforado',/clorpirifos|acefato|metamidofos|dimetoato|profenofos|malationa|triclorfom|etiom|diazinona/],
+  ['IRAC3A','piretroide',/cialotrina|cipermetrina|deltametrina|bifentrina|ciflutrina|esfenvalerato|permetrina|fenpropatrina|etofenproxi/],
+  ['IRAC4A','neonicotinoide',/tiametoxam|imidacloprido|acetamiprido|clotianidina|tiacloprido|dinotefuram/]];
+// nivel: alto/medio/baixo = alerta; info = sinergia ou observação. conf: quão consistente é o efeito.
+const MIST_GRUPO_REGRAS=[
+  {a:['HRAC1'], b:['HRAC4','HRAC6','HRAC14'], nivel:'alto', tipo:'Antagonismo', conf:'alta', txt:'o graminicida perde eficácia no capim quando vai junto com esse latifolicida. Aplique em operações separadas, com alguns dias de intervalo.'},
+  {a:['HRAC1'], b:['HRAC2'], nivel:'medio', tipo:'Antagonismo', conf:'variável', txt:'o inibidor de ALS trava o crescimento do capim e reduz a translocação do graminicida (efeito varia com a espécie, o estádio e o clima). Separe 5 a 7 dias, ou use a dose cheia do graminicida com o adjuvante da bula, em capim novo e sem estresse.'},
+  {a:['HRAC1'], b:['HRAC9'], nivel:'baixo', tipo:'Possível antagonismo', conf:'média', txt:'em algumas gramíneas o glifosato reduz o efeito do graminicida. Use a dose cheia e confira a bula.'},
+  {a:['HRAC9'], b:['HRAC10'], nivel:'baixo', tipo:'Possível antagonismo', conf:'média', txt:'dependendo da espécie, a mistura reduz o controle. Confira a bula.'},
+  {a:['HRAC2M'], b:['IRAC1B'], nivel:'alto', tipo:'Fitotoxicidade', conf:'alta', txt:'no MILHO, sulfonilureia com organofosforado pode queimar a cultura (o milho deixa de metabolizar o herbicida). Respeite o intervalo da bula entre as aplicações.'},
+  {a:['HRAC5'], b:['HRAC27'], nivel:'info', tipo:'Sinergismo', conf:'alta', txt:'triazina com inibidor de HPPD (milho) se reforçam; permite trabalhar com doses menores, conforme a bula.'},
+  {a:['HRAC22'], b:['HRAC5','HRAC7'], nivel:'info', tipo:'Sinergismo', conf:'alta', txt:'o controle fica mais rápido e mais amplo.'},
+  {a:['HRAC9'], b:['HRAC4','HRAC14'], nivel:'info', tipo:'Sinergismo', conf:'média', txt:'reforça o controle de folhas largas difíceis (como a buva). Siga a dose e a ordem da bula.'},
+  {a:['FRAC3'], b:['FRAC11'], nivel:'info', tipo:'Sinergismo', conf:'alta', txt:'ação preventiva e curativa juntas.'},
+  {a:['FRAC7'], b:['FRAC11','FRAC3'], nivel:'info', tipo:'Sinergismo', conf:'alta', txt:'mais um sítio de ação na calda: reforça o controle e ajuda no manejo de resistência.'},
+  {a:['FRACM'], b:['FRAC3','FRAC7','FRAC11'], nivel:'info', tipo:'Sinergismo', conf:'alta', txt:'multissítio com sistêmico reforça o controle (ex.: ferrugem da soja) e protege contra resistência.'},
+  {a:['IRAC3A'], b:['IRAC4A'], nivel:'info', tipo:'Sinergismo', conf:'alta', txt:'choque e residual juntos (muito usado em percevejo).'}];
+function mistGrupos(X){ const t=_agNorm(String(X.ativo||'')+' '+String(X.produto||'')); const out=[]; MIST_ATIVOS.forEach(([cod,lbl,rx])=>{ if(rx.test(t)) out.push(cod); }); return out; }
+function mistGrupoNome(cod){ const g=MIST_ATIVOS.find(x=>x[0]===cod); return g?g[1]:cod; }
+// aplica a tabela a um par de produtos (A, B): vale nos dois sentidos; usa o primeiro grupo de cada lado que casar
+function mistRegrasGrupo(A,B,add){ const GA=mistGrupos(A), GB=mistGrupos(B); if(!GA.length||!GB.length) return; const par=[A.produto,B.produto];
+  MIST_GRUPO_REGRAS.forEach(r=>{ [[A,GA,B,GB],[B,GB,A,GA]].forEach(([X,GX,Y,GY])=>{ const gx=GX.find(c=>r.a.includes(c)), gy=GY.find(c=>r.b.includes(c)); if(!gx||!gy||X===Y) return;
+    const nv=r.nivel; add(nv, `${r.tipo} — ${X.produto} (${mistGrupoNome(gx)}) + ${Y.produto} (${mistGrupoNome(gy)}): ${r.txt}${r.nivel!=='info'&&r.conf?` [confiança ${r.conf}]`:''}`, par); }); }); }
 // regras de um par de produtos (A, B): add(nivel, texto)
 function mistRegrasPar(A,B,add){ const t=(x)=>x.tipo?` (${x.tipo})`:'', par=[A.produto,B.produto];
   const sol=x=>MIST_FORM_RANK[x.tipo]===1, emu=x=>/^(EC|EW|ME)$/.test(x.tipo), susp=x=>MIST_FORM_RANK[x.tipo]===2;
@@ -14058,6 +14103,7 @@ function mistRegrasPar(A,B,add){ const t=(x)=>x.tipo?` (${x.tipo})`:'', par=[A.p
   [[A,B],[B,A]].forEach(([X,Y])=>{ if(X.solvArom&&fung(Y)&&!fung(X)){ const tail=`com ${X.produto} (solvente aromático pela FISPQ): em dia quente aumenta o risco de queima — aplique nas horas frescas e respeite a dose.`; add('medio',`${Y.produto} (fungicida) ${tail}`,par,{key:'solv|'+X.produto, lead:Y.produto, lbl:'fungicidas', tail}); } });
   [[A,B],[B,A]].forEach(([X,Y])=>{ if(X.oxidante&&Y.bio) add('alto',`${X.produto} é oxidante (FISPQ) — mata ${Y.produto} (biológico / inoculante). Aplicar separado.`,par); });
   if(A.inflamavel&&B.inflamavel) add('info',`${A.produto} e ${B.produto} são inflamáveis pela FISPQ: abastecer longe de calor e faísca.`,par);
+  mistRegrasGrupo(A,B,add);   // v489: regras por grupo químico (HRAC / FRAC / IRAC)
 }
 // histórico do módulo Misturas: a combinação toda e cada par (aplicações registradas e eficácia avaliada)
 function mistHistorico(its){ const ks=its.map(it=>bulaKey(it.produto)), L=mistLista(), assin=ks.slice().sort().join(' + '), cont=l=>{ const c={n:l.length, eficaz:0, parcial:0, ineficaz:0}; l.forEach(m=>{ const n=m.aval&&m.aval.nota; if(c[n]!=null) c[n]++; }); return c; };
