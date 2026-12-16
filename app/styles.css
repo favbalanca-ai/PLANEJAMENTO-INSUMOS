@@ -3051,6 +3051,22 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .qrl-aviso{font-size:11.5px;color:var(--warn-ink,#9a6400);margin-top:6px}
 .qrl-foot{flex-wrap:wrap;gap:6px}
 
+/* v486: Insumos dos próximos dias — período livre e quadro por aplicação */
+.px-per{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.px-per label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.px-per input{height:32px;border:1px solid var(--line);border-radius:8px;padding:0 6px;font:inherit;font-size:13px;background:var(--card);color:var(--ink)}
+.classe-filter.px-off .chip-f.on{background:transparent;color:var(--muted);border-color:var(--line)}
+.px-det>summary{list-style:none;cursor:pointer}
+.px-det>summary::-webkit-details-marker{display:none}
+.px-det>summary h2::before{content:'▸ ';color:var(--muted)}
+.px-det[open]>summary h2::before{content:'▾ '}
+.px-per-d td{background:var(--bg);font-size:12.5px;padding:6px 10px}
+.px-its{display:flex;flex-wrap:wrap;gap:2px 12px}
+.px-it{font-size:12px;white-space:normal}
+@media (max-width:720px){ .px-its{flex-direction:column;gap:3px;text-align:left} }
+.px-it small{color:var(--muted)}
+.px-late td:first-child b{color:var(--red)}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3635,4 +3651,7 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .qrl-sub{font-size:10.5px}
   .qrl-txt{font-size:9.5px}
   .qrl-aviso{font-size:9.5px}
+  .px-per label{font-size:9.5px}
+  .px-per-d td{font-size:10px}
+  .px-it{font-size:9.5px}
 }

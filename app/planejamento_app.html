@@ -3068,6 +3068,22 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .qrl-aviso{font-size:11.5px;color:var(--warn-ink,#9a6400);margin-top:6px}
 .qrl-foot{flex-wrap:wrap;gap:6px}
 
+/* v486: Insumos dos próximos dias — período livre e quadro por aplicação */
+.px-per{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.px-per label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.px-per input{height:32px;border:1px solid var(--line);border-radius:8px;padding:0 6px;font:inherit;font-size:13px;background:var(--card);color:var(--ink)}
+.classe-filter.px-off .chip-f.on{background:transparent;color:var(--muted);border-color:var(--line)}
+.px-det>summary{list-style:none;cursor:pointer}
+.px-det>summary::-webkit-details-marker{display:none}
+.px-det>summary h2::before{content:'▸ ';color:var(--muted)}
+.px-det[open]>summary h2::before{content:'▾ '}
+.px-per-d td{background:var(--bg);font-size:12.5px;padding:6px 10px}
+.px-its{display:flex;flex-wrap:wrap;gap:2px 12px}
+.px-it{font-size:12px;white-space:normal}
+@media (max-width:720px){ .px-its{flex-direction:column;gap:3px;text-align:left} }
+.px-it small{color:var(--muted)}
+.px-late td:first-child b{color:var(--red)}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3652,6 +3668,9 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .qrl-sub{font-size:10.5px}
   .qrl-txt{font-size:9.5px}
   .qrl-aviso{font-size:9.5px}
+  .px-per label{font-size:9.5px}
+  .px-per-d td{font-size:10px}
+  .px-it{font-size:9.5px}
 }
 
 </style>
@@ -3773,7 +3792,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-485';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-486';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -5548,6 +5567,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter' && (e.target.id==='l
 document.addEventListener('input',e=>{ if(e.target.id!=='cr-busca') return; cmpBusca=e.target.value; filterComprasReg(); });
 document.addEventListener('input',e=>{ if(e.target.id!=='recom-q') return; RECOM_UI.q=e.target.value; recomAplicaBusca(); });
 document.addEventListener('input',e=>{ if(e.target.dataset&&e.target.dataset.ast==='texto'&&ASSIST){ ASSIST.texto=e.target.value; e.target.style.height='auto'; e.target.style.height=Math.min(120,e.target.scrollHeight)+'px'; return; } const k=e.target.dataset&&e.target.dataset.voz; if(!k||!VOZ) return; if(k==='texto'){ VOZ.texto=e.target.value; const b=document.querySelector('[data-act="vozEntender"]'); if(b) b.disabled=!VOZ.texto.trim(); return; } vozLer(); const pv=document.querySelector('.voz-prev'); if(pv) pv.textContent=vozTextoPadrao(VOZ.c); if(k==='origem'||k==='maq') vozRender(); });   // v421
+document.addEventListener('change',e=>{ if(e.target.id==='prox-de'||e.target.id==='prox-ate'){ const de=(document.getElementById('prox-de')||{}).value||'', ate=(document.getElementById('prox-ate')||{}).value||''; PROX_UI.de=de; PROX_UI.ate=ate||(de?_diaAdd(de,PROX_UI.dias||30):''); if(de&&!ate){ const el=document.getElementById('prox-ate'); if(el) el.value=PROX_UI.ate; } if(PROX_UI.de&&PROX_UI.ate) route({keepScroll:true}); return; } });   // v486
 document.addEventListener('change',e=>{ if(e.target.dataset&&e.target.dataset.vsafra){ vendaSafraSet(e.target.dataset.vsafra, e.target.value); route({keepScroll:true}); return; } if(e.target.id==='cmp-ind'){ RES_UI.cmpInd=e.target.value; route({keepScroll:true}); return; } if(e.target.id==='orc-conta'){ ORC_UI.conta=e.target.value; route({keepScroll:true}); return; } if(e.target.id!=='ps-cmp-sel') return; RES_UI.cmp=e.target.value; route({keepScroll:true}); });   // v418: safra de referência do comparativo · v435: indicador da barra
 // v417: controles do simulador — atualiza o valor, sincroniza o par (barra ↔ caixa) e redesenha só o corpo do painel (sem perder o foco)
 document.addEventListener('input',e=>{ const el=e.target, k=el.dataset&&el.dataset.sim; if(!k) return; const S=RES_UI.sim; let v=parseFloat(String(el.value).replace(',','.')); if(!isFinite(v)) return; S[k]=v;
@@ -8963,24 +8983,27 @@ function comprasFiltradas(base){
 // ===== v436: INSUMOS DOS PRÓXIMOS DIAS — o que as operações previstas (data = plantio previsto + DAE) vão consumir nos
 // próximos 15/30/60 dias, confrontado com o saldo da fazenda, em pedido, a caminho (NF-e a entregar + em trânsito) e o que
 // já está prometido em recomendações pendentes. Calendário do mês com as operações por dia + tabela por produto. =====
-const PROX_UI={dias:30, mes:''};
+const PROX_UI={dias:30, mes:'', de:'', ate:''};   // v486: de/até = período livre (vazio = hoje + dias)
 function proxMes(){ if(!PROX_UI.mes) PROX_UI.mes=_hojeISO().slice(0,7); return PROX_UI.mes; }
 // eventos = operações não encerradas com data prevista até o fim da janela (atrasadas entram, marcadas); itens = dose × área que falta fazer
-function proxEventos(dias){ const hoje=_hojeISO(), fim=_diaAdd(hoje, dias), hj=new Date(hoje+'T00:00:00'), out=[];
+// v486: janela da tela — período livre (de/até) ou hoje + N dias
+function proxJanela(){ const hoje=_hojeISO(); if(_isISO(PROX_UI.de)&&_isISO(PROX_UI.ate)&&PROX_UI.de<=PROX_UI.ate) return {de:PROX_UI.de, ate:PROX_UI.ate, livre:true}; return {de:hoje, ate:_diaAdd(hoje, PROX_UI.dias||30), livre:false}; }
+function proxEventos(dias, jan){ const hoje=_hojeISO(), ini=jan?jan.de:hoje, fim=jan?jan.ate:_diaAdd(hoje, dias), hj=new Date(hoje+'T00:00:00'), out=[];
   fazTalhoes().forEach(t=>{ campoOpsDoTalhao(t).forEach(o=>{ const r=realOf(o.key); if(opEncerrada(r)) return; const dp=opDataPlan(t.id,o.tagoi,o.op.dap); if(!dp || dp>fim) return;
+    if(dp<ini && ini>hoje) return;   // período que começa no futuro: só o que cai nele (janela a partir de hoje inclui as atrasadas)
     let area=opAreaDe(t,r); try{ area=Math.max(0, area-(opAreaFeita(r)||0)); }catch(e){}
     const itens=o.items.filter(it=>it.produto && +it.dose>0 && !/^M[ÁA]QUINA/i.test(String((PROD[it.produto]||{}).classe||''))).map(it=>({produto:it.produto, qtd:(+it.dose||0)*area, un:(PROD[it.produto]||{}).un||it.un||''})).filter(x=>x.qtd>0);
     if(!itens.length) return; const dd=Math.round((new Date(dp+'T00:00:00')-hj)/86400000);
     out.push({data:dp, dd, atras:dd<0 && !(r&&r.status==='andamento'), and:!!(r&&r.status==='andamento'), t, talNome:tNome(t), op:o.op.nome||('Operação '+(o.oi+1)), seq:o.seq, key:o.key, area, itens}); }); });
   return out.sort((a,b)=>a.data.localeCompare(b.data)||a.talNome.localeCompare(b.talNome,'pt')); }
-function proxCalc(dias){ const ev=proxEventos(dias), por={};
+function proxCalc(dias, jan){ const ev=proxEventos(dias, jan), por={};
   ev.forEach(e=>e.itens.forEach(it=>{ const x=por[it.produto]||(por[it.produto]={produto:it.produto, classe:(PROD[it.produto]||{}).classe||'', un:it.un, nec:0, nOps:0, prox:null}); x.nec+=it.qtd; x.nOps++; if(!x.prox||e.data<x.prox.data) x.prox=e; }));
   const rows=Object.values(por).map(x=>{ const ne=nfeEstadosDe(x.produto), saldo=saldoEstoqueDe(x.produto,''), ped=pedidoDe(x.produto)||0, caminho=(ne.aEntregar||0)+(ne.emTransito||0); let comp=0; try{ comp=recomComprometido(x.produto)||0; }catch(e){}
     const falta=Math.max(0, x.nec+comp-saldo-ped-caminho), faltaFaz=Math.max(0, x.nec-Math.max(0,saldo-comp)), preco=precoDe(x.produto)||0;
     return Object.assign(x, {saldo, ped, caminho, aEntregar:ne.aEntregar||0, emTransito:ne.emTransito||0, comp, falta, faltaFaz, valorFalta:falta*preco, st:falta>0?'falta':(faltaFaz>0?'caminho':'ok')}); })
     .sort((a,b)=>(b.falta-a.falta)||(b.faltaFaz-a.faltaFaz)||(b.nec*(precoDe(b.produto)||0))-(a.nec*(precoDe(a.produto)||0)));
-  return {ev, rows, dias, nProd:rows.length, nOk:rows.filter(r=>r.st==='ok').length, nCaminho:rows.filter(r=>r.st==='caminho').length, nFalta:rows.filter(r=>r.st==='falta').length, valorFalta:rows.reduce((s,r)=>s+r.valorFalta,0), nOps:ev.length, nAtras:ev.filter(e=>e.atras).length, semData:fazTalhoes().filter(t=>campoOpsDoTalhao(t).some(o=>!opEncerrada(realOf(o.key)) && !opDataPlan(t.id,o.tagoi,o.op.dap))).length}; }
-V.proximos = function(){ const D=PROX_UI.dias, C=proxCalc(D), hoje=_hojeISO(), fim=_diaAdd(hoje,D);
+  return {ev, rows, dias, jan, nProd:rows.length, nOk:rows.filter(r=>r.st==='ok').length, nCaminho:rows.filter(r=>r.st==='caminho').length, nFalta:rows.filter(r=>r.st==='falta').length, valorFalta:rows.reduce((s,r)=>s+r.valorFalta,0), nOps:ev.length, nAtras:ev.filter(e=>e.atras).length, semData:fazTalhoes().filter(t=>campoOpsDoTalhao(t).some(o=>!opEncerrada(realOf(o.key)) && !opDataPlan(t.id,o.tagoi,o.op.dap))).length}; }
+V.proximos = function(){ const D=PROX_UI.dias, J=proxJanela(), C=proxCalc(D, J), hoje=_hojeISO(), fim=J.ate;
   const chip=(d)=>`<button class="chip-f${D===d?' on':''}" data-act="proxDias" data-d="${d}">${d} dias</button>`;
   const kpi=(cls,l,v,sub)=>`<div class="kpi${cls?' '+cls:''}"><div class="k-label">${l}</div><div class="k-value">${v}</div><div class="k-sub">${sub||''}</div></div>`;
   const kpis=`<div class="kpi-grid">${kpi('accent','Produtos a utilizar',C.nProd,`${C.nOps} operação(ões) até ${fmtDataBR(fim)}${C.nAtras?` · <span style="color:var(--red)">${C.nAtras} atrasada(s)</span>`:''}`)}${kpi('','Com saldo na fazenda',C.nOk,'saldo cobre o período')}${kpi('','Dependem do que está a caminho',C.nCaminho,'em pedido, a entregar ou em trânsito')}${kpi(C.nFalta?'warn':'','Faltam comprar',C.nFalta,C.nFalta?`${brl0(C.valorFalta)} a preço de referência`:'nada faltando 🎉')}</div>`;
@@ -9001,7 +9024,37 @@ V.proximos = function(){ const D=PROX_UI.dias, C=proxCalc(D), hoje=_hojeISO(), f
     <div class="table-wrap"><table class="cards-sm rel-uso-t px-tbl"><thead><tr><th>Produto</th><th class="num">Necessidade</th><th class="num">Saldo</th><th class="num c-more">Em pedido</th><th class="num c-more">A caminho</th><th class="num c-more">Em recomendações</th><th class="num">Falta</th><th>Situação</th><th class="c-more">Próxima</th></tr></thead>
       <tbody>${C.rows.map(r=>`<tr class="px-${r.st}"><td class="c-full"><b>${esc(r.produto)}</b>${r.classe?` <span class="classe-tag">${esc(r.classe)}</span>`:''}</td><td class="num" data-th="Necessidade"><b>${fmtDose(r.nec)}</b> ${esc(r.un)}<br><small class="mut">${r.nOps} op.</small></td><td class="num" data-th="Saldo"><span class="${r.saldo<r.nec?'est-saldo neg':''}">${fmtDose(r.saldo)}</span></td><td class="num c-more" data-th="Em pedido">${r.ped?fmtDose(r.ped):'·'}</td><td class="num c-more" data-th="A caminho" title="a entregar ${fmtDose(r.aEntregar)} · em trânsito ${fmtDose(r.emTransito)}">${r.caminho?fmtDose(r.caminho):'·'}</td><td class="num c-more" data-th="Em recomendações" title="prometido em recomendações enviadas, ainda não aprovadas">${r.comp?fmtDose(r.comp):'·'}</td><td class="num" data-th="Falta">${r.falta>0?`<b style="color:var(--red)">${fmtDose(r.falta)}</b>`:'·'}</td><td data-th="Situação">${stTxt[r.st]}</td><td class="c-more" data-th="Próxima">${r.prox?`${_dtBRc(r.prox.data).slice(0,5)} · ${esc(r.prox.talNome)}`:'—'}</td></tr>`).join('')}</tbody></table></div>
     <p class="mut ps-nota">Necessidade = dose × área que falta fazer, nas operações previstas até ${fmtDataBR(fim)} (atrasadas incluídas). Falta = necessidade + recomendações pendentes − saldo − em pedido − a caminho. "Depende do que está a caminho": o saldo de hoje não cobre, mas pedido/NF-e cobrem. Preços da falta a referência (Planejar).</p></div>`:'';
-  return `<div class="toolbar"><div class="classe-filter">${chip(15)}${chip(30)}${chip(60)}</div><div class="spacer"></div><span class="badge badge-muted">Operações previstas pelo plantio previsto + DAE de cada talhão${C.semData?` · <span style="color:var(--amber)">${C.semData} talhão(ões) sem data prevista</span>`:''}</span></div>${kpis}${cal}${ag}${tab}`; };
+  const per=`<div class="px-per"><label>De<input type="date" id="prox-de" value="${esc(J.livre?J.de:'')}"></label><label>Até<input type="date" id="prox-ate" value="${esc(J.livre?J.ate:'')}"></label>${J.livre?`<button class="btn btn-ghost btn-sm" data-act="proxLimpar" title="Volta para hoje + dias">✕</button>`:''}</div>`;   // v486
+  return `<div class="toolbar"><div class="classe-filter${J.livre?' px-off':''}">${chip(15)}${chip(30)}${chip(60)}</div>${per}<button class="btn btn-outline btn-sm" data-act="proxPdf" title="Demanda de insumos do período, por aplicação e talhão">📄 Relatório PDF</button><div class="spacer"></div><span class="badge badge-muted">Operações previstas pelo plantio previsto + DAE de cada talhão${C.semData?` · <span style="color:var(--amber)">${C.semData} talhão(ões) sem data prevista</span>`:''}</span></div>${kpis}${cal}${ag}${proxPeriodoHtml(C)}${tab}`; };
+// v486: quadro "Por aplicação e talhão" — cada operação prevista no período com seus insumos (dose × área que falta)
+function proxPeriodoHtml(C){ if(!C.ev.length) return '';
+  const J=C.jan||proxJanela(); let dia=null, rows='';
+  C.ev.forEach(e=>{ if(e.data!==dia){ dia=e.data; const n=C.ev.filter(x=>x.data===dia); rows+=`<tr class="px-per-d"><td colspan="4"><b>${_dtBRc(dia)}</b> <small class="mut">· ${n.length} aplicação(ões) · ${nf2.format(n.reduce((s,x)=>s+x.area,0))} ha</small></td></tr>`; }
+    rows+=`<tr class="${e.atras?'px-late':''}"><td class="c-full"><b>${esc(e.talNome)}</b><br><small class="mut">${esc(e.op)}${e.atras?` · <span style="color:var(--red)">atrasada ${-e.dd} d</span>`:(e.and?' · em andamento':'')}</small></td><td class="num" data-th="Área">${num(e.area)} ha</td><td colspan="2" data-th="Insumos"><div class="px-its">${e.itens.map(it=>`<span class="px-it">${esc(it.produto)} <b>${fmtDose(it.qtd)}</b> ${esc(it.un)}<small> (${fmtDose(it.qtd/(e.area||1))}/ha)</small></span>`).join('')}</div></td></tr>`; });
+  return `<details class="panel px-det"><summary class="panel-head"><h2>Por aplicação e talhão</h2><span class="sub">${C.ev.length} operação(ões) de ${_dtBRc(J.de)} a ${_dtBRc(J.ate)} · insumo = dose × área que falta</span></summary>
+    <div class="table-wrap"><table class="cards-sm px-per-t"><thead><tr><th>Talhão · aplicação</th><th class="num">Área</th><th colspan="2">Insumos (quantidade · dose/ha)</th></tr></thead><tbody>${rows}</tbody></table></div></details>`; }
+// v486: relatório PDF — demanda de insumos no período, por aplicação e talhão + resumo por produto e por talhão
+function exportProximosPDF(){ const J=proxJanela(), C=proxCalc(PROX_UI.dias, J); if(!C.ev.length){ toast('Nenhuma operação prevista no período'); return; }
+  pdfRelatorio(proxPdfHtml(J, C), `demanda_${J.de.replace(/-/g,'')}_${J.ate.replace(/-/g,'')}.pdf`, 'Demanda de insumos do período'); }
+function proxPdfHtml(J, C){ const fazs=fazendasLista(), fazTxt=(oqFaz&&fazs.length>1)?fazendaNome(oqFaz):'';
+  const areaTot=C.ev.reduce((s,e)=>s+e.area,0), tals=new Set(C.ev.map(e=>e.t.id));
+  let html=`<div class="pdf-head"><h1>Demanda de insumos — ${_dtBRc(J.de)} a ${_dtBRc(J.ate)}</h1><div class="meta">Por aplicação e talhão · ${C.ev.length} operação(ões) previstas em ${tals.size} talhão(ões) · ${nf2.format(areaTot)} ha a aplicar${fazTxt?' · '+esc(fazTxt):''} · gerado em ${fmtDataBR(_hojeISO())}</div></div>`;
+  let dia=null;
+  C.ev.forEach(e=>{ if(e.data!==dia){ dia=e.data; const n=C.ev.filter(x=>x.data===dia); html+=`<h2>${_dtBRc(dia)} <span class="mut2">— ${n.length} aplicação(ões) · ${nf2.format(n.reduce((s,x)=>s+x.area,0))} ha</span></h2>`; }
+    html+=`<section class="rel-ap-pdf"><table class="pdf-kv"><tr><td><small>Talhão</small><b>${esc(e.talNome)}</b></td><td><small>Aplicação</small><b>${esc(e.op)}</b>${e.seq==='safrinha'?' (2ª safra)':''}</td><td><small>Cultura</small>${esc(empDe(e.t)||'—')}</td><td><small>Área a aplicar</small><b>${num(e.area)} ha</b></td><td><small>Situação</small>${e.atras?`<b style="color:#a61b1b">atrasada ${-e.dd} d</b>`:(e.and?'em andamento':'prevista')}</td></tr></table>
+      <table class="pdf-ops"><colgroup><col style="width:46%"><col style="width:18%"><col style="width:10%"><col style="width:12%"><col style="width:14%"></colgroup>
+        <thead><tr><th>Insumo</th><th>Classe</th><th>Un.</th><th class="num">Dose/ha</th><th class="num">Quantidade</th></tr></thead>
+        <tbody>${e.itens.map(it=>`<tr><td>${esc(it.produto)}</td><td>${esc((PROD[it.produto]||{}).classe||'—')}</td><td>${esc(it.un||'—')}</td><td class="num">${fmtDose(it.qtd/(e.area||1))}</td><td class="num"><b>${fmtTot(it.qtd)}</b> ${esc(it.un)}</td></tr>`).join('')}</tbody></table></section>`; });
+  const stTxt={ok:'saldo cobre', caminho:'depende do que está a caminho', falta:'COMPRAR'};
+  html+=`<section class="pb"></section><h2>Resumo por produto no período</h2><table class="pdf-ops"><colgroup><col style="width:34%"><col style="width:9%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:13%"></colgroup>
+    <thead><tr><th>Produto</th><th class="num">Aplic.</th><th class="num">Necessidade</th><th class="num">Saldo</th><th class="num">Pedido + a caminho</th><th class="num">Falta</th><th>Situação</th></tr></thead>
+    <tbody>${C.rows.map(r=>`<tr><td><b>${esc(r.produto)}</b>${r.classe?` <small>· ${esc(r.classe)}</small>`:''}</td><td class="num">${r.nOps}</td><td class="num"><b>${fmtTot(r.nec)}</b> ${esc(r.un)}</td><td class="num">${fmtTot(r.saldo)}</td><td class="num">${fmtTot(r.ped+r.caminho)}</td><td class="num">${r.falta>0?`<b style="color:#a61b1b">${fmtTot(r.falta)}</b>`:'—'}</td><td>${stTxt[r.st]||''}</td></tr>`).join('')}</tbody></table>
+    <div class="meta">Necessidade = dose × área que falta aplicar nas operações do período. Falta = necessidade + recomendações pendentes − saldo − em pedido − a caminho.</div>`;
+  const porTal={}; C.ev.forEach(e=>{ const x=porTal[e.t.id]||(porTal[e.t.id]={nome:e.talNome, area:0, n:0, ops:[]}); x.area+=e.area; x.n++; x.ops.push(e.op); });
+  html+=`<h2>Resumo por talhão</h2><table class="pdf-ops"><colgroup><col style="width:30%"><col style="width:12%"><col style="width:14%"><col style="width:44%"></colgroup><thead><tr><th>Talhão</th><th class="num">Aplicações</th><th class="num">Área a aplicar</th><th>Operações</th></tr></thead>
+    <tbody>${Object.values(porTal).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')).map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td class="num">${x.n}</td><td class="num">${nf2.format(x.area)} ha</td><td>${esc(x.ops.join(' · '))}</td></tr>`).join('')}</tbody></table>`;
+  html+=`<div class="pdf-foot">${C.ev.length} aplicações · ${nf2.format(areaTot)} ha · ${C.rows.length} produtos · operações previstas pelo plantio previsto + DAE de cada talhão (atrasadas incluídas quando o período começa hoje).</div>`;
+  return html; }
 V.compras = function(){
   const sel=comprasEmpSel, tsel=comprasTalSel;
   const emps=empList().filter(e=>e&&e!=='—');
@@ -17900,7 +17953,9 @@ document.addEventListener('click',e=>{
     else if(a.act==='tarImport'){ const n=importarOperacoes(); route(); toast(n?`${n} operação(ões) importada(s) como tarefa`:'Nenhuma operação nova para importar'); }
     else if(a.act==='agToggle'){ const t=TAREFAS.tarefas.find(x=>x.id===a.id); if(t && !t.opKey){ t.status=(t.status==='concluida')?'afazer':'concluida'; t._u=tsAgora(); saveTarefas(); route({keepScroll:true}); } }
     else if(a.act==='calEv'){ const t=TAREFAS.tarefas.find(x=>x.id===a.id); if(t){ if(t.opKey){ location.hash='#/campo'; } else { tarefaDraft={...t}; location.hash='#/tarefas'; } } }
-    else if(a.act==='proxDias'){ PROX_UI.dias=+a.d||30; route({keepScroll:true}); }   // v436
+    else if(a.act==='proxDias'){ PROX_UI.dias=+a.d||30; PROX_UI.de=''; PROX_UI.ate=''; route({keepScroll:true}); }   // v436
+    else if(a.act==='proxLimpar'){ PROX_UI.de=''; PROX_UI.ate=''; route({keepScroll:true}); }   // v486
+    else if(a.act==='proxPdf'){ exportProximosPDF(); return; }
     else if(a.act==='proxPrev'||a.act==='proxNext'){ const Y=+proxMes().split('-')[0], M=+proxMes().split('-')[1]; const d=new Date(Y,M-1+(a.act==='proxNext'?1:-1),1); PROX_UI.mes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); route({keepScroll:true}); }
     else if(a.act==='proxHoje'){ PROX_UI.mes=''; route({keepScroll:true}); }
     else if(a.act==='calPrev'||a.act==='calNext'){ const Y=+calMesAtual().split('-')[0], M=+calMesAtual().split('-')[1]; const d=new Date(Y,M-1+(a.act==='calNext'?1:-1),1); calMes=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); route({keepScroll:true}); }
