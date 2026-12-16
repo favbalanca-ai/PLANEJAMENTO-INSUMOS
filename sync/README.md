@@ -1276,3 +1276,10 @@ tinha a fórmula de busca na aba PREÇOS, "Publicar preços" nunca mudava o núm
   (`MOD_DADOS`) e em `APP_TODAS_`.
 - A aba entra na lista de abas KEY|JSON garantidas/renomeadas junto com MOVIMENTOS APP e RECOM LINKS.
 - O app aplica `recom_app` antes de `retornos`, para o retorno do operador casar com a recomendação em qualquer aparelho.
+
+### Regras por grupo químico no parecer da IA (v489)
+- O prompt de `misturaIa_` ganhou o bloco `REGRAS_GRUPO_`: a IA identifica o mecanismo de ação de cada ativo
+  (HRAC / FRAC / IRAC) e aplica antagonismo, sinergismo e fitotoxicidade a todos os produtos do grupo
+  (ex.: graminicida ACCase com auxínico, bentazona, PROTOX ou ALS; sulfonilureia + organofosforado no milho).
+- Formato da resposta **não mudou** (veredito, pares, ordem); o "motivo" do par agora diz o tipo e o grupo.
+- Depois de mudar o `Code.gs`: colar no Apps Script e criar **Nova versão** em Implantar → Gerenciar implantações.
