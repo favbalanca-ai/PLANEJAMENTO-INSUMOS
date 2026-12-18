@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-489';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-490';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -9798,7 +9798,7 @@ const RECOM_TIPOS=['Terrestre','Drone','Avião','Pivô Central','Gotejo','Fertir
 // situação da recomendação para os contadores da visão geral: pendente (aguarda retorno/aprovação), atrasada (data passou e não aprovada), agendada (data de hoje em diante)
 function recomSit(r){ const hj=_hojeISO(), d=String(r.data||'').slice(0,10), s=r.status||'rascunho';
   return { aprovada:s==='aprovada', pendente:(s==='enviada'||s==='retorno'), atrasada:(s!=='aprovada' && !!d && d<hj), agendada:(s!=='aprovada' && (!d || d>=hj)) }; }
-let RECOM_UI={f:'total', o:'', q:'', aberto:{}, sim:'', mist:{}};   // v412: o = filtro por origem ('' = todas)   // filtro (chip), busca e cartões expandidos da visão geral — só na memória · v349: sim = "id|i" do item com a lista de similares aberta · v357: mist = análise de mistura aberta por recomendação
+let RECOM_UI={f:'total', o:'', q:'', aberto:{}, sim:'', mist:{}, vista:(function(){ try{ return localStorage.getItem('planejamento_recom_vista')||'cards'; }catch(e){ return 'cards'; } })()};   // v490: vista = cards | lista   // v412: o = filtro por origem ('' = todas)   // filtro (chip), busca e cartões expandidos da visão geral — só na memória · v349: sim = "id|i" do item com a lista de similares aberta · v357: mist = análise de mistura aberta por recomendação
 // cartão aberto? rascunho (em edição) e retorno recebido (pede aprovação) sempre; os outros só depois de tocar no cabeçalho
 function recomAberto(r){ return r.status==='rascunho' || r.status==='retorno' || !!RECOM_UI.aberto[r.id]; }
 function recomFiltra(regs){ const f=RECOM_UI.f, o=RECOM_UI.o; if(o) regs=regs.filter(r=>recomOrigem(r)===o); if(f==='total') return regs; return regs.filter(r=>{ const st=recomSit(r); return f==='aprovada'?st.aprovada:f==='pendente'?st.pendente:f==='atrasada'?st.atrasada:f==='agendada'?st.agendada:true; }); }
@@ -10547,6 +10547,15 @@ function recomCard(r,t){
       ${t&&!editable?`<span class="rc-tal">📍 ${esc(tNome(t))}</span>`:''}${(r.nome||r.opNome)?`<span class="rc-op">${esc(r.nome||r.opNome)}</span>`:''}<span class="spacer"></span>
       <span class="mut rc-data${sit.atrasada?' rc-atras':''}" style="font-size:11px">${sit.atrasada?'⚠️ ':''}${esc(fmtData(r.data))}</span><span class="rc-chev">▾</span></div>
     <div class="rc-resumo mut" data-act="recomToggle" data-id="${esc(r.id)}">${esc(resumo)}</div>
+    ${(()=>{   // v490: card compacto (vista em cards): talhão, aplicação, data, área, produtos, situação e ações principais
+      const prods=its.filter(i=>i.produto), fe=recomEtapas(r).length?recomAreaFeita(r):0, pend=recomEtapasPend(r).length;
+      const stl=[ r.status==='parcial'?`◔ ${num(fe)} de ${num(area)} ha${pend?' · etapa aguardando aprovação':''}`:'', r.status==='retorno'?'🔔 retorno aguardando aprovação':'', r.contDe?`🔁 continuação${r.contDe.maq?' · antes: '+esc(r.contDe.maq):''}`:'', r.continuadaPor?`🔁 continuada → ${esc(r.continuadaPor)}`:'' ].filter(Boolean);
+      return `<div class="rc-mini" data-act="recomToggle" data-id="${esc(r.id)}">
+        <div class="rc-mini-t">${t?`<b>📍 ${esc(tNome(t))}</b>`:''}${(r.nome||r.opNome)?`<span>${esc(r.nome||r.opNome)}</span>`:''}</div>
+        <div class="rc-mini-m">${area?`<span>${num(area)} ha</span>`:''}${r.cultura?`<span>${esc(r.cultura)}</span>`:''}${r.alvo?`<span>🎯 ${esc(r.alvo)}</span>`:''}${r.maquina?`<span>🚜 ${esc(r.maquina)}</span>`:''}</div>
+        <div class="rc-mini-p">${prods.length?prods.slice(0,3).map(i=>`<span class="rc-mini-pr">${esc(i.produto)}${+i.dose?` <small>${fmtDose(i.dose)} ${esc(i.un||'')}</small>`:''}</span>`).join('')+(prods.length>3?`<span class="rc-mini-pr rc-mini-mais">+${prods.length-3}</span>`:''):'<span class="mut">sem produtos</span>'}</div>
+        ${stl.length?`<div class="rc-mini-s">${stl.join(' · ')}</div>`:''}
+        ${actions?`<div class="rc-mini-a">${actions}</div>`:''}</div>`; })()}
     <div class="rc-body">
     ${editable&&t?`<div class="rc-tal-ed">📍 <b>${esc(tNome(t))}</b> · ${esc(empDe(t)||'—')} · ${num(areaDe(t))} ha${r.opNome?` · ${esc(r.opNome)}`:''}</div>`:''}
     ${recomOrigemEdHtml(r, r.status!=='aprovada')}
@@ -11008,7 +11017,7 @@ V.recomendacao=function(arg){
   const chip=(k,lbl,cls)=>`<button class="rcv-chip${RECOM_UI.f===k?' on':''}" data-act="recomFiltro" data-f="${k}"><b class="${cls}">${cnt[k]}</b> ${lbl}</button>`;
   const ativas=regs.filter(r=>r.status!=='aprovada'), fins=regs.filter(r=>r.status==='aprovada').sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.ts||0)-(a.ts||0));
   const cards=ativas.map(r=>recomCard(r,findTalhao(r.talhao))).join('')
-    +(fins.length?`<details class="rcv-fin"${RECOM_UI.f==='aprovada'?' open':''}><summary><span class="rcv-fin-t">✅ Finalizadas</span> <b>${fins.length}</b> <small class="mut">aplicações aprovadas, já no histórico do talhão</small></summary><div class="recom-list rcv-list">${fins.map(r=>recomCard(r,findTalhao(r.talhao))).join('')}</div></details>`:'');
+    +(fins.length?`<details class="rcv-fin"${RECOM_UI.f==='aprovada'?' open':''}><summary><span class="rcv-fin-t">✅ Finalizadas</span> <b>${fins.length}</b> <small class="mut">aplicações aprovadas, já no histórico do talhão</small></summary><div class="recom-list rcv-list${RECOM_UI.vista==='lista'?'':' rcv-grid'}">${fins.map(r=>recomCard(r,findTalhao(r.talhao))).join('')}</div></details>`:'');
   return `${prodDatalist()}<datalist id="monit-alvos">${MONIT_ALVOS.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
   <div class="camp-top">${fazSelectHtml('faz-camp')}<div class="camp-sel" style="flex:1"><label>Talhão</label><select class="sel" id="recom-talhao">${tOpt}</select></div>
     ${syncUrl()?`<button class="btn btn-outline btn-sm" data-act="recomBuscar" title="Buscar as baixas enviadas pelos operadores">🔄 Buscar retornos</button>`:''}</div>
@@ -11017,8 +11026,8 @@ V.recomendacao=function(arg){
   ${(()=>{ const co={}; base.forEach(r=>{ const k=recomOrigem(r); co[k]=(co[k]||0)+1; }); const ks=Object.keys(RECOM_ORIG).concat(['ts']).filter(k=>co[k]); if(ks.length<2&&!RECOM_UI.o) return '';   // v412: só quando há mais de uma origem
     const och=(k,ico,lbl)=>`<button class="rcv-chip rcv-ochip${RECOM_UI.o===k?' on':''}" data-act="recomOrigF" data-k="${k}">${ico} ${lbl} <b>${k?co[k]||0:base.length}</b></button>`;
     return `<div class="rcv-chips rcv-orig">${och('','🗂️','Todas as origens')}${ks.map(k=>k==='ts'?och('ts','🌱','TS'):och(k,RECOM_ORIG[k].ico,RECOM_ORIG[k].lbl)).join('')}</div>`; })()}
-  <div class="rcv-busca"><span>🔍</span><input class="txt" id="recom-q" value="${esc(RECOM_UI.q||'')}" placeholder="Buscar recomendação… (talhão, operação, produto, alvo)" autocomplete="off"></div>
-  <div class="recom-list rcv-list">${cards}</div>
+  <div class="rcv-busca"><span>🔍</span><input class="txt" id="recom-q" value="${esc(RECOM_UI.q||'')}" placeholder="Buscar recomendação… (talhão, operação, produto, alvo)" autocomplete="off"><button class="btn btn-outline btn-sm rcv-vista" data-act="recomVista" title="${RECOM_UI.vista==='lista'?'Mostrar como cards':'Mostrar como lista'}">${RECOM_UI.vista==='lista'?'▦ Cards':'☰ Lista'}</button></div>
+  <div class="recom-list rcv-list${RECOM_UI.vista==='lista'?'':' rcv-grid'}">${cards}</div>
   <div class="rcv-vazio" id="rcv-vazio"${regs.length?' hidden':''}><div class="rcv-vazio-ico">📋</div>Nenhuma recomendação encontrada<small>${base.length?'Mude o filtro ou a busca.':'Toque em ＋ para criar a partir do planejamento, direta ou replicando outra.'}</small></div>
   <p class="mut" style="font-size:11px;text-align:center;margin:10px 0 70px">Pendentes: aguardam retorno ou aprovação · Atrasadas: data passou sem aprovar · Agendadas: data de hoje em diante. ${recomServerOk()?'Compartilhadas pela planilha (aba <b>RECOMENDAÇÕES APP</b>): todos os aparelhos veem as mesmas e recebem os retornos':'Salvo <b>no aparelho</b> (atualize o Code.gs para compartilhar entre aparelhos)'}; envie por WhatsApp, registre o retorno e aprove para gerar o histórico do talhão.</p>
   <div class="rcv-fabw" id="rcv-fabw"><div class="rcv-fab-menu">
@@ -13882,6 +13891,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='recomReplicarOk'){ const ids=[...document.querySelectorAll('.rcv-rep-t input:checked')].map(i=>i.value), d=(document.getElementById('rcv-rep-data')||{}).value||'';
       if(!ids.length){ toast('Marque ao menos um talhão'); return; } const out=recomReplicar(a.src, ids, d); novaAcaoFechar(); RECOM_UI.f='total'; RECOM_UI.q=''; route(); toast(`${out.length} recomendação(ões) replicada(s)`); return; }
     else if(a.act==='recomFiltro'){ RECOM_UI.f=a.f||'total'; route({keepScroll:true}); return; }
+    else if(a.act==='recomVista'){ RECOM_UI.vista=RECOM_UI.vista==='lista'?'cards':'lista'; try{ localStorage.setItem('planejamento_recom_vista',RECOM_UI.vista); }catch(e){} route({keepScroll:true}); return; }   // v490
     else if(a.act==='recomOrigF'){ RECOM_UI.o=a.k||''; route({keepScroll:true}); return; }   // v412
     else if(a.act==='finCalNav'){ const d=+a.d||0; FIN_UI.calMes=d?_mesAdd(FIN_UI.calMes||_hojeISO().slice(0,7),d):_hojeISO().slice(0,7); if(!d) FIN_UI.calDia=_hojeISO(); else { const nd=new Date(FIN_UI.calMes+'-01T12:00:00'); FIN_UI.calDia=FIN_UI.calMes===_hojeISO().slice(0,7)?_hojeISO():nd.toISOString().slice(0,10); } route({keepScroll:true}); return; }   // v419
     else if(a.act==='finCalDia'){ if(e.target.closest('button[data-act="finBaixar"],button[data-act="finEditar"]')) return; FIN_UI.calDia=a.dia; FIN_UI.calMes=String(a.dia).slice(0,7); route({keepScroll:true}); return; }

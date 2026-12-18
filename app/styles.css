@@ -3095,6 +3095,36 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .mx-as-none{color:var(--muted);font-size:11.5px}
 @media (max-width:720px){ .mx-as-grid{grid-template-columns:1fr} }
 
+/* v490: recomendações em cards (grade) */
+.rcv-vista{flex:none;white-space:nowrap}
+.rc-mini{display:none}
+.recom-list.rcv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+@media (max-width:1200px){ .recom-list.rcv-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:720px){ .recom-list.rcv-grid{grid-template-columns:1fr} }
+.rcv-grid>.recom-card:not(.rc-fech){grid-column:1/-1}
+.rcv-grid>.recom-card.rc-fech .rc-resumo{display:none}
+.rcv-grid>.recom-card.rc-fech .rc-mini{display:flex;cursor:pointer}
+.rcv-grid>.recom-card.rc-fech{display:flex;flex-direction:column;min-height:170px;transition:box-shadow .15s}
+.rcv-grid>.recom-card.rc-fech:hover{box-shadow:0 6px 18px rgba(20,40,48,.12)}
+.rcv-grid>.recom-card.rc-fech .rc-head{flex-wrap:wrap;row-gap:4px}
+.rcv-grid>.recom-card.rc-fech .rc-head .rc-tal,.rcv-grid>.recom-card.rc-fech .rc-head .rc-op{display:none}
+.rc-mini{padding:8px 12px 10px;flex-direction:column;gap:5px;flex:1}
+.rc-mini-t{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;line-height:1.2}
+.rc-mini-t b{font-size:15px;color:var(--ink)}
+.rc-mini-t span{font-size:12.5px;color:var(--ink2);font-weight:600}
+.rc-mini-m{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:11.5px;color:var(--muted)}
+.rc-mini-p{display:flex;flex-wrap:wrap;gap:4px}
+.rc-mini-pr{font-size:11.5px;background:#f1f5f7;border:1px solid var(--line);border-radius:7px;padding:1px 7px;color:var(--ink);white-space:nowrap}
+.rc-mini-pr small{color:var(--muted)}
+.rc-mini-mais{background:transparent;color:var(--muted);font-weight:700}
+.rc-mini-s{font-size:11.5px;font-weight:700;color:#8a5a00}
+.rc-mini-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px;border-top:1px dashed var(--line)}
+.rc-mini-a .rc-hint,.rc-mini-a .spacer{display:none}
+.rc-mini-a .btn{padding:4px 9px;font-size:12px;line-height:1.3;width:auto;margin:0;flex:none}
+.rc-mini-a .btn-ghost{border:1px solid var(--line);background:var(--card);color:var(--ink);opacity:1}
+.rcv-grid>.recom-card.rc-fech .rc-head .rc-chev{display:none}
+.rcv-grid>.recom-card.rc-fech .rc-head{font-size:12px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3687,4 +3717,11 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .mx-as-row{font-size:9.5px}
   .mx-as-f{font-size:9.5px}
   .mx-as-none{font-size:9.5px}
+  .rc-mini-t b{font-size:12px}
+  .rc-mini-t span{font-size:10px}
+  .rc-mini-m{font-size:9.5px}
+  .rc-mini-pr{font-size:9.5px}
+  .rc-mini-s{font-size:9.5px}
+  .rc-mini-a .btn{font-size:9.5px}
+  .rcv-grid>.recom-card.rc-fech .rc-head{font-size:9.5px}
 }
