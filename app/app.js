@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-490';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-491';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -9800,7 +9800,8 @@ function recomSit(r){ const hj=_hojeISO(), d=String(r.data||'').slice(0,10), s=r
   return { aprovada:s==='aprovada', pendente:(s==='enviada'||s==='retorno'), atrasada:(s!=='aprovada' && !!d && d<hj), agendada:(s!=='aprovada' && (!d || d>=hj)) }; }
 let RECOM_UI={f:'total', o:'', q:'', aberto:{}, sim:'', mist:{}, vista:(function(){ try{ return localStorage.getItem('planejamento_recom_vista')||'cards'; }catch(e){ return 'cards'; } })()};   // v490: vista = cards | lista   // v412: o = filtro por origem ('' = todas)   // filtro (chip), busca e cartões expandidos da visão geral — só na memória · v349: sim = "id|i" do item com a lista de similares aberta · v357: mist = análise de mistura aberta por recomendação
 // cartão aberto? rascunho (em edição) e retorno recebido (pede aprovação) sempre; os outros só depois de tocar no cabeçalho
-function recomAberto(r){ return r.status==='rascunho' || r.status==='retorno' || !!RECOM_UI.aberto[r.id]; }
+function recomAberto(r){ if(RECOM_UI.vista!=='lista') return !!RECOM_UI.aberto[r.id];   /* v490.1: em cards, rascunho e retorno também viram card (abre ao criar/reabrir) */
+  return r.status==='rascunho' || r.status==='retorno' || !!RECOM_UI.aberto[r.id]; }
 function recomFiltra(regs){ const f=RECOM_UI.f, o=RECOM_UI.o; if(o) regs=regs.filter(r=>recomOrigem(r)===o); if(f==='total') return regs; return regs.filter(r=>{ const st=recomSit(r); return f==='aprovada'?st.aprovada:f==='pendente'?st.pendente:f==='atrasada'?st.atrasada:f==='agendada'?st.agendada:true; }); }
 // texto de busca do cartão (talhão, operação, nome, alvo, cultura, produtos, status)
 function recomBuscaTxt(r){ const t=findTalhao(r.talhao); return _agNorm([t?tNome(t):r.talhao, r.opNome, r.nome, r.alvo, r.cultura, r.tipoApl, (RECOM_ST[r.status]||{}).lbl, recomOrigemInfo(r).txt, ...(r.itens||[]).map(i=>i.produto)].filter(Boolean).join(' ')); }
@@ -9811,7 +9812,7 @@ function recomAplicaBusca(){ const q=_agNorm(RECOM_UI.q||'').trim().split(/\s+/)
 function recomReplicar(srcId, talIds, data){ const src=recomById(srcId); if(!src) return []; const out=[];
   (talIds||[]).forEach(tid=>{ const t=findTalhao(tid); if(!t) return; const o=src.opNome?opsDoTalhao(t).find(x=>x.op&&x.op.nome===src.opNome):null;
     const r=JSON.parse(JSON.stringify(src)); r.id=recomNovoId(); r.talhao=tid; r.opKey=o?o.key:''; r.area=areaDe(t)||0; r.cultura=((o&&o.seq==='safrinha')?empSafDe(t):empDe(t))||src.cultura||'';
-    r.data=data||_hojeISO(); r.status='rascunho'; r.enviadaTs=0; r.retorno=null; r.aprov=null; r.saidaPushed=false; r.replDe=src.id; r.ts=Date.now()+out.length;
+    r.data=data||_hojeISO(); r.status='rascunho'; RECOM_UI.aberto[r.id]=true; r.enviadaTs=0; r.retorno=null; r.aprov=null; r.saidaPushed=false; r.replDe=src.id; r.ts=Date.now()+out.length;
     delete r.tsCfg; delete r.linkPushed; (r.itens||[]).forEach(it=>{ it.real=null; }); if(src.tipo==='ts') r.tipo='ts';
     RECOM.registros.push(r); out.push(r); });
   if(out.length) saveRecom(); return out; }
@@ -9886,7 +9887,7 @@ function recomCreate(talId, opKey){
   { const m=bulaReentradaMax(r.itens); if(m&&!r.reentrada) r.reentrada=String(m); }   // reentrada sugerida pela bula (a maior entre os produtos)
   const ant=RECOM.registros.filter(x=>x.talhao===talId&&(x.rsA||x.rsB||String(x.rsRumo??'')!=='')).sort((x,y)=>String(y.data||'').localeCompare(String(x.data||''))||String(y.id).localeCompare(String(x.id)))[0];   // v389: rastro do talhão
   if(ant) ['rsModo','rsA','rsB','rsRumo','rsLarg'].forEach(k=>{ if(ant[k]!=null&&ant[k]!=='') r[k]=ant[k]; });
-  RECOM.registros.push(r); saveRecom(); return r;
+  RECOM.registros.push(r); saveRecom(); RECOM_UI.aberto[r.id]=true; return r;
 }
 // folha "Buscar insumo" da recomendação: portfólio primeiro, depois o catálogo MAPA filtrado pela cultura; i==null → linha nova
 function recomInsumoOpen(rid, i){ const r=recomById(rid); if(!r) return; const ck=culturaKey(r.cultura||'');
@@ -10549,7 +10550,7 @@ function recomCard(r,t){
     <div class="rc-resumo mut" data-act="recomToggle" data-id="${esc(r.id)}">${esc(resumo)}</div>
     ${(()=>{   // v490: card compacto (vista em cards): talhão, aplicação, data, área, produtos, situação e ações principais
       const prods=its.filter(i=>i.produto), fe=recomEtapas(r).length?recomAreaFeita(r):0, pend=recomEtapasPend(r).length;
-      const stl=[ r.status==='parcial'?`◔ ${num(fe)} de ${num(area)} ha${pend?' · etapa aguardando aprovação':''}`:'', r.status==='retorno'?'🔔 retorno aguardando aprovação':'', r.contDe?`🔁 continuação${r.contDe.maq?' · antes: '+esc(r.contDe.maq):''}`:'', r.continuadaPor?`🔁 continuada → ${esc(r.continuadaPor)}`:'' ].filter(Boolean);
+      const stl=[ r.status==='rascunho'?'✏️ rascunho · toque para editar':'', r.status==='parcial'?`◔ ${num(fe)} de ${num(area)} ha${pend?' · etapa aguardando aprovação':''}`:'', r.status==='retorno'?'🔔 retorno aguardando aprovação':'', r.contDe?`🔁 continuação${r.contDe.maq?' · antes: '+esc(r.contDe.maq):''}`:'', r.continuadaPor?`🔁 continuada → ${esc(r.continuadaPor)}`:'' ].filter(Boolean);
       return `<div class="rc-mini" data-act="recomToggle" data-id="${esc(r.id)}">
         <div class="rc-mini-t">${t?`<b>📍 ${esc(tNome(t))}</b>`:''}${(r.nome||r.opNome)?`<span>${esc(r.nome||r.opNome)}</span>`:''}</div>
         <div class="rc-mini-m">${area?`<span>${num(area)} ha</span>`:''}${r.cultura?`<span>${esc(r.cultura)}</span>`:''}${r.alvo?`<span>🎯 ${esc(r.alvo)}</span>`:''}${r.maquina?`<span>🚜 ${esc(r.maquina)}</span>`:''}</div>
@@ -13923,7 +13924,7 @@ document.addEventListener('click',e=>{
     else if(a.act==='plSemDel'){ const r=realEnsure(a.key); if(r.sems){ r.sems.splice(+a.i,1); if(!r.sems.length) delete r.sems; } realClean(a.key); stampReal(a.key); plSemRefresh(a.key); return; }
     else if(a.act==='notifAparelho'){ const c=notifCfg(), on=act.checked; if(on && 'Notification' in window && Notification.permission!=='granted'){ Notification.requestPermission().then(p=>{ c.aparelho=(p==='granted'); notifCfgSave(c); if(p!=='granted'){ act.checked=false; toast('O navegador não deu permissão para avisos'); } else { delete c.ultimoDia; notifCfgSave(c); _notifSig=''; notifAtualiza(); } }); return; }
       c.aparelho=on; if(on){ delete c.ultimoDia; } notifCfgSave(c); _notifSig=''; notifAtualiza(); return; }
-    else if(a.act==='recomToggle'){ const c=act.closest('.recom-card'); if(!c) return; const r=recomById(a.id); const ab=!c.classList.contains('rc-fech'); if(r&&(r.status==='rascunho'||r.status==='retorno')&&ab) return;   // rascunho e retorno ficam abertos
+    else if(a.act==='recomToggle'){ const c=act.closest('.recom-card'); if(!c) return; const r=recomById(a.id); const ab=!c.classList.contains('rc-fech'); if(r&&(r.status==='rascunho'||r.status==='retorno')&&ab&&RECOM_UI.vista==='lista') return;   // rascunho e retorno ficam abertos (na lista; em cards podem fechar)
       RECOM_UI.aberto[a.id]=!ab; c.classList.toggle('rc-fech', ab); c.querySelector('.rc-head').title=ab?'Expandir':'Encolher'; return; }
     else if(a.act==='recomDosePlano'){ const r=recomById(a.id); const it=r&&r.itens&&r.itens[+a.i]; if(it&&it.plan>0){ it.dose=it.plan; saveRecom(); route({keepScroll:true}); toast(`${it.produto}: dose do planejamento (${fmtDose(it.plan)} ${it.un||''}/ha)`); } }   // v293
     else if(a.act==='recomAddItem'){ const r=recomById(a.id); if(r){ (r.itens=r.itens||[]).push({produto:'',un:'',dose:0,real:null}); saveRecom(); route(); } }
@@ -14011,7 +14012,7 @@ document.addEventListener('click',e=>{
       toast(`Etapa ${e.n} excluída${recomEtapas(r).length?'':' — recomendação volta a "Enviada"'}`); return; }
     else if(a.act==='recomEncerrar'){ const r=recomById(a.id); if(r&&r.status==='parcial'&&ask(`Encerrar a recomendação com ${num(recomAreaFeita(r))} ha aplicados? O restante (${num(recomRestam(r))} ha) não será feito.`)){ r.encerrada=true; r.status='retorno'; saveRecom(); route({keepScroll:true}); toast('Recomendação encerrada com o aplicado — confira e aprove'); } }   // v476
     else if(a.act==='recomReprovar'){ const r=recomById(a.id); if(r){ r.status='enviada'; r.aprov=null; try{ mistRemoverDeRecom(a.id); }catch(e){} clearSaida(r); if(r.tipo==='ts') tsMarcaSalva(r,false); if(r.opKey){ clearOpSaida(r.opKey); const rl=realEnsure(r.opKey); rl.status='andamento'; delete rl.baixa; stampReal(r.opKey); } saveRecom(); route(); toast('Retorno reprovado — ajuste e reenvie'); } }
-    else if(a.act==='recomReabrir'){ const r=recomById(a.id); if(r){ r.status='rascunho'; r.aprov=null; try{ mistRemoverDeRecom(a.id); }catch(e){} clearSaida(r); if(r.tipo==='ts') tsMarcaSalva(r,false); if(r.opKey){ clearOpSaida(r.opKey); const rl=realEnsure(r.opKey); rl.status='andamento'; delete rl.baixa; stampReal(r.opKey); } saveRecom(); route(); toast('Reaberta para edição'); } }
+    else if(a.act==='recomReabrir'){ const r=recomById(a.id); if(r){ r.status='rascunho'; RECOM_UI.aberto[a.id]=true; r.aprov=null; try{ mistRemoverDeRecom(a.id); }catch(e){} clearSaida(r); if(r.tipo==='ts') tsMarcaSalva(r,false); if(r.opKey){ clearOpSaida(r.opKey); const rl=realEnsure(r.opKey); rl.status='andamento'; delete rl.baixa; stampReal(r.opKey); } saveRecom(); route(); toast('Reaberta para edição'); } }
     else if(a.act==='recomDel'){ if(ask('Remover esta recomendação?')){ const r=recomById(a.id); if(r&&r.saidaPushed) clearSaida(r); try{ mistRemoverDeRecom(a.id); }catch(e){} if(r&&r.tipo==='ts'){ r.status='rascunho'; tsMarcaSalva(r,false); } recomApagar(a.id); saveRecom(); route(); toast('Removido'); } }
     else if(a.act==='prPublicar'){ publicarPlanejamento(); }
     else if(a.act==='cotQtdReset'){ Object.keys(cotaQtd).forEach(k=>delete cotaQtd[k]); cotaPct=100; route({keepScroll:true}); toast('Volumes de volta ao calculado'); }   // v458
