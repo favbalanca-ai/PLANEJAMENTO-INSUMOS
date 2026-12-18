@@ -3125,6 +3125,31 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .rcv-grid>.recom-card.rc-fech .rc-head .rc-chev{display:none}
 .rcv-grid>.recom-card.rc-fech .rc-head{font-size:12px}
 
+/* v492: contagem por embalagem */
+.ct-cell .ct-emb{margin-left:4px;padding:3px 7px;border:1px solid var(--line);background:var(--card);color:var(--ink);opacity:1;line-height:1}
+.ct-emb-txt{font-size:11px;margin-top:2px;white-space:normal;text-align:right}
+.ce-sheet{padding-left:12px;padding-right:12px}
+.ce-emb{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:6px 0;background:#fafcfc}
+.ce-emb-h{display:flex;align-items:center;gap:8px}
+.ce-emb-t{display:flex;align-items:center;gap:6px;font-weight:700;flex:1;flex-wrap:wrap}
+.ce-emb-t .ce-tam{width:84px;text-align:right;font-weight:700}
+.ce-emb-t .ce-un{min-width:64px}
+.ce-fonte{font-size:11.5px;margin:2px 0 6px}
+.ce-warn{color:#8a5a00;font-weight:600}
+.ce-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px dashed var(--line)}
+.ce-step{display:flex;align-items:center;gap:4px}
+.ce-step .btn{width:40px;height:36px;padding:0;font-size:20px;font-weight:700;line-height:1}
+.ce-step .ce-n{width:64px;text-align:center;font-size:18px;font-weight:800;height:36px}
+.ce-chk{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
+.ce-chk input{width:20px;height:20px}
+.ce-ab{display:flex;align-items:center;gap:4px}
+.ce-ab .ce-abin{width:110px;text-align:right}
+.ce-ab .ce-abin:disabled{opacity:.45}
+.ce-add{align-self:flex-start;margin:2px 0 6px}
+.ce-tot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 12px;margin:4px 0 6px;border-radius:12px;background:#f3faf4;border:1px solid var(--line);min-height:40px}
+.ce-tot-l{font-size:14px}.ce-tot-l .ce-fica{font-size:18px}
+.ce-tot-d{font-size:13px}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3724,4 +3749,10 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .rc-mini-s{font-size:9.5px}
   .rc-mini-a .btn{font-size:9.5px}
   .rcv-grid>.recom-card.rc-fech .rc-head{font-size:9.5px}
+  .ce-fonte{font-size:9.5px}
+  .ce-step .btn{font-size:16px}
+  .ce-step .ce-n{font-size:14.5px}
+  .ce-tot-l{font-size:11.5px}
+  .ce-tot-l .ce-fica{font-size:14.5px}
+  .ce-tot-d{font-size:10.5px}
 }
