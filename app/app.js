@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-492';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-493';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -3151,6 +3151,7 @@ V.contagem=function(arg){ const c=arg?contDe(arg):null;
 document.addEventListener('input',e=>{ const t=e.target; if(!t||!t.dataset) return;
   if(t.dataset.ct==='qtd'){ contSetQtd(t.dataset.id, t.dataset.prod, t.value); const c=contDe(t.dataset.id); if(!c) return; const L=contLinhas(c), r=L.find(x=>x.produto===t.dataset.prod), tr=t.closest('tr'); if(r&&tr){ tr.querySelector('.ct-dif-td').innerHTML=contDifHtml(r); tr.className=r.cont==null?'':(Math.abs(r.dif)<0.0005?'ct-ok':(r.dif>0?'ct-sobra':'ct-falta')); }
     const R=contResumo(L), g=id=>document.getElementById(id); if(g('ct-k-cont')) g('ct-k-cont').textContent=R.cont; if(g('ct-k-ok')) g('ct-k-ok').textContent=R.ok; if(g('ct-k-sobra')) g('ct-k-sobra').textContent=R.sobra; if(g('ct-k-falta')) g('ct-k-falta').textContent=R.falta; const b=document.querySelector('[data-act="contFechar"]'); if(b){ b.disabled=!R.cont; b.textContent=`✅ Fechar contagem e aplicar ${R.dif} ajuste(s)`; } return; }
+  if(t.id==='rp-dias'||t.dataset.rp==='chk'){ reprogRefresh(); return; }   // v493
   if(t.dataset.ce){ if(CONT_EMB){ const u=t.dataset.ce==='un'?t.value:null; if(u!=null){ CONT_EMB.embs[+t.dataset.i].un=u; const sm=t.closest('.ce-emb').querySelector('.ce-ab small'); if(sm) sm.textContent=u; } contEmbTotalRefresh(); } return; }   // v492
   if(t.id==='ct-q'){ CONT_UI.q=t.value; const q=_agNorm(t.value).trim(); document.querySelectorAll('#ct-tbl tbody tr[data-prod]').forEach(tr=>{ tr.style.display=(!q||_agNorm(tr.textContent).includes(q))?'':'none'; }); } });
 // ---- contratos (fase 3) ----
@@ -12710,6 +12711,32 @@ function oqAplicadoHtml(t,o,f){ const r=f.r||{}; if(!(f.feita||r.status==='parci
     +((m&&m.aval&&m.aval.nota&&MIST_NOTAS[m.aval.nota])?it('Eficácia', `${MIST_NOTAS[m.aval.nota].ico} ${MIST_NOTAS[m.aval.nota].lbl}${m.aval.obs?' · '+esc(m.aval.obs):''}`):'');
   return `<div class="oq-pop-sec"><h5>📦 Produtos baixados</h5>${tab}${envio?`<div class="mut" style="font-size:11px">${envio}</div>`:''}</div>
     <div class="oq-pop-sec"><h5>🧑‍🌾 Manejo aplicado</h5>${man||'<div class="mut">Sem detalhes registrados.</div>'}</div>`; }
+// ===== v493: REPROGRAMAR AS PRÓXIMAS pela data aplicada — desloca o DAE das operações seguintes do talhão (opcional) =====
+function reprogInfo(key){ const x=oqFind(key); if(!x) return null; const {t,o}=x, lista=campoOpsDoTalhao(t).filter(z=>z.seq===o.seq), i=lista.findIndex(z=>z.key===key); if(i<0) return null;
+  const f=oqInfo(t,o,i+1); if(!f.feita||!f.difer||!f.de||!f.dp) return null; const delta=_dias(f.de,f.dp);
+  const next=lista.slice(i+1).map((z,j)=>{ const r=realOf(z.key)||{}; if(r.status==='concluido'||r.status==='cancelado') return null; const g=oqInfo(t,z,i+2+j); return {key:z.key, tagoi:z.tagoi, nome:g.nome, dp:g.dp, dae:opDaeDe(t.id,z.tagoi,z.op.dap), st:g.st}; }).filter(Boolean);
+  return {t,o,f,delta,next}; }
+function reprogBtn(key){ const ri=reprogInfo(key); return (ri&&ri.next.length)?`<button class="btn btn-outline btn-sm rp-btn" data-act="oqReprog" data-key="${esc(key)}" title="Empurrar as próximas operações deste talhão pelo mesmo número de dias">🔁 Reprogramar as próximas</button>`:''; }
+function reprogFechar(){ const ov=document.getElementById('rp-ov'); if(ov) ov.remove(); }
+function reprogModal(key){ const ri=reprogInfo(key); if(!ri){ toast('Esta operação não tem diferença de data ou não há operações seguintes pendentes'); return; } reprogFechar(); oqPopClose();
+  const {t,o,f,delta,next}=ri, dep=delta>0?`${delta} dia(s) depois`:`${-delta} dia(s) antes`;
+  const ov=document.createElement('div'); ov.id='rp-ov'; ov.className='modal-ov'; ov.addEventListener('click',e=>{ if(e.target===ov) reprogFechar(); });
+  ov.innerHTML=`<div class="modal-box rp-box"><div class="modal-head"><h3>🔁 Reprogramar as próximas</h3><button class="icon-btn" data-act="rpFechar" title="Fechar">✕</button></div>
+    <div class="rp-resumo"><b>${esc(f.nome)}</b> · ${esc(tNome(t))}<br><span class="mut">estimada ${fmtDataBR(f.dp)} · aplicada <b>${fmtDataBR(f.de)}</b> (${dep})</span></div>
+    <label class="rp-dias">Deslocar as próximas em <input class="cell" inputmode="numeric" id="rp-dias" value="${delta}"> dia(s) <small class="mut">(negativo = antecipar)</small></label>
+    <div class="table-wrap"><table class="camp-ins rp-tbl"><thead><tr><th></th><th>Operação</th><th>Estimada hoje</th><th>Nova data</th><th class="num" title="dias após o plantio">DAE</th></tr></thead><tbody>
+      ${next.map(n=>`<tr data-key="${esc(n.key)}" data-dae="${n.dae}" data-dp="${esc(n.dp||'')}"><td><input type="checkbox" data-rp="chk" checked></td><td><b>${esc(n.nome)}</b>${n.st==='late'?' <small class="oq-red">atrasada</small>':''}</td><td>${n.dp?fmtDataBR(n.dp):'—'}</td><td class="rp-nova"></td><td class="num rp-dae"></td></tr>`).join('')}</tbody></table></div>
+    <p class="mut" style="font-size:12px;margin:8px 0 0">Desmarque o que não depende desta aplicação (ex.: dessecação pré-colheita). O ajuste muda o DAE no Planejamento do talhão e vai para a planilha; para desfazer, reprograme com dias negativos ou corrija o DAE lá.</p>
+    <div class="tf-btns" style="border:0"><button class="btn btn-primary" data-act="rpAplicar" data-key="${esc(key)}">Aplicar</button><button class="btn btn-ghost btn-sm" data-act="rpFechar">Agora não</button></div></div>`;
+  document.body.appendChild(ov); reprogRefresh(); }
+function reprogRefresh(){ const ov=document.getElementById('rp-ov'); if(!ov) return; const d=parseInt((document.getElementById('rp-dias')||{}).value,10)||0; let n=0;
+  ov.querySelectorAll('tbody tr').forEach(tr=>{ const on=tr.querySelector('[data-rp="chk"]').checked, dp=tr.dataset.dp, dae=+tr.dataset.dae||0; if(on) n++;
+    tr.classList.toggle('rp-off',!on); tr.querySelector('.rp-nova').innerHTML=on?(dp?`<b>${fmtDataBR(_diaAdd(dp,d))}</b>`:'—'):'<span class="mut">fica como está</span>'; tr.querySelector('.rp-dae').textContent=on?`${dae} → ${dae+d}`:String(dae); });
+  const b=ov.querySelector('[data-act="rpAplicar"]'); if(b){ b.disabled=!n||!d; b.textContent=`Aplicar em ${n} operação(ões)`; } }
+function reprogAplicar(key){ const ov=document.getElementById('rp-ov'); if(!ov) return; const d=parseInt((document.getElementById('rp-dias')||{}).value,10)||0; if(!d){ toast('Informe quantos dias deslocar'); return; }
+  const sel=[...ov.querySelectorAll('tbody tr')].filter(tr=>tr.querySelector('[data-rp="chk"]').checked); if(!sel.length){ toast('Nenhuma operação marcada'); return; }
+  OV.opDae=OV.opDae||{}; sel.forEach(tr=>{ OV.opDae[tr.dataset.key]=(+tr.dataset.dae||0)+d; }); saveOverrides(); reprogFechar(); route({keepScroll:true});
+  toast(`🔁 ${sel.length} operação(ões) reprogramada(s) ${d>0?'+':''}${d} dia(s)${syncUrl()?' — indo para a planilha':''}`); }
 function oqFind(key){ const i=key.indexOf('|'), t=findTalhao(key.slice(0,i)); if(!t) return null;
   const o=campoOpsDoTalhao(t).find(x=>x.key===key); return o?{t,o}:null; }
 function oqPopClose(){ const p=document.getElementById('oq-pop'); if(p) p.remove(); document.querySelectorAll('.oq-card.oq-sel').forEach(c=>c.classList.remove('oq-sel')); }
@@ -12723,6 +12750,7 @@ function oqPopOpen(card){
     <div class="oq-pop-b">
       <div>Data estimada: <b>${f.dp?fmtDataBR(f.dp):'— (defina o plantio)'}</b></div>
       ${f.feita?`<div class="${f.difer?'oq-red':''}">Data efetiva: <b>${f.de?fmtDataBR(f.de):'—'}</b>${f.difer?` ${OQ_ICO_DIF} <small>(${_dias(f.de,f.dp)>0?_dias(f.de,f.dp)+' dia(s) depois':(-_dias(f.de,f.dp))+' dia(s) antes'})</small>`:''}</div>`:''}
+      ${f.feita&&f.difer?(b=>b?`<div class="oq-reprog">${b}</div>`:'')(reprogBtn(key)):''}
       ${f.daa!=null?`<div>Dias após aplicado: <b>${f.daa}</b></div>`:''}
       <div>Situação: <b>${esc(OQ_ST[f.st])}</b>${f.ap?` · <b>${f.ap.pct}% aplicado</b> (${num(f.ap.feita)} de ${num(f.ap.areaTal)} ha${f.ap.restam>0?`, restam ${num(f.ap.restam)} ha`:''}${f.ap.pend?` · ${f.ap.pend} etapa(s) aguardando aprovação`:''})`:''}${f.ret?` · ${OQ_ICO_RET} retorno aguardando aprovação`:''}</div>
       ${(f.feita||f.r.status==='parcial')?oqAplicadoHtml(t,o,f):(pr.length?`<table class="oq-pop-t"><thead><tr><th>Produto</th><th class="num">Dose</th><th class="num">Total</th></tr></thead><tbody>
@@ -12947,7 +12975,7 @@ V.campo = function(arg){
       : r.status==='pendente' ? `${tsBtn}<button class="btn btn-wa btn-sm" data-act="${soTS?'waTs':'waApp'}" data-key="${esc(o.key)}">📲 ${soTS?'Enviar TS ao operador':pc?'Enviar plantio':'Enviar ao operador'}</button>`
       : r.status==='andamento' ? `${(ap=>ap?`<span class="cp-baixa">◔ ${ap.pct}% aplicado · ${num(ap.feita)} de ${num(ap.areaTal)} ha${ap.pend?' · etapa aguardando aprovação':''}${(rc=>rc?` · 🔁 continuação com ${esc(rc.maquina||'outro equipamento')} (${num(+rc.area||0)} ha) enviada`:'')(recomDaOp(o.key).find(x=>x.contDe&&x.status!=='aprovada'))}</span>`:'')(opAplicado(t,o.key,r))}<button class="btn btn-primary btn-sm" data-act="opFinalizar" data-key="${esc(o.key)}">✅ Finalizar${(r.etapas&&r.etapas.length)?` (${num(opRestante(t,r))} ha restantes)`:''}</button>${tsBtn}<button class="btn btn-outline btn-sm" data-act="${soTS?'waTs':'waApp'}" data-key="${esc(o.key)}">📲 Reenviar${soTS?' TS':''}</button>${(rc=>rc?`<button class="btn btn-outline btn-sm" data-act="recomQr" data-id="${esc(rc.id)}" title="QR Code da baixa na tela (abre na próxima etapa)">▦ QR Code</button>`:'')(recomDaOp(o.key).find(x=>x.tipo!=='ts'&&(x.status==='parcial'||x.status==='enviada')))}${(ap=>(ap&&ap.restam>0.005&&recomDaOp(o.key).some(x=>x.tipo!=='ts'&&x.status!=='aprovada'&&x.status!=='rascunho'))?`<button class="btn btn-outline btn-sm" data-act="opContinuar" data-key="${esc(o.key)}" title="Fecha a recomendação atual com o que foi aplicado e envia uma nova, para o restante, com a máquina/tanque/vazão escolhidos acima">🔁 Continuar com outro equipamento (${num(ap.restam)} ha)</button>`:'')(opAplicado(t,o.key,r))}`
       : r.status==='parcial' ? `<span class="cp-baixa">◔ ${num(opAreaFeita(r))} de ${num(areaDe(t))} ha${r.saidaPushed?' · baixa no estoque ✓':(r.baixa?' · baixa pendente de envio':'')}</span><button class="btn btn-primary btn-sm" data-act="opRestante" data-key="${esc(o.key)}">▶ Aplicar o restante (${num(opRestante(t,r))} ha)</button><button class="btn btn-outline btn-sm" data-act="opFinalizarSem" data-key="${esc(o.key)}">✔ Finalizar sem aplicar o resto</button>`
-      : `<span class="cp-baixa">${r.saidaPushed?'📦 baixa no estoque ✓':(r.baixa?'📦 baixa pendente de envio':'')}</span>${(()=>{ const m=mistDeOp(o.key); return m?mistChip(m)+mistBtn(m, m.aval&&m.aval.nota?'btn-ghost':'btn-outline'):''; })()}`;
+      : `<span class="cp-baixa">${r.saidaPushed?'📦 baixa no estoque ✓':(r.baixa?'📦 baixa pendente de envio':'')}</span>${(()=>{ const m=mistDeOp(o.key); return m?mistChip(m)+mistBtn(m, m.aval&&m.aval.nota?'btn-ghost':'btn-outline'):''; })()}${(ri=>ri&&ri.next.length?`<span class="cp-baixa rp-hint">📅 aplicada ${Math.abs(ri.delta)} dia(s) ${ri.delta>0?'depois':'antes'} do estimado</span>${reprogBtn(o.key)}`:'')(reprogInfo(o.key))}`;   // v493
     const tsLinha=!tc?'':(tsSt==='feito'?`<div class="cp-maq">🧪 TS feito${r.ts.quem?' por '+esc(r.ts.quem):''}${r.ts.em?' em '+fmtDataBR(_dISO(r.ts.em)):''} · ${soTS?'baixa dos produtos ✓':'baixa da semente e do TS ✓'}</div>`
       :(tsSt==='enviada'?`<div class="cp-maq">🧪 TS enviado ao operador — aguardando a baixa</div>`:`<div class="cp-maq mut">🧪 ${tc.nBat} batelada(s) de TS · ${esc(tc.sem.produto)}</div>`));
     const retHtml=[RECOM.registros.find(x=>x.opKey===o.key && x.status==='retorno'), RECOM.registros.find(x=>x.tipo==='ts' && x.tsOp===o.key && x.status==='retorno')]
@@ -13825,6 +13853,7 @@ document.addEventListener('click',e=>{
         blk.scrollIntoView({block:'start'}); if(fim){ blk.classList.add('op-flash'); setTimeout(()=>blk.classList.remove('op-flash'), 2400); } };
       setTimeout(()=>ir(false), 250); setTimeout(()=>ir(true), 650); return; }   // 2ª vez: no celular os blocos acima terminam de se desenhar e mudam a altura
     else if(a.act==='oqMover'){ oqMover(a.key, +a.dir||0); return; }
+    else if(a.act==='oqReprog'){ reprogModal(a.key); return; } else if(a.act==='rpFechar'){ reprogFechar(); return; } else if(a.act==='rpAplicar'){ reprogAplicar(a.key); return; }   // v493
     else if(a.act==='oqCol'){ oqPopClose(); oqColModal(+a.col||0); return; }
     else if(a.act==='oqColClose'){ oqFecharTudo(); return; }
     else if(a.act==='oqImprimir'){ const w=document.querySelector('.oq-wrap'); printDoc(`<div class="rx-title"><h1>Quadro de operações de campo</h1><span class="n">${fmtDataBR(_hojeISO())} · Safra 2026/2027</span></div><div class="oq-legs">${document.querySelector('.oq-legs').innerHTML}</div>${(document.querySelector('.oq-tl')||{}).outerHTML||''}${w?w.outerHTML:''}`); return; }

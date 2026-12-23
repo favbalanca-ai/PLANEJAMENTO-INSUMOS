@@ -3150,6 +3150,19 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .ce-tot-l{font-size:14px}.ce-tot-l .ce-fica{font-size:18px}
 .ce-tot-d{font-size:13px}
 
+/* v493: reprogramar as próximas */
+.oq-reprog{margin:4px 0 6px}
+.rp-box{width:min(640px,100%)}
+.rp-resumo{font-size:14px;margin:0 0 10px;line-height:1.35}
+.rp-dias{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:600;margin:0 0 10px}
+.rp-dias .cell{width:64px;text-align:center;font-weight:800;font-size:16px}
+.rp-tbl td,.rp-tbl th{padding:6px 6px}
+.rp-tbl .rp-dae,.rp-tbl .rp-nova{white-space:nowrap}
+.rp-tbl tr.rp-off td{color:var(--muted)}
+.rp-tbl tr.rp-off b{color:var(--muted);font-weight:600}
+.rp-tbl input[type=checkbox]{width:18px;height:18px}
+.rp-hint{color:#8a5a00}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3755,4 +3768,5 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .ce-tot-l{font-size:11.5px}
   .ce-tot-l .ce-fica{font-size:14.5px}
   .ce-tot-d{font-size:10.5px}
+  .rp-resumo{font-size:11.5px}
 }
