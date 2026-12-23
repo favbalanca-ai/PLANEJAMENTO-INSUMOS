@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-493';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-494';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -12819,7 +12819,7 @@ function oqLinhaTempo(itens){ const hj=_hojeISO(), hjBR=fmtDataBR(hj);
   const cont={late:0,breve:0,prox7:0}; itens.forEach(x=>{ if(x.st==='late') cont.late++; if(x.st==='breve') cont.breve++; const dd=_dias(x.dt,hj); if(dd>=0&&dd<=7&&x.st!=='ok'&&x.st!=='canc') cont.prox7++; });
   const marcas=itens.map(x=>`<i class="oq-tl-d oq-${x.st}" style="left:${pos(ms(x.dt))}" title="${esc(x.tal)} · ${esc(x.nome)} · ${fmtDataBR(x.dt).slice(0,5)}"></i>`).join('');
   return `<div class="oq-tl" role="img" aria-label="Linha do tempo das operações; hoje ${hjBR}">
-    <div class="oq-tl-cab"><span class="oq-tl-tit">📅 Linha do tempo · hoje <b>${hjBR}</b></span>
+    <div class="oq-tl-cab"><span class="oq-tl-tit">📅 Linha do tempo · hoje <b>${hjBR}</b> <button class="btn btn-outline btn-sm oq-hoje-btn" data-act="oqHoje" title="Centralizar o quadro em hoje">📍 Hoje</button></span>
       <span class="oq-tl-res">${cont.late?`<b class="oq-red">${cont.late} atrasada(s)</b> · `:''}${cont.prox7} nos próximos 7 dias</span></div>
     <div class="oq-tl-bar">
       <div class="oq-tl-past" style="width:${pos(ph)}"></div>
@@ -12860,6 +12860,33 @@ function oqRolarHoje(){ setTimeout(()=>{ const w=document.querySelector('.oq-wra
   if(!w||!c||w.dataset.rolou===oqModo) return; w.dataset.rolou=oqModo;
   const wr=w.getBoundingClientRect(), cr=c.getBoundingClientRect(), hdw=hd?hd.offsetWidth:0, util=wr.width-hdw;   // semana de hoje no meio da área visível
   w.scrollLeft=Math.max(0, w.scrollLeft+(cr.left-wr.left)-hdw-Math.max(0,(util-cr.width)/2)); }, 0); }
+// ===== v494: ROLAR O QUADRO PARA OS LADOS — setas nas bordas, arrastar com o mouse, botão Hoje e teclado =====
+function oqWrap(){ return document.querySelector('.oq-scroller .oq-wrap'); }
+function oqColW(){ const w=oqWrap(); if(!w) return 140; const cs=w.querySelector('.oq-cards'); const a=cs&&cs.children[0], b=cs&&cs.children[1]; if(a&&b&&b.offsetLeft>a.offsetLeft) return b.offsetLeft-a.offsetLeft; return a?a.offsetWidth+8:140; }
+function oqRolar(dir, n, suave){ const w=oqWrap(); if(!w) return; w.scrollBy({left:dir*oqColW()*(n||1), behavior:suave===false?'auto':'smooth'}); }
+function oqNavRefresh(){ const w=oqWrap(); if(!w) return; const sc=w.closest('.oq-scroller'); if(!sc) return; const max=w.scrollWidth-w.clientWidth;
+  sc.querySelector('.oq-nav-l').classList.toggle('off', w.scrollLeft<=1); sc.querySelector('.oq-nav-r').classList.toggle('off', max<=1||w.scrollLeft>=max-1); }
+function oqIrHoje(){ const w=oqWrap(); if(!w) return; const hd=w.querySelector('.oq-hd'), hdw=hd?hd.offsetWidth:0, wr=w.getBoundingClientRect(), util=wr.width-hdw; let alvo=null;
+  const cel=w.querySelector('.oq-colrow .oq-cell-hoje'); if(cel){ const cr=cel.getBoundingClientRect(); alvo=w.scrollLeft+(cr.left-wr.left)-hdw-Math.max(0,(util-cr.width)/2); }
+  else { const ms=[...w.querySelectorAll('.oq-card.oq-hoje-antes,.oq-card.oq-hoje-depois')].map(c=>{ const r=c.getBoundingClientRect(); return w.scrollLeft+(c.classList.contains('oq-hoje-antes')?r.left:r.right)-wr.left; }).sort((a,b)=>a-b);
+    if(!ms.length){ toast('Nenhuma operação com data para marcar o hoje'); return; } const med=ms[Math.floor(ms.length/2)]; alvo=med-hdw-util/2; }
+  w.scrollTo({left:Math.max(0,alvo), behavior:'smooth'}); }
+// setas: um toque rola uma coluna; segurando, continua
+let _oqNavT=0, _oqNavI=0;
+document.addEventListener('pointerdown', e=>{ const b=e.target.closest&&e.target.closest('.oq-nav-i'); if(!b) return; e.preventDefault(); const dir=+b.parentElement.dataset.dir||1; oqRolar(dir,1);
+  clearTimeout(_oqNavT); clearInterval(_oqNavI); _oqNavT=setTimeout(()=>{ _oqNavI=setInterval(()=>oqRolar(dir,1,false),120); },380); });
+['pointerup','pointercancel','pointerleave'].forEach(ev=>document.addEventListener(ev, e=>{ if(e.target.closest&&e.target.closest('.oq-nav-i')){ clearTimeout(_oqNavT); clearInterval(_oqNavI); } }, true));
+document.addEventListener('scroll', e=>{ if(e.target&&e.target.classList&&e.target.classList.contains('oq-wrap')) oqNavRefresh(); }, true);
+// arrastar com o mouse numa área vazia do quadro
+let _oqDrag=null;
+document.addEventListener('pointerdown', e=>{ if(e.pointerType!=='mouse'||e.button!==0) return; const w=e.target.closest&&e.target.closest('.oq-scroller .oq-wrap'); if(!w) return; if(e.target.closest('.oq-card,button,a,input,select,.oq-hd')) return;
+  _oqDrag={w, x:e.clientX, sl:w.scrollLeft, moveu:false}; w.classList.add('oq-arrastando'); });
+document.addEventListener('pointermove', e=>{ const d=_oqDrag; if(!d) return; const dx=e.clientX-d.x; if(Math.abs(dx)>3) d.moveu=true; d.w.scrollLeft=d.sl-dx; });
+['pointerup','pointercancel'].forEach(ev=>document.addEventListener(ev, ()=>{ if(_oqDrag){ _oqDrag.w.classList.remove('oq-arrastando'); _oqDrag=null; } }));
+// teclado: ← → uma coluna · Home/End início e fim (quando o quadro está na tela e nada está sendo digitado)
+document.addEventListener('keydown', e=>{ const w=oqWrap(); if(!w||document.getElementById('oq-pop')||document.querySelector('.modal-ov,.na-ov')) return; const t=e.target; if(t&&/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName||'')||(t&&t.isContentEditable)) return;
+  if(e.key==='ArrowLeft'){ e.preventDefault(); oqRolar(-1,1); } else if(e.key==='ArrowRight'){ e.preventDefault(); oqRolar(1,1); }
+  else if(e.key==='Home'){ e.preventDefault(); w.scrollTo({left:0,behavior:'smooth'}); } else if(e.key==='End'){ e.preventDefault(); w.scrollTo({left:w.scrollWidth,behavior:'smooth'}); } });
 function campoQuadro(){
   const all0=talhoesAll();
   if(!all0.length) return `<div class="empty">Nenhum talhão para operar.</div>`;
@@ -12899,11 +12926,12 @@ function campoQuadro(){
       <label>Atividade<select class="sel" id="oq-ativ"><option value="">Todas</option>${[...ativs].sort((a,b)=>a.localeCompare(b,'pt')).map(a=>`<option${a===oqAtiv?' selected':''}>${esc(a)}</option>`).join('')}</select></label>
       <label>Visualizar<select class="sel" id="oq-modo"><option value="data"${oqModo==='data'?' selected':''}>Por data (semanas)</option><option value="op"${oqModo!=='data'?' selected':''}>Por operação</option></select></label>
       <label>Talhão<select class="sel" id="oq-tal"><option value="">Todos</option>${all.map(t=>`<option value="${esc(t.id)}"${t.id===oqTal?' selected':''}>${esc(tNome(t))}</option>`).join('')}</select></label>
-      <button class="btn btn-outline btn-sm oq-print" data-act="oqImprimir" title="Imprimir o quadro">🖨 Imprimir</button>
+      <button class="btn btn-outline btn-sm oq-hoje-btn" data-act="oqHoje" title="Centralizar o quadro em hoje">📍 Hoje</button><button class="btn btn-outline btn-sm oq-print" data-act="oqImprimir" title="Imprimir o quadro">🖨 Imprimir</button>
     </div>
     <div class="oq-legs">${leg('ok','Aplicado')}${leg('and','Em andamento')}${leg('breve','3 dias para a aplicação')}${leg('late','Atrasado')}${leg('prazo','Dentro do prazo')}${leg('canc','<s>Não será realizada a aplicação</s>')}</div></details>
     <details class="oq-fold" data-k="tl"${OQ_FOLD.tl!==false?' open':''}><summary><span class="oq-fold-t">📅 Linha do tempo</span><span class="oq-fold-r">hoje ${esc(fmtDataBR(hj))}${nLate?` · <b class="oq-fold-late">${nLate} atrasada(s)</b>`:''}${n7?` · ${n7} nos próximos 7 dias`:''}</span><span class="panel-chevron">▸</span></summary>${oqLinhaTempo(tlItens)}</details>
-    <div class="oq-wrap${oqModo==='data'?' oq-wrap-data':''}">${corpo||'<div class="cp-empty">Nenhuma operação para este filtro.</div>'}</div>
+    <div class="oq-scroller"><div class="oq-nav oq-nav-l" data-dir="-1"><button class="oq-nav-i" title="Rolar para a esquerda (segure para continuar · tecla ←)">‹</button></div><div class="oq-nav oq-nav-r" data-dir="1"><button class="oq-nav-i" title="Rolar para a direita (segure para continuar · tecla →)">›</button></div>
+    <div class="oq-wrap${oqModo==='data'?' oq-wrap-data':''}">${corpo||'<div class="cp-empty">Nenhuma operação para este filtro.</div>'}</div></div>${(()=>{ setTimeout(oqNavRefresh,0); return ''; })()}
     <p class="mut" style="font-size:11px;text-align:center;margin:10px 0 4px">Toque no cartão para ver datas e produtos · <b>DAA</b> = dias desde a aplicação · <b>Pos. Ciclo</b> = dias depois do plantio (negativo = antes) · <b>+</b> abre a operação · ⚠ aplicada em data diferente da estimada · 🔔 retorno do operador aguardando aprovação.</p>`;
 }
 V.campo = function(arg){
@@ -13853,6 +13881,7 @@ document.addEventListener('click',e=>{
         blk.scrollIntoView({block:'start'}); if(fim){ blk.classList.add('op-flash'); setTimeout(()=>blk.classList.remove('op-flash'), 2400); } };
       setTimeout(()=>ir(false), 250); setTimeout(()=>ir(true), 650); return; }   // 2ª vez: no celular os blocos acima terminam de se desenhar e mudam a altura
     else if(a.act==='oqMover'){ oqMover(a.key, +a.dir||0); return; }
+    else if(a.act==='oqHoje'){ oqIrHoje(); return; }   // v494
     else if(a.act==='oqReprog'){ reprogModal(a.key); return; } else if(a.act==='rpFechar'){ reprogFechar(); return; } else if(a.act==='rpAplicar'){ reprogAplicar(a.key); return; }   // v493
     else if(a.act==='oqCol'){ oqPopClose(); oqColModal(+a.col||0); return; }
     else if(a.act==='oqColClose'){ oqFecharTudo(); return; }
