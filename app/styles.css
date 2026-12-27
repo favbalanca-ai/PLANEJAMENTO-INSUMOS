@@ -3178,6 +3178,12 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 @media (max-width:640px){ .oq-nav{display:none} .oq-scroller .oq-wrap{cursor:auto} }
 @media print{ .oq-nav,.oq-hoje-btn{display:none} }
 
+/* v495: resultado do "Baixar pelo link" fica na ficha da bula */
+.bula-baixa-msg{font-size:12px;margin-top:4px;line-height:1.35;padding:6px 8px;border-radius:8px}
+.bula-baixa-msg.erro{background:#fff5f4;color:#9b2c20;border:1px solid #f3c9c3}
+.bula-baixa-msg.erro .mut{color:#7a4a44}
+.bula-baixa-msg.ok{background:#f3faf4;color:var(--green);border:1px solid #cfe8d3}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3784,4 +3790,5 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .ce-tot-l .ce-fica{font-size:14.5px}
   .ce-tot-d{font-size:10.5px}
   .rp-resumo{font-size:11.5px}
+  .bula-baixa-msg{font-size:9.5px}
 }

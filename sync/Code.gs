@@ -782,11 +782,22 @@ function _fispqIaSaneia_(d){ d = d && typeof d === 'object' ? d : {};
 // baixar de outros sites (CORS); a planilha consegue. Só aceita PDF de verdade (começa com "%PDF") até 15 MB.
 function bulaBaixar_(b){
   var url = S(b && b.url).trim(); if (!/^https?:\/\//i.test(url)) return { erro:'cole um link que comece com http:// ou https://' };
-  var resp; try { resp = UrlFetchApp.fetch(url, { muteHttpExceptions:true, followRedirects:true }); } catch (e) { return { erro:'não consegui abrir o link: ' + String(e && e.message || e).slice(0, 120) }; }
-  if (resp.getResponseCode() !== 200) return { erro:'o site respondeu ' + resp.getResponseCode() + ' — abra o link no navegador e confira' };
+  // v495 (o): sites de fabricante costumam barrar o robô do Google (403) ou entregar uma página HTML que só aponta para o PDF —
+  // tenta como navegador, e se vier HTML procura o primeiro link .pdf dentro dela
+  var HDR = { 'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 'Accept':'application/pdf,text/html;q=0.9,*/*;q=0.8', 'Accept-Language':'pt-BR,pt;q=0.9' };
+  function pega_(u){ try { return UrlFetchApp.fetch(u, { muteHttpExceptions:true, followRedirects:true, headers:HDR, validateHttpsCertificates:true }); } catch (e) { return { erro:'não consegui abrir o link: ' + String(e && e.message || e).slice(0, 120) }; } }
+  function ehPdf_(by){ return by.length > 4 && by[0] === 37 && by[1] === 80 && by[2] === 68 && by[3] === 70; }   // "%PDF"
+  var resp = pega_(url); if (resp.erro) return resp;
+  var code = resp.getResponseCode();
+  if (code !== 200) return { erro:'o site respondeu ' + code + (code === 403 || code === 401 ? ' (bloqueou o acesso automático)' : code === 404 ? ' (link não existe mais)' : '') + ' — abra o link no navegador, salve o PDF e anexe pelo botão "Anexar PDF"' };
   var blob = resp.getBlob(), bytes = blob.getBytes();
-  var ehPdf = bytes.length > 4 && bytes[0] === 37 && bytes[1] === 80 && bytes[2] === 68 && bytes[3] === 70;   // "%PDF"
-  if (!ehPdf) return { erro:'o link não é um arquivo PDF — abra o resultado da busca e copie o endereço do próprio .pdf' };
+  if (!ehPdf_(bytes)) {
+    var html = ''; try { html = resp.getContentText(); } catch (e) {}
+    var m = html && html.match(/href=["']([^"']+\.pdf(?:\?[^"']*)?)["']/i);
+    if (m) { var u2 = m[1].replace(/&amp;/g, '&'); if (/^\/\//.test(u2)) u2 = 'https:' + u2; else if (/^\//.test(u2)) u2 = url.replace(/^(https?:\/\/[^\/]+).*$/, '$1') + u2; else if (!/^https?:/i.test(u2)) u2 = url.replace(/[^\/]*$/, '') + u2;
+      var r2 = pega_(u2); if (!r2.erro && r2.getResponseCode() === 200) { var b2 = r2.getBlob().getBytes(); if (ehPdf_(b2)) { blob = r2.getBlob(); bytes = b2; url = u2; } } }
+    if (!ehPdf_(bytes)) return { erro:'o link abre uma página, não o PDF — abra-o no navegador, clique no PDF e copie o endereço que termina em .pdf (ou salve e use "Anexar PDF")' };
+  }
   if (bytes.length > 15 * 1024 * 1024) return { erro:'PDF grande demais (máximo 15 MB)' };
   var nome = S(b.nome).trim() || decodeURIComponent(url.split('?')[0].split('#')[0].split('/').pop() || '') || 'bula.pdf';
   nome = nome.replace(/[\\/:*?"<>|]+/g, '_'); if (!/\.pdf$/i.test(nome)) nome += '.pdf';
@@ -3697,7 +3708,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-n';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-o';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){

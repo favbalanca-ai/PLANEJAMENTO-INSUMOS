@@ -3195,6 +3195,12 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 @media (max-width:640px){ .oq-nav{display:none} .oq-scroller .oq-wrap{cursor:auto} }
 @media print{ .oq-nav,.oq-hoje-btn{display:none} }
 
+/* v495: resultado do "Baixar pelo link" fica na ficha da bula */
+.bula-baixa-msg{font-size:12px;margin-top:4px;line-height:1.35;padding:6px 8px;border-radius:8px}
+.bula-baixa-msg.erro{background:#fff5f4;color:#9b2c20;border:1px solid #f3c9c3}
+.bula-baixa-msg.erro .mut{color:#7a4a44}
+.bula-baixa-msg.ok{background:#f3faf4;color:var(--green);border:1px solid #cfe8d3}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3801,6 +3807,7 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .ce-tot-l .ce-fica{font-size:14.5px}
   .ce-tot-d{font-size:10.5px}
   .rp-resumo{font-size:11.5px}
+  .bula-baixa-msg{font-size:9.5px}
 }
 
 </style>
@@ -3922,7 +3929,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-494';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-495';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -12959,7 +12966,7 @@ function bulaRefHtml(it, editable){ const bR=bulaDoseRef(it); if(!it||!it.produt
 function bulaPhTxt(itens){ const a=[]; (itens||[]).forEach(it=>{ const b=bulaDe(it&&it.produto); if(b&&String(b.ph||'').trim()) a.push(`${it.produto}: pH ${b.ph}`); }); return a.join(' · '); }
 // ---- ficha (janela) ----
 function bulaAbrir(prod){ if(!prod) return; bulaEditProd=prod; bulaRender(); }
-function bulaFechar(){ bulaEditProd=null; bulaFqPend=null; bulaRender(); }
+function bulaFechar(){ bulaBaixaMsg={}; bulaEditProd=null; bulaFqPend=null; bulaRender(); }
 function bulaRender(){
   let ov=document.getElementById('bula-ov'); if(!bulaEditProd){ if(ov) ov.remove(); return; }
   const cur={}; if(ov) ov.querySelectorAll('input[data-bula]').forEach(i=>{ cur[i.dataset.bula]=i.value; });   // o que já foi digitado não se perde ao redesenhar (anexo, sincronização)
@@ -12973,7 +12980,7 @@ function bulaRender(){
   ov.innerHTML=`<div class="modal-box bula-box"><div class="modal-head"><h3>📘 Bula — ${esc(p)}</h3><button class="icon-btn" data-act="bulaFechar" title="Fechar">✕</button></div>
     <div class="mut" style="font-size:12px">${[P.classe, P.empresa, P.un?'un. '+P.un:'', P.ativos?'planilha: '+P.ativos:''].filter(Boolean).map(esc).join(' · ')||'produto fora do portfólio da planilha'}</div>
     <div class="bula-web" style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" data-act="bulaMapa" title="Procura o produto no catálogo do Ministério e preenche ingrediente ativo, concentração, classe tox., formulação e registro">🏛️ Buscar no catálogo MAPA</button><button type="button" class="btn btn-primary btn-sm" data-act="bulaIa" title="${bulaEhRotulo(p)?'A planilha lê o PDF do rótulo / ficha técnica com a IA e preenche a ficha: nutrientes e componentes, registro, formulação, densidade, pH, doses por cultura e observações de mistura. ':''}A planilha lê o PDF da bula com a IA e preenche a ficha: ativo, concentração, registro, classe, formulação, doses por cultura, carência, reentrada, pH. O produto entra no catálogo MAPA do app como complemento.">🤖 ${bulaEhRotulo(p)?'Ler o rótulo com a IA':'Ler a bula com a IA'}</button><span class="mut" style="font-size:11px;align-self:center">PDF ou fotos da embalagem 📷</span><input type="file" accept="application/pdf,.pdf,image/*" multiple data-bulaia="1" hidden><div id="bula-mapa" class="bula-mapa"></div></div>
-    <div class="bula-body">${bulaEhRotulo(p)?nutBoxHtml(('comp' in cur)?cur.comp:(r.comp||[])):''}<div class="app-grid bula-grid">${BULA_CAMPOS.map(([f,l,t,ph])=>`<label${f==='obs'||t==='url'?' class="w2"':''}>${l}<input ${t==='num'?'class="cell" inputmode="decimal"':'class="txt"'} data-bula="${f}" value="${esc(val(f))}" placeholder="${esc(ph)}">${t==='url'?`<span class="bula-web"><button type="button" class="btn btn-outline btn-sm" data-act="bulaBuscar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="Abre a busca na web já montada com o nome do produto">🔎 Buscar na web</button><button type="button" class="btn btn-outline btn-sm" data-act="bulaBaixar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="A planilha baixa o PDF deste link e guarda na pasta Bulas do Drive">⬇ Baixar e anexar pelo link</button></span>`:''}</label>`).join('')}</div>
+    <div class="bula-body">${bulaEhRotulo(p)?nutBoxHtml(('comp' in cur)?cur.comp:(r.comp||[])):''}<div class="app-grid bula-grid">${BULA_CAMPOS.map(([f,l,t,ph])=>`<label${f==='obs'||t==='url'?' class="w2"':''}>${l}<input ${t==='num'?'class="cell" inputmode="decimal"':'class="txt"'} data-bula="${f}" value="${esc(val(f))}" placeholder="${esc(ph)}">${t==='url'?`<span class="bula-web"><button type="button" class="btn btn-outline btn-sm" data-act="bulaBuscar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="Abre a busca na web já montada com o nome do produto">🔎 Buscar na web</button><button type="button" class="btn btn-outline btn-sm" data-act="bulaBaixar" data-tipo="${f==='fispqUrl'?'fispq':'bula'}" title="A planilha baixa o PDF deste link e guarda na pasta Bulas do Drive">⬇ Baixar e anexar pelo link</button>${val(f)&&/^https?:/i.test(val(f))?`<a class="btn btn-ghost btn-sm" href="${esc(val(f))}" target="_blank" rel="noopener" title="Abrir o link no navegador">↗ Abrir</a>`:''}</span>${(m=>m?`<div class="bula-baixa-msg ${m.ok?'ok':'erro'}">${m.ok?'✔ ':'⚠ '}${esc(m.txt)}${m.ok?'':' <span class="mut">Se o site não deixar a planilha baixar, abra o link, salve o PDF no celular e use "Anexar PDF" logo abaixo.</span>'}</div>`:'')(bulaBaixaMsg[f==='fispqUrl'?'fispq':'bula'])}`:''}</label>`).join('')}</div>
       ${arq('bula','Bula')}${arq('fispq','FISPQ')}
       <div class="bula-arq"><span>🧾 Dados da FISPQ para a mistura</span><button type="button" class="btn btn-primary btn-sm" data-act="fispqIa" title="A planilha lê o PDF da FISPQ com a IA: pH do produto, densidade, solubilidade, solventes, materiais incompatíveis e reatividade — a análise de mistura e o parecer da IA passam a usar"${syncUrl()?'':' disabled'}>🤖 Ler a FISPQ com a IA</button><input type="file" accept="application/pdf,.pdf,image/*" multiple data-fispqia hidden></div>
       <div id="bula-fispq">${(bulaFqPend&&bulaFqPend.prod===k)?`<span class="lim-ok" style="margin:0">✔ FISPQ lida — toque em Salvar.</span>${fispqResumoHtml(bulaFqPend.fq,'agora')}`:(r.fq?fispqResumoHtml(r.fq, r.fq._u?fmtDataBR(_dISO(r.fq._u)):''):'<span class="mut" style="font-size:11px">Sem FISPQ lida. Anexe o PDF (ou o link do Drive) e toque em "Ler a FISPQ com a IA" — ou escolha fotos das páginas da ficha.</span>')}</div>
@@ -12992,7 +12999,7 @@ function bulaExcluir(){ const p=bulaEditProd; if(!p||!ask('Apagar a ficha de bul
 function bulaBuscar(tipo){ const p=bulaEditProd; if(!p) return;
   const q=`"${p}" ${tipo==='fispq'?'FISPQ':'bula'} pdf`; window.open('https://www.google.com/search?q='+encodeURIComponent(q), '_blank', 'noopener'); }
 // baixar pelo link: a planilha (Code.gs) baixa o PDF e devolve o link do Drive — o navegador do app não consegue baixar de outros sites
-let bulaBaixando=false;
+let bulaBaixando=false, bulaBaixaMsg={};   // v495: {bula|fispq: {ok, txt}} — resultado do último 'Baixar pelo link', fica na ficha até fechar
 // erro de permissão do Apps Script ("Você não tem permissão para chamar UrlFetchApp.fetch…") → instrução clara (v270)
 function permAviso(msg){ const m=String(msg||''); if(!/não tem permissão|not have permission|Permissões necessárias|Required permissions|script\.external_request|auth\/(drive|gmail|spreadsheets)/i.test(m)) return m;
   return 'a planilha precisa de uma autorização nova. No Apps Script da planilha, escolha a função autorizarPermissoes no menu de cima, clique em ▶ Executar e aceite as permissões. Depois tente de novo. (Erro: '+m.replace(/\s+/g,' ').slice(0,90)+'…)'; }
@@ -13005,11 +13012,12 @@ async function bulaBaixar(tipo){ const p=bulaEditProd, ov=document.getElementByI
   bulaBaixando=true; toast('Baixando o PDF pela planilha…');
   let r=null; try{ r=await syncPost(syncUrl(), JSON.stringify({__bulaBaixar:{url, tipo}})); }catch(e){ r=null; }
   bulaBaixando=false;
-  if(!(r&&r.arquivo&&r.arquivo.url)){ toast('Não baixou: '+permAviso((r&&r.msgs&&r.msgs[0])||'sem resposta da planilha')); return; }
+  if(!(r&&r.arquivo&&r.arquivo.url)){ const txt='Não baixou: '+permAviso((r&&r.msgs&&r.msgs[0])||'sem resposta da planilha'); bulaBaixaMsg[tipo]={ok:false, txt}; bulaRender(); toast(txt); return; }   // v495: o motivo fica na ficha
   const k=bulaKey(p), rec=Object.assign({}, BULAS.reg[k]||{}, {produto:p}); delete rec.del;
   rec[tipo==='fispq'?'fispqUrl':'bulaUrl']=r.arquivo.url; rec[tipo+'Arq']=r.arquivo.nome||'arquivo.pdf'; rec[tipo+'Origem']=url; rec._u=tsAgora();
   BULAS.reg[k]=rec; lsSet(BULAS_KEY, JSON.stringify(BULAS));
-  if(inp) inp.value=r.arquivo.url; bulaRender(); scheduleBulaPush(); toast(`PDF anexado no Drive (${r.arquivo.nome||''}${r.arquivo.kb?` · ${r.arquivo.kb} KB`:''})`); }
+  const okTxt=`PDF anexado no Drive (${r.arquivo.nome||''}${r.arquivo.kb?` · ${r.arquivo.kb} KB`:''})`; bulaBaixaMsg[tipo]={ok:true, txt:okTxt};
+  if(inp) inp.value=r.arquivo.url; bulaRender(); scheduleBulaPush(); toast(okTxt); }
 async function bulaArqAdd(file, tipo){ if(!file||!bulaEditProd) return;
   if(!/pdf/i.test(file.type||'') && !/\.pdf$/i.test(file.name||'')){ toast('Envie um arquivo PDF'); return; }
   if(file.size>2*1024*1024){ toast('PDF muito grande para subir pelo celular (máximo 2 MB) — use "Baixar e anexar pelo link"'); return; }
@@ -19252,7 +19260,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.12.02-n'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-o'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){

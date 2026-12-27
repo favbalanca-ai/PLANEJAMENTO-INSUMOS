@@ -349,6 +349,14 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Baixar bula/FISPQ pelo link como navegador (v495 · Code.gs 2026.12.02-o)
+
+- `bulaBaixar_`: o `UrlFetchApp.fetch` passa a enviar cabeçalhos de navegador (User-Agent, Accept, Accept-Language) — sites
+  de fabricante (Syngenta, Bayer, Corteva…) costumam responder 403 ao robô padrão do Google. Se a resposta não for PDF mas
+  uma página HTML, procura o primeiro `href` terminado em `.pdf` (absoluto, relativo ou `//`) e baixa esse. Mensagens de erro
+  explicam o código (403 = bloqueou o acesso automático, 404 = link não existe) e mandam salvar o PDF e usar "Anexar PDF".
+- Nada muda nas abas. **Cole o arquivo no Apps Script e crie uma Nova versão na implantação em uso.**
+
 ### Antagonismo × sinergismo por grupo químico (v489 · Code.gs 2026.12.02-n)
 
 - `REGRAS_GRUPO_`: regras por mecanismo de ação (HRAC / FRAC / IRAC) anexadas ao prompt de `misturaIa_` — antagonismos
