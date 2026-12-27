@@ -3201,6 +3201,10 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 .bula-baixa-msg.erro .mut{color:#7a4a44}
 .bula-baixa-msg.ok{background:#f3faf4;color:var(--green);border:1px solid #cfe8d3}
 
+/* v496: resultado da leitura da bula (tabela de culturas) rola dentro do próprio quadro; o formulário e o Salvar continuam alcançáveis */
+.bula-mapa{max-height:32vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.bula-box{max-height:92vh}
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3929,7 +3933,7 @@ window.__DATA__={"safra": "2026/2027", "produtos": [{"empresa": "ADAMA", "classe
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-495';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-496';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
