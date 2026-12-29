@@ -349,6 +349,16 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Gravação não cai mais por formato de número; resposta por edição (v498 · Code.gs 2026.12.02-p)
+
+- `fmt_(range, formato)`: todo `setNumberFormat` passa por ele, com try/catch. Aba convertida em **Tabela** no Sheets
+  (colunas com tipo) recusa formato com "Não é possível definir o formato de número das células em uma coluna com tipo" e
+  isso derrubava o lote inteiro (Tarefas, Operações, Recomendações… tudo 0). Formato é cosmético: a gravação segue.
+- `applyEditsBatch` numera as edições (`__i`) e `_erroEd_` devolve `out.erros=[{i,msg}]` — o app mostra a mensagem ao lado da
+  edição pendente certa.
+- Mensagens de dose e troca dizem o nome da operação e os insumos que a aba tem ali.
+- Nada muda nas abas. **Cole o arquivo no Apps Script e crie uma Nova versão na implantação em uso.**
+
 ### Baixar bula/FISPQ pelo link como navegador (v495 · Code.gs 2026.12.02-o)
 
 - `bulaBaixar_`: o `UrlFetchApp.fetch` passa a enviar cabeçalhos de navegador (User-Agent, Accept, Accept-Language) — sites
