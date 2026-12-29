@@ -349,6 +349,13 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Insumo na linha do título da operação (v499 · Code.gs 2026.12.02-q)
+
+- `opByIndex` (gravação de dose, troca, add/remove de insumo) passa a incluir a linha-cabeçalho "OPERAÇÃO n" no corpo
+  quando ela tem produto — igual ao `readOpsArr` (leitura). Antes, um produto nessa linha (linha apagada à mão na aba)
+  fazia leitura e gravação contarem insumos diferentes: dose na linha errada, troca "não localizada", edição pendente eterna.
+- Nada muda nas abas. **Cole o arquivo no Apps Script e crie uma Nova versão na implantação em uso.**
+
 ### Gravação não cai mais por formato de número; resposta por edição (v498 · Code.gs 2026.12.02-p)
 
 - `fmt_(range, formato)`: todo `setNumberFormat` passa por ele, com try/catch. Aba convertida em **Tabela** no Sheets
