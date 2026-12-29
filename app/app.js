@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-496';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-497';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -12724,17 +12724,24 @@ function reprogModal(key){ const ri=reprogInfo(key); if(!ri){ toast('Esta opera�
   const ov=document.createElement('div'); ov.id='rp-ov'; ov.className='modal-ov'; ov.addEventListener('click',e=>{ if(e.target===ov) reprogFechar(); });
   ov.innerHTML=`<div class="modal-box rp-box"><div class="modal-head"><h3>🔁 Reprogramar as próximas</h3><button class="icon-btn" data-act="rpFechar" title="Fechar">✕</button></div>
     <div class="rp-resumo"><b>${esc(f.nome)}</b> · ${esc(tNome(t))}<br><span class="mut">estimada ${fmtDataBR(f.dp)} · aplicada <b>${fmtDataBR(f.de)}</b> (${dep})</span></div>
-    <label class="rp-dias">Deslocar as próximas em <input class="cell" inputmode="numeric" id="rp-dias" value="${delta}"> dia(s) <small class="mut">(negativo = antecipar)</small></label>
+    <div class="rp-sinal" id="rp-sinal" data-sinal="${delta<0?'-':'+'}"><button type="button" class="${delta<0?'':'on'}" data-act="rpSinal" data-s="+">⏩ Atrasar (empurrar)</button><button type="button" class="${delta<0?'on':''}" data-act="rpSinal" data-s="-">⏪ Antecipar</button></div>
+    <label class="rp-dias">Deslocar as próximas em <span class="rp-step"><button type="button" class="btn btn-outline" data-act="rpStep" data-d="-1" title="um dia a menos">−</button><input class="cell" inputmode="numeric" id="rp-dias" value="${Math.abs(delta)}"><button type="button" class="btn btn-outline" data-act="rpStep" data-d="1" title="um dia a mais">+</button></span> dia(s)</label>
     <div class="table-wrap"><table class="camp-ins rp-tbl"><thead><tr><th></th><th>Operação</th><th>Estimada hoje</th><th>Nova data</th><th class="num" title="dias após o plantio">DAE</th></tr></thead><tbody>
       ${next.map(n=>`<tr data-key="${esc(n.key)}" data-dae="${n.dae}" data-dp="${esc(n.dp||'')}"><td><input type="checkbox" data-rp="chk" checked></td><td><b>${esc(n.nome)}</b>${n.st==='late'?' <small class="oq-red">atrasada</small>':''}</td><td>${n.dp?fmtDataBR(n.dp):'—'}</td><td class="rp-nova"></td><td class="num rp-dae"></td></tr>`).join('')}</tbody></table></div>
-    <p class="mut" style="font-size:12px;margin:8px 0 0">Desmarque o que não depende desta aplicação (ex.: dessecação pré-colheita). O ajuste muda o DAE no Planejamento do talhão e vai para a planilha; para desfazer, reprograme com dias negativos ou corrija o DAE lá.</p>
+    <p class="mut" style="font-size:12px;margin:8px 0 0">Desmarque o que não depende desta aplicação (ex.: dessecação pré-colheita). O ajuste muda o DAE no Planejamento do talhão e vai para a planilha; para desfazer, reprograme escolhendo Antecipar ou corrija o DAE lá.</p>
     <div class="tf-btns" style="border:0"><button class="btn btn-primary" data-act="rpAplicar" data-key="${esc(key)}">Aplicar</button><button class="btn btn-ghost btn-sm" data-act="rpFechar">Agora não</button></div></div>`;
   document.body.appendChild(ov); reprogRefresh(); }
-function reprogRefresh(){ const ov=document.getElementById('rp-ov'); if(!ov) return; const d=parseInt((document.getElementById('rp-dias')||{}).value,10)||0; let n=0;
+// v497: o teclado numérico do iPhone não tem a tecla "−" — o sinal vem do seletor Atrasar/Antecipar; o campo guarda só o número de dias
+function rpDias(){ const inp=document.getElementById('rp-dias'), sg=document.getElementById('rp-sinal'); if(!inp) return 0; const raw=inp.value.trim();
+  if(/^-/.test(raw) && sg){ rpSinal('-', true); inp.value=raw.replace(/^-+/,''); }   // digitou "-3" no computador: vira Antecipar 3
+  const v=Math.abs(parseInt(inp.value,10)||0); return (sg&&sg.dataset.sinal==='-')?-v:v; }
+function rpSinal(s, quieto){ const sg=document.getElementById('rp-sinal'); if(!sg) return; sg.dataset.sinal=s; sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.s===s)); if(!quieto) reprogRefresh(); }
+function rpStep(dd){ const inp=document.getElementById('rp-dias'); if(!inp) return; let v=rpDias()+dd; if(v!==0) rpSinal(v<0?'-':'+', true); inp.value=String(Math.abs(v)); reprogRefresh(); }
+function reprogRefresh(){ const ov=document.getElementById('rp-ov'); if(!ov) return; const d=rpDias(); let n=0;
   ov.querySelectorAll('tbody tr').forEach(tr=>{ const on=tr.querySelector('[data-rp="chk"]').checked, dp=tr.dataset.dp, dae=+tr.dataset.dae||0; if(on) n++;
     tr.classList.toggle('rp-off',!on); tr.querySelector('.rp-nova').innerHTML=on?(dp?`<b>${fmtDataBR(_diaAdd(dp,d))}</b>`:'—'):'<span class="mut">fica como está</span>'; tr.querySelector('.rp-dae').textContent=on?`${dae} → ${dae+d}`:String(dae); });
   const b=ov.querySelector('[data-act="rpAplicar"]'); if(b){ b.disabled=!n||!d; b.textContent=`Aplicar em ${n} operação(ões)`; } }
-function reprogAplicar(key){ const ov=document.getElementById('rp-ov'); if(!ov) return; const d=parseInt((document.getElementById('rp-dias')||{}).value,10)||0; if(!d){ toast('Informe quantos dias deslocar'); return; }
+function reprogAplicar(key){ const ov=document.getElementById('rp-ov'); if(!ov) return; const d=rpDias(); if(!d){ toast('Informe quantos dias deslocar'); return; }
   const sel=[...ov.querySelectorAll('tbody tr')].filter(tr=>tr.querySelector('[data-rp="chk"]').checked); if(!sel.length){ toast('Nenhuma operação marcada'); return; }
   OV.opDae=OV.opDae||{}; sel.forEach(tr=>{ OV.opDae[tr.dataset.key]=(+tr.dataset.dae||0)+d; }); saveOverrides(); reprogFechar(); route({keepScroll:true});
   toast(`🔁 ${sel.length} operação(ões) reprogramada(s) ${d>0?'+':''}${d} dia(s)${syncUrl()?' — indo para a planilha':''}`); }
@@ -13883,7 +13890,7 @@ document.addEventListener('click',e=>{
       setTimeout(()=>ir(false), 250); setTimeout(()=>ir(true), 650); return; }   // 2ª vez: no celular os blocos acima terminam de se desenhar e mudam a altura
     else if(a.act==='oqMover'){ oqMover(a.key, +a.dir||0); return; }
     else if(a.act==='oqHoje'){ oqIrHoje(); return; }   // v494
-    else if(a.act==='oqReprog'){ reprogModal(a.key); return; } else if(a.act==='rpFechar'){ reprogFechar(); return; } else if(a.act==='rpAplicar'){ reprogAplicar(a.key); return; }   // v493
+    else if(a.act==='oqReprog'){ reprogModal(a.key); return; } else if(a.act==='rpFechar'){ reprogFechar(); return; } else if(a.act==='rpAplicar'){ reprogAplicar(a.key); return; } else if(a.act==='rpStep'){ rpStep(+a.d); return; } else if(a.act==='rpSinal'){ rpSinal(a.s); return; }   // v493 · v497
     else if(a.act==='oqCol'){ oqPopClose(); oqColModal(+a.col||0); return; }
     else if(a.act==='oqColClose'){ oqFecharTudo(); return; }
     else if(a.act==='oqImprimir'){ const w=document.querySelector('.oq-wrap'); printDoc(`<div class="rx-title"><h1>Quadro de operações de campo</h1><span class="n">${fmtDataBR(_hojeISO())} · Safra 2026/2027</span></div><div class="oq-legs">${document.querySelector('.oq-legs').innerHTML}</div>${(document.querySelector('.oq-tl')||{}).outerHTML||''}${w?w.outerHTML:''}`); return; }
