@@ -12,6 +12,10 @@
 function ss(){ return SpreadsheetApp.getActiveSpreadsheet(); }
 function sh(n){ return ss().getSheetByName(n); }
 function S(v){ return v == null ? '' : String(v).trim(); }
+// v498 (p): formato de número é cosmético. Aba convertida em "Tabela" no Sheets (colunas com tipo) recusa setNumberFormat
+// com "Não é possível definir o formato de número das células em uma coluna com tipo" — isso derrubava a gravação inteira.
+function fmt_(rg, f){ try { rg.setNumberFormat(f); } catch (e) {} }
+function _erroEd_(out, ed, err){ if (!ed || ed.__i == null) return; out.erros = out.erros || []; if (out.erros.length < 60) out.erros.push({ i:ed.__i, msg:String(err) }); }
 // TEXTO digitado por usuário → célula. Começando com = + - @ a planilha transformaria em FÓRMULA
 // (ex.: uma observação "=IMPORTRANGE(...)" leria outras abas). O apóstrofo guarda como texto puro.
 function T_(v){ v = S(v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
@@ -352,7 +356,7 @@ function readMapApp(name){
     try { var o=JSON.parse(v[i][1]); if (o && typeof o.id === 'string' && o.id && (typeof v[i][0] !== 'string' || k !== o.id)) k = o.id; out[k]=o; } catch(e){} }
   return out;
 }
-function _keyTexto_(s, n){ try { s.getRange(1, 1, Math.max(n, 2), 1).setNumberFormat('@'); } catch (e) {} }
+function _keyTexto_(s, n){ try { fmt_(s.getRange(1, 1, Math.max(n, 2), 1), '@'); } catch (e) {} }
 // GRAVAÇÃO INCREMENTAL: lê só KEY e ATUALIZADO, grava só as linhas que mudaram (linha existente → setValues nela;
 // chave nova → linhas novas no fim). Antes, cada envio relia e regravava a aba inteira (minutos com milhares de linhas).
 // Devolve null quando é melhor o caminho completo: aba nova/cabeçalho diferente, KEY virada número (conserto) ou
@@ -375,7 +379,7 @@ function writeMapIncr_(name, map, cab, linhaFn){
   var linha = function(m){ return [m.k, m.js, m.inc._u || ''].concat(cab ? linhaFn(m.inc) : []); };
   var novos = [];
   muda.forEach(function(m){ if (m.r) s.getRange(m.r, 1, 1, ncol).setValues([linha(m)]); else novos.push(m); });
-  if (novos.length){ var r0 = _novaLinha_(s); s.getRange(r0, 1, novos.length, 1).setNumberFormat('@'); s.getRange(r0, 1, novos.length, ncol).setValues(novos.map(linha)); }
+  if (novos.length){ var r0 = _novaLinha_(s); fmt_(s.getRange(r0, 1, novos.length, 1), '@'); s.getRange(r0, 1, novos.length, ncol).setValues(novos.map(linha)); }
   return { rows: keys.length + novos.length, mudou: muda.length };
 }
 function writeMapApp(name, map){
@@ -866,7 +870,7 @@ function writeTarefasApp(obj){
   var st = b.getSheetByName(TAREFAS_SHEET_APP) || b.insertSheet(TAREFAS_SHEET_APP);
   var tr = [['ID','TITULO','TALHAO','RESPONSAVEL_ID','INICIO','DIAS','STATUS','OBS','OPKEY','ATUALIZADO','DEL']];
   tf.forEach(function(t){ tr.push([T_(t.id), T_(t.titulo), T_(t.talhaoId), T_(t.funcionarioId), S(t.inicio), N(t.dias)||1, T_(t.status), T_(t.obs), T_(t.opKey), +t._u || '', t.del ? 'X' : '']); });
-  if (tf.length) st.getRange(2,5,tf.length,1).setNumberFormat('@');   // coluna INICIO como texto (não vira data)
+  if (tf.length) fmt_(st.getRange(2,5,tf.length,1), '@');   // coluna INICIO como texto (não vira data)
   regrava_(st, tr, 11); try { st.setFrozenRows(1); } catch(e){}
   return { rows: eq.length + tf.length };
 }
@@ -1246,7 +1250,7 @@ function _hkey(t){ return S(t).toUpperCase().normalize('NFD').replace(/[\u0300-\
 function deParaSheet_(){
   var s = sh(DEPARA_SHEET);
   if (!s){ s = ss().insertSheet(DEPARA_SHEET); s.getRange(1,1,1,DEPARA_COLS.length).setValues([DEPARA_COLS]); s.setFrozenRows(1);
-    s.getRange('A:B').setNumberFormat('@'); }   // CNPJ e código como TEXTO (não perde zero à esquerda)
+    fmt_(s.getRange('A:B'), '@'); }   // CNPJ e código como TEXTO (não perde zero à esquerda)
   var lastC = Math.max(1, s.getLastColumn()), head = s.getRange(1,1,1,lastC).getValues()[0], idx = {};
   for (var c = 0; c < head.length; c++){ var k = _hkey(head[c]); if (k && !(k in idx)) idx[k] = c; }
   DEPARA_COLS.forEach(function(h){ var k = _hkey(h); if (!(k in idx)){ lastC++; s.getRange(1,lastC).setValue(h); idx[k] = lastC - 1; } });
@@ -1286,7 +1290,7 @@ function writeDeParaNfe(itens){
     n++; });
   if (!n) return { rows:0 };
   if (novos){ var r0 = 2 + v.length - novos, falta = 1 + v.length - s.getMaxRows(); if (falta > 0) s.insertRowsAfter(s.getMaxRows(), falta);
-    s.getRange(r0, ix[_hkey('CNPJ EMITENTE')] + 1, novos, 1).setNumberFormat('@'); s.getRange(r0, ix[_hkey('CPROD')] + 1, novos, 1).setNumberFormat('@'); }
+    fmt_(s.getRange(r0, ix[_hkey('CNPJ EMITENTE')] + 1, novos, 1), '@'); fmt_(s.getRange(r0, ix[_hkey('CPROD')] + 1, novos, 1), '@'); }
   s.getRange(2, 1, v.length, d.ncol).setValues(v);   // 1 escrita (antes: ~11 chamadas por item)
   return { rows:n };
 }
@@ -1362,7 +1366,7 @@ function sheetCols_(name, cols){
   for (var c = 0; c < head.length; c++){ var k = _hkey(head[c]); if (k && !(k in idx)) idx[k] = c; }
   cols.forEach(function(h){ var k = _hkey(h); if (!(k in idx)){ lastC++; s.getRange(1,lastC).setValue(h); idx[k] = lastC - 1; novas.push(h); } });
   // colunas de texto (chave, CNPJ, código): formato texto só quando a coluna é criada (não perde zero à esquerda)
-  novas.forEach(function(h){ if (NFE_TEXTO.indexOf(h) >= 0) s.getRange(1, idx[_hkey(h)] + 1, s.getMaxRows(), 1).setNumberFormat('@'); });
+  novas.forEach(function(h){ if (NFE_TEXTO.indexOf(h) >= 0) fmt_(s.getRange(1, idx[_hkey(h)] + 1, s.getMaxRows(), 1), '@'); });
   return { s:s, idx:idx, ncol:lastC, col:function(h){ return idx[_hkey(h)]; } };
 }
 function _rowObj(t, r){ var o = {}; Object.keys(t.idx).forEach(function(k){ o[k] = r[t.idx[k]]; }); return o; }
@@ -1533,7 +1537,7 @@ function _setCells_(t, row, vals){   // v431: em bloco — 1 leitura + 1 gravaç
   hs.forEach(function(h){ var i = t.col(h) + 1 - c0;
     if (NFE_TEXTO.indexOf(h) >= 0 || h === 'ID'){ if (!fm) fm = rg.getNumberFormats()[0]; if (fm[i] !== '@'){ fm[i] = '@'; mudaFmt = true; } vs[i] = S(vals[h]); }
     else vs[i] = typeof vals[h] === 'string' ? T_(vals[h]) : vals[h]; });
-  if (mudaFmt) rg.setNumberFormats([fm]);
+  if (mudaFmt){ try { rg.setNumberFormats([fm]); } catch (e) {} }   // v498: aba em "Tabela" recusa formato
   rg.setValues([vs]); }
 // apaga linhas (números 1-based, em qualquer ordem) em BLOCOS seguidos — 1 chamada por bloco (antes: 1 por linha)
 function _delLinhas_(s, linhas){
@@ -1553,7 +1557,7 @@ function _appendRowsByHeader_(t, objs){
     Object.keys(o).forEach(function(h){ var c = t.col(h); if (c == null) return; var v = o[h];
       if (NFE_TEXTO.indexOf(h) >= 0 || h === 'ID'){ a[c] = S(v); txt[c] = 1; } else a[c] = (typeof v === 'string') ? T_(v) : v; });
     return a; });
-  Object.keys(txt).forEach(function(c){ s.getRange(r0, +c + 1, n, 1).setNumberFormat('@'); });
+  Object.keys(txt).forEach(function(c){ fmt_(s.getRange(r0, +c + 1, n, 1), '@'); });
   s.getRange(r0, 1, n, t.ncol).setValues(rows);
   return n;
 }
@@ -1609,7 +1613,7 @@ function nfeAddProdutor_(p){
   var doc = _doc_(p && p.doc); if (!/^(\d{11}|\d{14})$/.test(doc)) return { rows:0, erro:'CPF/CNPJ inválido' };
   var c = sheetCols_(NFE_CONFIG_SHEET, NFE_CONFIG_COLS);
   if (nfeConfig_().produtores.indexOf(doc) < 0){ var r = _novaLinha_(c.s);
-    _setCells_(c, r, { 'CHAVE':'PRODUTOR', 'OBS':'cadastrado pelo app' }); var vr = c.s.getRange(r, c.col('VALOR') + 1); vr.setNumberFormat('@'); vr.setValue(doc); }
+    _setCells_(c, r, { 'CHAVE':'PRODUTOR', 'OBS':'cadastrado pelo app' }); var vr = c.s.getRange(r, c.col('VALOR') + 1); fmt_(vr, '@'); vr.setValue(doc); }
   nfeRepararChaves_();
   return { rows:nfeReavaliarIgnoradas_() };
 }
@@ -3194,7 +3198,8 @@ function readOpsArr(big, r0, r1, m){
    Não toca em colunas de fórmula (D na aba do talhão; B2/B3; preço na PORTIFÓLIO). */
 function applyEditsBatch(edits, out){
   var byTalhao = {}, port = [], area = [], novos = [], remove = [];
-  edits.forEach(function(ed){
+  edits.forEach(function(ed, i){
+    ed.__i = i;   // v498: posição no pedido — vai em out.erros[{i,msg}] para o app mostrar a resposta ao lado da edição
     var t = ed.type;
     if (t === 'addtalhao') novos.push(ed);
     else if (t === 'deltalhao') remove.push(ed);
@@ -3237,7 +3242,7 @@ function applyAddTalhao(ed, out){
     A.getRange(L, 1, 1, 9).setValues([[id, S(ed.nome), S(ed.empreendimento), N(ed.produtividade), N(ed.area), '', '', S(ed.emp_safrinha), N(ed.prod_safrinha)]]);
     A.getRange(1, 10).setValue('CUSTO R$/ha'); A.getRange(1, 11).setValue('CUSTO TOTAL R$');
     A.getRange(L, 10).setFormula(custoHaFormula(L)); A.getRange(L, 11).setFormula(custoTotalFormula(L));
-    A.getRange(L, 10, 1, 2).setNumberFormat('R$ #,##0.00');
+    fmt_(A.getRange(L, 10, 1, 2), 'R$ #,##0.00');
     if (_localNorm_(ed.estoque)) A.getRange(L, areaPlantioColEstoque_(A, true)).setValue(_localNorm_(ed.estoque));   // v360
     var s = ss().getSheetByName(id) || ss().insertSheet(id);
     var t = { id:id, nome:S(ed.nome), area:N(ed.area), empreendimento:S(ed.empreendimento), produtividade:N(ed.produtividade),
@@ -3331,7 +3336,7 @@ function applyTalhao(tid, edits, out){
         // garante o rótulo na coluna A (é por ele que a leitura acha a linha) sem apagar outro texto existente
         var lblA = S((vals[prow - 1] || [])[0]);
         if (!lblA || lblA.toUpperCase().indexOf('PLANTIO') >= 0){ s.getRange(prow, 1).setValue('Data de plantio:'); if (vals[prow - 1]) vals[prow - 1][0] = 'Data de plantio:'; }
-        if (dv){ s.getRange(prow, 2).setValue(dv); s.getRange(prow, 2).setNumberFormat('dd/mm/yyyy'); }
+        if (dv){ s.getRange(prow, 2).setValue(dv); fmt_(s.getRange(prow, 2), 'dd/mm/yyyy'); }
         else s.getRange(prow, 2).setValue('');
         out.ok++; return;
       }
@@ -3343,7 +3348,7 @@ function applyTalhao(tid, edits, out){
         s.getRange(rowC, 1).setValue('Ciclo (dias):'); s.getRange(rowC, 2).setValue(N(ed.value) || '');
         s.getRange(rowH, 1).setValue('Colheita estimada:');
         s.getRange(rowH, 2).setFormula('=IF(OR($B' + rowP + '="",$B' + rowC + '=""),"",$B' + rowP + '+$B' + rowC + ')');
-        s.getRange(rowH, 2).setNumberFormat('dd/mm/yyyy');
+        fmt_(s.getRange(rowH, 2), 'dd/mm/yyyy');
         out.ok++; return;
       }
       var faixa = ed.tag === 'S' ? [sR0, n] : [10, pR1];
@@ -3351,11 +3356,11 @@ function applyTalhao(tid, edits, out){
       if (ed.type === 'dose'){
         if (!op) throw 'operação não encontrada (dose)';
         var prodRows = op.body.filter(function(L){ return S(vals[L - 1][m.produto]); });
-        var Ld = prodRows[ed.item]; if (!Ld) throw 'insumo não localizado (dose, item ' + ed.item + ')';
+        var Ld = prodRows[ed.item]; if (!Ld) throw 'insumo não localizado (dose, item ' + (ed.item + 1) + ' de "' + S(vals[op.head - 1][m.op]) + '" — na aba essa operação tem ' + prodRows.length + ' insumo(s): ' + prodRows.map(function(L){ return S(vals[L - 1][m.produto]); }).join(', ') + ')';   // v498: diz o que a aba tem
         vals[Ld - 1][m.dose] = ed.value; dirty = true; out.ok++;
       } else if (ed.type === 'itemprod'){
         if (!op) throw 'operação não encontrada (troca)';
-        var Lp = findInOp(vals, op, ed.from, m); if (!Lp) throw 'insumo não localizado (troca): ' + ed.from;
+        var Lp = findInOp(vals, op, ed.from, m); if (!Lp) throw 'insumo não localizado (troca): ' + ed.from + ' — em "' + S(vals[op.head - 1][m.op]) + '" a aba tem: ' + op.body.map(function(L){ return S(vals[L - 1][m.produto]); }).filter(String).join(', ');   // v498
         vals[Lp - 1][m.produto] = S(ed.to);
         if (ed.classe) vals[Lp - 1][m.classe] = S(ed.classe);
         dirty = true; out.ok++;
@@ -3377,7 +3382,7 @@ function applyTalhao(tid, edits, out){
         vals[op.head - 1][dc] = dvv; s.getRange(op.head, dc + 1).setValue(dvv);   // linha-cabeçalho da operação
         out.ok++;
       } else { throw 'tipo desconhecido p/ talhão: ' + ed.type; }
-    } catch(err){ out.fail++; if (out.msgs.length < 10) out.msgs.push(String(err)); }
+    } catch(err){ out.fail++; if (out.msgs.length < 10) out.msgs.push(String(err)); _erroEd_(out, ed, err); }
   });
   if (dirty){
     // grava só nas FAIXAS DE OPERAÇÃO (pula o resumo da safrinha, que tem fórmulas)
@@ -3708,7 +3713,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-o';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-p';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
@@ -4508,7 +4513,7 @@ function garantirCustoAreaPlantioIn(A){
     jf.push([id ? custoHaFormula(L) : '']); kf.push([id ? custoTotalFormula(L) : '']); }
   A.getRange(2, 10, jf.length, 1).setFormulas(jf);
   A.getRange(2, 11, kf.length, 1).setFormulas(kf);
-  A.getRange(2, 10, jf.length, 2).setNumberFormat('R$ #,##0.00');
+  fmt_(A.getRange(2, 10, jf.length, 2), 'R$ #,##0.00');
 }
 // versão para a planilha em uso (bound)
 function garantirCustoAreaPlantio(){ garantirCustoAreaPlantioIn(sh('ÁREA PLANTIO')); }
@@ -4595,17 +4600,17 @@ function estilizarTalhao(s){
   s.getRange('A232:A234').setFontWeight('bold');
   s.getRange('C1:C3').setFontWeight('bold').setFontColor('#5a6f75');
   s.getRange('C231:C233').setFontWeight('bold').setFontColor('#5a6f75');
-  s.getRange('D1').setNumberFormat('R$ #,##0.00').setFontWeight('bold');
-  s.getRange('D231').setNumberFormat('R$ #,##0.00').setFontWeight('bold');
-  s.getRange('D3').setNumberFormat('R$ #,##0.00');
-  s.getRange('D233').setNumberFormat('R$ #,##0.00');
+  fmt_(s.getRange('D1'), 'R$ #,##0.00'); s.getRange('D1').setFontWeight('bold');
+  fmt_(s.getRange('D231'), 'R$ #,##0.00'); s.getRange('D231').setFontWeight('bold');
+  fmt_(s.getRange('D3'), 'R$ #,##0.00');
+  fmt_(s.getRange('D233'), 'R$ #,##0.00');
   // cabeçalhos azuis (linha 9 e 237)
   s.getRange('A9:I9').setBackground(AZUL).setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
   s.getRange('A237:I237').setBackground(AZUL).setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
   // formatos de número em toda a faixa de operações
-  s.getRange('B10:B451').setNumberFormat('0');           // DAP (inteiro)
-  s.getRange('E10:E451').setNumberFormat('#,##0.00');    // dose/ha
-  s.getRange('G10:I451').setNumberFormat('R$ #,##0.00'); // preço / custo/ha / custo total
+  fmt_(s.getRange('B10:B451'), '0');           // DAP (inteiro)
+  fmt_(s.getRange('E10:E451'), '#,##0.00');    // dose/ha
+  fmt_(s.getRange('G10:I451'), 'R$ #,##0.00'); // preço / custo/ha / custo total
   s.getRange('A9:I224').setBorder(true, true, true, true, true, true, CINZA, SpreadsheetApp.BorderStyle.SOLID);
   s.getRange('A237:I451').setBorder(true, true, true, true, true, true, CINZA, SpreadsheetApp.BorderStyle.SOLID);
   try { s.setColumnWidth(4, 240); } catch (e) {}

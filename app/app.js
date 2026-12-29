@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-497';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-498';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -14948,7 +14948,7 @@ async function loteEnviar(opts){ opts=opts||{}; const url=syncUrl(); if(!url) re
     else { res=[]; for(const it of itens){ let r=null; try{ r=await syncPost(url, JSON.stringify(it)); }catch(e){ r=null; } res.push(r); } }   // Code.gs antigo: um por vez
     let okAll=true; usados.forEach((k,i)=>{ if(postOk(res[i])){ LOTE_TIPOS[k].set(sigs[k]); LOTE.ult[k]=agora; } else { okAll=false; LOTE.pend.add(k); } });   // v429: o que falhou volta para a fila
     sigsSalvar(); syncBusy=false; setSyncStatus(okAll?'ok':'err'); if(okAll) markSynced();
-    addHist('push', okAll, (usados.length>1?'Lote · ':'')+usados.map((k,i)=>`${LOTE_TIPOS[k].lbl}: ${(res[i]&&res[i].ok)||0}`).join(' · '));
+    addHist('push', okAll, (usados.length>1?'Lote · ':'')+usados.map((k,i)=>{ const r=res[i]; return postOk(r)?`${LOTE_TIPOS[k].lbl}: ${(r&&r.ok)||0}`:`${LOTE_TIPOS[k].lbl}: ✖ ${pendErroAmigavel((r&&r.msgs&&r.msgs[0])||'falhou')}`; }).join(' · '));   // v498: o tipo que falhou aparece com o motivo
     return okAll;
   }catch(e){ syncBusy=false; setSyncStatus('err'); ks.forEach(k=>LOTE.pend.add(k)); clearTimeout(LOTE.timer); LOTE.timer=setTimeout(()=>loteEnviar(), 30000); addHist('push',false,'Envio: '+(e&&e.message||'')); return false; }   // v429: sem rede, tenta de novo em 30 s em vez de perder o lote
 }
@@ -15340,7 +15340,7 @@ async function syncPull(opts){
 // a planilha aceitou? (ocupada, sem login, sem permissão ou pedido inválido = NÃO; tenta de novo depois)
 function postOk(j){ return !!j && !(+j.fail>0) && j.ok!==false && !j.login; }
 // v431: carimbo do Code.gs que está publicado na planilha (vem em toda resposta). GS_ESPERADO = o que este app precisa.
-const GS_ESPERADO='2026.12.02-o'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
+const GS_ESPERADO='2026.12.02-p'; let GS_VER=''; try{ GS_VER=localStorage.getItem('planejamento_gs_ver')||''; }catch(e){}
 function gsVerSet(v){ if(!v) return; v=String(v); if(v!==GS_VER){ GS_VER=v; lsSet('planejamento_gs_ver', v); } }
 function gsVerAviso(){ return GS_VER===GS_ESPERADO?'':`A planilha ainda roda o Code.gs ${GS_VER?GS_VER:'antigo (sem carimbo)'} e este app precisa do ${GS_ESPERADO}: no Apps Script, cole o Code.gs novo e, em Implantar → Gerenciar implantações, edite a implantação em uso (ícone do lápis) → Versão: Nova versão → Implantar. "Nova implantação" cria outro endereço e não vale.`; }
 async function syncPost(url, body){
@@ -15385,6 +15385,7 @@ async function syncPush(opts){
       if(!opts.auto && eds.length>CHUNK) syncLog(`⏳ Enviando ${Math.min(i+CHUNK,eds.length)}/${eds.length}…`);
       const pr=await syncPost(url, JSON.stringify(part));
       ok+=(pr.ok||0); fail+=(pr.fail||0); if(pr.msgs&&pr.msgs.length) msgs=msgs.concat(pr.msgs);
+      pendErroGuardar(part, pr);   // v498: a resposta da planilha fica ao lado da edição em "Edições pendentes"
     }
     const res={ok,fail,msgs};
     // v321: autoconserto — a planilha não achou o produto no PORTIFÓLIO, mas ele existe no app: cria a linha (addprod) e reenvia UMA vez
@@ -15684,6 +15685,21 @@ function discardEdit(e){
   }
   saveOverrides(); return true;
 }
+// v498: última resposta da planilha por edição (só na memória deste aparelho). Code.gs p devolve out.erros=[{i,msg}] com a posição
+// da edição no pedido; sem ele, quando o pedido tem uma edição só, a 1ª mensagem é dela.
+let PEND_ERR={};
+function pendSig(e){ return JSON.stringify(e); }
+function pendErroGuardar(part, pr){ try{
+  (part||[]).forEach(e=>{ delete PEND_ERR[pendSig(e)]; });
+  if(!pr) return;
+  if(Array.isArray(pr.erros)) pr.erros.forEach(x=>{ const e=part[+x.i]; if(e) PEND_ERR[pendSig(e)]=String(x.msg||'falhou'); });
+  else if(+pr.fail>0 && part.length===1 && pr.msgs&&pr.msgs.length) PEND_ERR[pendSig(part[0])]=String(pr.msgs[0]);
+}catch(_){} }
+function pendErroAmigavel(m){ m=String(m||'');
+  if(/formato de n[úu]mero.*coluna com tipo/i.test(m)) return m+' — alguma aba da planilha foi convertida em "Tabela" (Formatar → Tabela). O Code.gs p ignora o formato e grava mesmo assim; ou clique com o botão direito na tabela e escolha "Converter em intervalo".';
+  if(/insumo não localizado/i.test(m)) return m+'. O app acha que esse insumo está na operação, mas a aba do talhão não tem essa linha: confira a aba e, se o plano da planilha estiver certo, toque em Descartar.';
+  if(/planilha ocupada/i.test(m)) return m+' (outra gravação estava em andamento; o app tenta de novo sozinho)';
+  return m; }
 // painel "Edições pendentes" da tela Sincronizar (o que ainda não foi confirmado pela planilha) — uma linha por edição
 function pendingPanelHtml(eds){
   const orf=edicoesOrfas(eds), sa=[...talhoesSemAba()], orfP=orf.filter(edicaoProdutoOrfa), orfT=orf.filter(e=>!edicaoProdutoOrfa(e));
@@ -15697,7 +15713,8 @@ function pendingPanelHtml(eds){
   if(!(eds||[]).length) return aviso+ `<div class="mut" style="padding:12px 18px;font-size:13px">✔ Nenhuma edição pendente — tudo o que está no app já foi confirmado pela planilha.</div>`;
   const lim=40, pode=e=>!/^(addtalhao|deltalhao)$/.test(e.type);
   return aviso+`<div class="pend-list">${eds.slice(0,lim).map(e=>{ const d=editDesc(e);
-      return `<div class="pend-row"><div><b>${esc(d.lbl)}</b><div class="mut" style="font-size:12px">${esc(d.txt)}</div></div>
+      const er=PEND_ERR[pendSig(e)];
+      return `<div class="pend-row"><div><b>${esc(d.lbl)}</b><div class="mut" style="font-size:12px">${esc(d.txt)}</div>${er?`<div class="pend-err">⚠ A planilha respondeu: ${esc(pendErroAmigavel(er))}</div>`:''}</div>
         ${pode(e)?`<button class="btn btn-outline btn-sm" data-act="pendDiscard" data-sig="${esc(encodeURIComponent(JSON.stringify(e)))}" title="Descartar esta edição e voltar ao valor da planilha">Descartar</button>`:''}</div>`; }).join('')}
     ${eds.length>lim?`<div class="mut" style="font-size:12px;padding:6px 0">+${eds.length-lim} edição(ões)…</div>`:''}
     <p class="mut" style="font-size:11px;margin:10px 0 0">Uma edição só sai desta lista quando a planilha devolve o mesmo valor ao puxar. Se ela continuar aqui depois de sincronizar, pode <b>Descartar</b> (volta a valer o que está na planilha) — ou me mande esta lista.</p></div>`;
