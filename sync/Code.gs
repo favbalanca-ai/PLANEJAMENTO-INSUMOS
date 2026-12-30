@@ -3449,7 +3449,10 @@ function opByIndex(vals, r0, r1, opIdx, m){
   var blocks = [], cur = null;
   for (var L = r0; L <= r1; L++){ var row = vals[L - 1]; if (!row) continue;
     var a = S(row[m.op]);
-    if (a.toUpperCase().indexOf('OPERA') === 0){ cur = { head: L, body: [], has: false }; blocks.push(cur); }
+    if (a.toUpperCase().indexOf('OPERA') === 0){ cur = { head: L, body: [], has: false }; blocks.push(cur);
+      // v499 (q): insumo na PRÓPRIA linha "OPERAÇÃO n" (alguém apagou uma linha na aba e o 1º produto subiu). A leitura
+      // (readOpsArr) conta esse insumo; a gravação tem que contar igual, senão a dose cai na linha errada e a troca "não localiza"
+      if (S(row[m.produto])){ cur.body.push(L); cur.has = true; } }
     else if (cur){ cur.body.push(L); if (S(row[m.produto])) cur.has = true; }
   }
   return blocks[opIdx] || null;
@@ -3713,7 +3716,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-p';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-q';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
