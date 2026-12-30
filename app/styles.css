@@ -3242,6 +3242,45 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 @media print{ .rtl-print .rtl-track,.rtl-print .rtl-bar,.rtl-print .rtl-op,.rtl-print .rtl-prog div,.rtl-print .rtl-dot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .rtl-print .rtl-card{page-break-inside:avoid} .rtl-print .rtl-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .rtl-print .link{display:none} }
 
+/* v504: Relatório ilustrado da timeline (Campo) */
+.tlr-doc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px 10px;box-shadow:var(--shadow)}
+.tlr-titulo{border-bottom:3px solid #1f4a55;padding-bottom:8px;margin-bottom:12px}
+.tlr-titulo h2{margin:2px 0;font-size:20px}
+.tlr-tal{border:1px solid var(--line);border-radius:12px;margin:0 0 14px;overflow:hidden;break-inside:avoid-page}
+.tlr-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 14px 8px;background:#f7f9fa;border-bottom:1px solid var(--line)}
+.tlr-head b{font-size:15px}
+.tlr-sub2{font-size:12px;color:var(--muted);margin-top:2px}
+.tlr-meta{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12px;color:var(--ink2);white-space:nowrap}
+.tlr-now{font-size:12px;padding:6px 14px;background:#f3f7f1;border-bottom:1px solid var(--line)}
+.tlr-wrap{padding:4px 14px 2px}
+.tlr-faixa{display:flex;align-items:center;gap:6px}
+.tlr-faixa .rtl-seq{flex:0 0 auto}
+.tlr-faixa .rtl-track{flex:1;height:40px}
+.tlr-sec{padding:6px 14px 8px}
+.tlr-sech{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between;font-size:12px;color:var(--ink2);padding:6px 0 4px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.tlr-sech b{font-size:13px;color:var(--ink)}
+.tlr-mes{display:flex;justify-content:space-between;align-items:center;margin:8px 0 3px;padding:3px 10px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2);background:#eef2f4;border-radius:8px}
+.tlr-mes span{font-weight:600;text-transform:none;letter-spacing:0;color:#2b6f80}
+.tlr-row{display:grid;grid-template-columns:48px 26px 1fr;gap:8px;align-items:start;padding:3px 0;position:relative}
+.tlr-row:before{content:"";position:absolute;left:68px;top:0;bottom:0;border-left:2px solid #e3e9ec;z-index:0}
+.tlr-row .lt-dot{position:relative;z-index:1}
+.tlr-d{text-align:right;line-height:1.15;padding-top:4px;font-size:12px}
+.tlr-d span{display:block;font-size:10px;color:var(--muted)}
+.tlr-c{border:1px solid var(--line);border-radius:9px;padding:5px 9px;min-width:0;background:#fff}
+.tlr-row.fut .tlr-c{border-style:dashed;background:#fcfdfd}
+.tlr-row.late .tlr-c{border-color:#e4a0a0}
+.tlr-t{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px}
+.tlr-ref{font-size:11px;color:var(--muted)}
+.tlr-sub{font-size:12px;color:var(--ink2);margin-top:1px}
+.tlr-st{display:flex;align-items:center;gap:6px;padding:1px 0 1px 20px;font-size:11.5px}
+.tlr-st .tlr-d{width:28px;padding:0;font-size:10.5px;color:var(--muted)}
+.tlr-st.fut .lt-stc{background:#fff;border-style:dashed}
+.tlr-hoje{margin:6px 0 6px 60px;padding:3px 10px;font-size:11px;font-weight:800;color:#1f4a55;border:2px dashed #1f4a55;border-radius:8px;display:inline-block;background:#eef6f8}
+.tlr-chips{display:flex;flex-wrap:wrap;gap:6px;padding:6px 14px 12px}
+.tlr-chip{font-size:11px;border:1px solid var(--line);border-radius:12px;padding:2px 9px;background:#f7f9fa;color:var(--ink2)}
+@media print{ .tlr-print{font-size:11px} .tlr-print .tlr-tal{page-break-inside:auto} .tlr-print .tlr-row,.tlr-print .tlr-mes,.tlr-print .tlr-head{page-break-inside:avoid}
+  .tlr-print .lt-dot,.tlr-print .lt-stc,.tlr-print .tlr-mes,.tlr-print .cp-tag,.tlr-print .cp-prog-bar div{-webkit-print-color-adjust:exact;print-color-adjust:exact} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3858,4 +3897,15 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .rtl-mk{font-size:10.5px}
   .rtl-cel{font-size:9.5px}
   .rtl-cel b{font-size:10.5px}
+  .tlr-titulo h2{font-size:16px}
+  .tlr-head b{font-size:12px}
+  .tlr-sub2{font-size:9.5px}
+  .tlr-meta{font-size:9.5px}
+  .tlr-now{font-size:9.5px}
+  .tlr-sech{font-size:9.5px}
+  .tlr-sech b{font-size:10.5px}
+  .tlr-d{font-size:9.5px}
+  .tlr-t{font-size:10px}
+  .tlr-sub{font-size:9.5px}
+  .tlr-st{font-size:9.5px}
 }
