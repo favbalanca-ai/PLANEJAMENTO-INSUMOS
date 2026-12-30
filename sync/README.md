@@ -349,6 +349,13 @@ apagaria ou duplicaria o `Code.gs` (`doGet`, `doPost`, `movSheet_`…). Tudo aqu
   motivo. **Nada é gravado na planilha**: o app guarda o parecer na recomendação e, ao aprovar, o risco vai na
   mistura (aba MISTURAS APP, campo `compat`).
 
+### Aba convertida em Tabela: o erro diz qual aba (v501 · Code.gs 2026.12.02-r)
+
+- `_tabelaErro_(name, e)`: `writeMapApp` e `writeMapAppLeg_` embrulham o erro "Não é possível definir o formato de número das
+  células em uma coluna com tipo" (aba convertida em **Tabela** no Sheets: `setValues` de texto numa coluna tipada falha) em
+  "a aba "X" foi convertida em Tabela… botão direito → Converter em intervalo". O script não desfaz a Tabela.
+- Nada muda nas abas. **Cole o arquivo no Apps Script e crie uma Nova versão na implantação em uso.**
+
 ### Insumo na linha do título da operação (v499 · Code.gs 2026.12.02-q)
 
 - `opByIndex` (gravação de dose, troca, add/remove de insumo) passa a incluir a linha-cabeçalho "OPERAÇÃO n" no corpo

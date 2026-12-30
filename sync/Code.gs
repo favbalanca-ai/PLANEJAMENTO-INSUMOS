@@ -382,7 +382,15 @@ function writeMapIncr_(name, map, cab, linhaFn){
   if (novos.length){ var r0 = _novaLinha_(s); fmt_(s.getRange(r0, 1, novos.length, 1), '@'); s.getRange(r0, 1, novos.length, ncol).setValues(novos.map(linha)); }
   return { rows: keys.length + novos.length, mudou: muda.length };
 }
-function writeMapApp(name, map){
+// v501 (r): aba convertida em "Tabela" no Sheets (colunas com tipo: Data, Número…) recusa setValues de texto na coluna tipada com
+// "Não é possível definir o formato de número das células em uma coluna com tipo". O script não desfaz a Tabela; a mensagem
+// diz QUAL aba é e o que fazer (botão direito na tabela → "Converter em intervalo").
+function _tabelaErro_(name, e){ var m = String(e && e.message || e);
+  if (/coluna com tipo|typed column|column with (a )?type/i.test(m)) return 'a aba "' + name + '" foi convertida em Tabela no Sheets e recusa a gravação — abra a aba, clique com o botão direito na tabela e escolha "Converter em intervalo"; depois toque em Enviar agora';
+  return e; }
+function writeMapApp(name, map){ try { return _writeMapApp0_(name, map); } catch (e) { throw _tabelaErro_(name, e); } }
+function writeMapAppLeg_(name, map, cab, linhaFn){ try { return _writeMapAppLeg0_(name, map, cab, linhaFn); } catch (e) { throw _tabelaErro_(name, e); } }
+function _writeMapApp0_(name, map){
   var inc = writeMapIncr_(name, map); if (inc) return inc;
   map = map || {}; var b = ss(), s = b.getSheetByName(name) || b.insertSheet(name);
   // v431: lê cru para não perder linha com JSON ilegível (readMapApp pulava e a regravação apagava)
@@ -403,7 +411,7 @@ function writeMapApp(name, map){
 // O app manda o resumo pronto (campo "resumo"); excluídas ficam marcadas (del) para não voltarem de outro aparelho.
 var AFER_SHEET = 'AFERICOES APP', STAND_SHEET = 'STAND APP', OCOR_SHEET = 'OCORRENCIAS APP', PROD_SHEET = 'PRODUTIVIDADE APP', BULAS_SHEET = 'BULAS APP', MIST_SHEET = 'MISTURAS APP', MONIT_SHEET = 'MONITORAMENTO APP', CHECK_SHEET = 'CHECKLIST APP';
 // mapa KEY|JSON|ATUALIZADO (merge por chave, o mais recente vence) + colunas legíveis calculadas por linhaFn(registro)
-function writeMapAppLeg_(name, map, cab, linhaFn){
+function _writeMapAppLeg0_(name, map, cab, linhaFn){
   var inc = writeMapIncr_(name, map, cab, linhaFn); if (inc) return inc;
   map = map || {}; var b = ss(), s = b.getSheetByName(name) || b.insertSheet(name);
   var cur = readMapApp(name);
@@ -3716,7 +3724,7 @@ function onEdit(e){
 // UMA leitura pesada por vez (trava do documento, separada da trava das gravações): se 2 aparelhos
 // (ou a checagem + o puxar) pedem juntos com o cache vazio, o 2º espera e usa o que o 1º leu —
 // antes os dois liam as 20 abas ao mesmo tempo, um atrasava o outro e o Google cortava (~30 s).
-var CODE_GS_VERSAO = '2026.12.02-q';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
+var CODE_GS_VERSAO = '2026.12.02-r';   // carimbo desta versão do Code.gs: vai em toda resposta (doGet leve, pacote e doPost) — o app mostra em Sincronizar e avisa quando a planilha ainda roda código antigo
 var _SRV_ = null;   // quanto a planilha levou (vai no fim do puxar, p/ o log do app)
 // lê do cache as chaves do pacote APP que estão lá (uma ida só ao CacheService para os "meta"); devolve {chave: json}
 function cacheGetApp_(keys){
