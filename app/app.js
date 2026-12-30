@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-499';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-500';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -15700,6 +15700,14 @@ function pendErroAmigavel(m){ m=String(m||'');
   if(/insumo não localizado/i.test(m)) return m+'. O app acha que esse insumo está na operação, mas a aba do talhão não tem essa linha: confira a aba e, se o plano da planilha estiver certo, toque em Descartar.';
   if(/planilha ocupada/i.test(m)) return m+' (outra gravação estava em andamento; o app tenta de novo sozinho)';
   return m; }
+// v500: o que o APP acha que essa operação tem (insumos-base vindos do último puxar) — para comparar com a lista que a planilha devolve
+function pendAppVe(e){ try{
+  if(!/^(dose|itemprod|additem|delitem)$/.test(e.type) || e.tag==null || e.op==null) return '';
+  const seq=e.tag==='S'?'safrinha':'principal', op=(planoDe(e.talhao)[seq]||[])[e.op]; if(!op) return '<span class="mut">o app não tem essa operação</span>';
+  const its=(op.itens||[]).map(it=>it.produto||'(vazio)'); const ii=e.type==='dose'||e.type==='itemprod'?+(e.item!=null?e.item:(e.rk||'').split('|')[2]):-1;
+  const lista=its.map((n,i)=>i===ii?`<b>${esc(n)}</b>`:esc(n)).join(', ');
+  return `O app vê em "${esc(op.nome||'')}": ${its.length} insumo(s) — ${lista||'<i>nenhum</i>'}${ii>=0&&!its[ii]?` <b class="oq-red">(item ${ii+1} não existe mais no app — edição antiga)</b>`:''}`;
+}catch(_){ return ''; } }
 // painel "Edições pendentes" da tela Sincronizar (o que ainda não foi confirmado pela planilha) — uma linha por edição
 function pendingPanelHtml(eds){
   const orf=edicoesOrfas(eds), sa=[...talhoesSemAba()], orfP=orf.filter(edicaoProdutoOrfa), orfT=orf.filter(e=>!edicaoProdutoOrfa(e));
@@ -15713,8 +15721,8 @@ function pendingPanelHtml(eds){
   if(!(eds||[]).length) return aviso+ `<div class="mut" style="padding:12px 18px;font-size:13px">✔ Nenhuma edição pendente — tudo o que está no app já foi confirmado pela planilha.</div>`;
   const lim=40, pode=e=>!/^(addtalhao|deltalhao)$/.test(e.type);
   return aviso+`<div class="pend-list">${eds.slice(0,lim).map(e=>{ const d=editDesc(e);
-      const er=PEND_ERR[pendSig(e)];
-      return `<div class="pend-row"><div><b>${esc(d.lbl)}</b><div class="mut" style="font-size:12px">${esc(d.txt)}</div>${er?`<div class="pend-err">⚠ A planilha respondeu: ${esc(pendErroAmigavel(er))}</div>`:''}</div>
+      const er=PEND_ERR[pendSig(e)], ve=pendAppVe(e);
+      return `<div class="pend-row"><div><b>${esc(d.lbl)}</b><div class="mut" style="font-size:12px">${esc(d.txt)}</div>${ve?`<div class="pend-ve">${ve}</div>`:''}${er?`<div class="pend-err">⚠ A planilha respondeu: ${esc(pendErroAmigavel(er))}</div>`:''}</div>
         ${pode(e)?`<button class="btn btn-outline btn-sm" data-act="pendDiscard" data-sig="${esc(encodeURIComponent(JSON.stringify(e)))}" title="Descartar esta edição e voltar ao valor da planilha">Descartar</button>`:''}</div>`; }).join('')}
     ${eds.length>lim?`<div class="mut" style="font-size:12px;padding:6px 0">+${eds.length-lim} edição(ões)…</div>`:''}
     <p class="mut" style="font-size:11px;margin:10px 0 0">Uma edição só sai desta lista quando a planilha devolve o mesmo valor ao puxar. Se ela continuar aqui depois de sincronizar, pode <b>Descartar</b> (volta a valer o que está na planilha) — ou me mande esta lista.</p></div>`;
