@@ -3281,6 +3281,13 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
 @media print{ .tlr-print{font-size:11px} .tlr-print .tlr-tal{page-break-inside:auto} .tlr-print .tlr-row,.tlr-print .tlr-mes,.tlr-print .tlr-head{page-break-inside:avoid}
   .tlr-print .lt-dot,.tlr-print .lt-stc,.tlr-print .tlr-mes,.tlr-print .cp-tag,.tlr-print .cp-prog-bar div{-webkit-print-color-adjust:exact;print-color-adjust:exact} }
 
+/* v505: relatório da timeline — insumos completos, página por talhão na impressão */
+.tlr-ins{display:flex;flex-wrap:wrap;gap:3px 6px;margin-top:3px;font-size:11.5px}
+.tlr-ins span{border:1px solid var(--line);border-radius:8px;padding:1px 7px;background:#f7f9fa;color:var(--ink2);white-space:nowrap}
+.tlr-ins span b{color:var(--ink)}
+.tlr-meta .oq-red{color:#a61b1b}
+@media print{ .tlr-print .tlr-tal+.tlr-tal{page-break-before:always} .tlr-print .tlr-ins span{-webkit-print-color-adjust:exact;print-color-adjust:exact} }
+
 /* ===== Celular: fonte ~20% menor em todos os módulos (v236+v237), como no quadro de operações. Campos de texto continuam com 16px (iPhone não dá zoom). Gerado por scripts/css_fonte_celular.py — não edite à mão, rode o script ===== */
 @media (max-width:640px){
   .brand-logo{font-size:21px}
@@ -3908,4 +3915,5 @@ input.cell.cot-qtd.edited{border-color:var(--amber);background:var(--amber-soft)
   .tlr-t{font-size:10px}
   .tlr-sub{font-size:9.5px}
   .tlr-st{font-size:9.5px}
+  .tlr-ins{font-size:9.5px}
 }
