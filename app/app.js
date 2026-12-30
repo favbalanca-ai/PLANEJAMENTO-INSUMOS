@@ -2,7 +2,7 @@
    Dados base em data.json; edições do usuário ficam no localStorage. */
 'use strict';
 
-const APP_VERSION = '2026.07.28-502';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
+const APP_VERSION = '2026.07.28-503';   // mostrado no rodapé; ajude a confirmar se a atualização chegou
 const LS_KEY = 'planejamento_safra_2627_v1';
 /* ---- Preços: composição por safra (referência por classe + % por produto) ---- */
 const PRECOS_KEY = 'planejamento_precos';
@@ -459,7 +459,7 @@ const VIEW_MOD = { inicio:'both', pecasnotas:'maquinas', contagem:'admin', dashb
   empreendimentos:'planejamento', compras:'planejamento', proximos:'both', estoque:'admin', cotacao:'planejamento', precos:'planejamento', insumos:'planejamento',   // v320: cadastro de insumos · v433: Preços dentro de Planejar
   entradas:'admin', fluxocaixa:'admin', financeiro:'admin', cadastros:'admin', contratos:'admin', receber:'admin', pendencias:'admin',
   tarefas:'tarefas', agenda:'tarefas', calendario:'tarefas', cronograma:'tarefas', equipe:'tarefas',
-  maquinas:'both', dre:'planejamento', resultados:'resultados', painelsafra:'resultados', patrimonio:'resultados', graos:'resultados', comparativo:'resultados', orcamento:'resultados', atividades:'resultados', campopainel:'campo', timeline:'campo', relatorios:'both', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
+  maquinas:'both', dre:'planejamento', resultados:'resultados', painelsafra:'resultados', patrimonio:'resultados', graos:'resultados', comparativo:'resultados', orcamento:'resultados', atividades:'resultados', campopainel:'campo', timeline:'campo', relatorios:'both', reltimeline:'both', misturas:'campo', catalogo:'both', campo:'campo', monitoramento:'campo', mapa:'campo', chuva:'campo', stand:'campo', afericao:'campo', ocorrencia:'campo', produtividade:'campo', recomendacao:'campo', experimento:'campo', sync:'both',
   login:'both', conta:'both', usuarios:'both', frota:'maquinas', abastecimento:'maquinas', manutencao:'maquinas', maqcad:'maquinas', checklist:'maquinas' };   // v295 · v340: checklist · v433: resultados/painelsafra/patrimonio/graos
 /* ================= LOGIN / ACESSO (perfil ADMIN × OPERADOR, módulos e telas liberados) =================
    A sessão (chave assinada pela planilha) fica no aparelho; vai em TODO pedido à planilha (?s=…).
@@ -473,7 +473,7 @@ const MODULOS=['planejamento','resultados','campo','maquinas','admin','tarefas']
 const PERMS=['planejamento','precos','campo','admin','tarefas','maquinas'];   // chaves de permissão da planilha (USUÁRIOS APP · MODULOS_APP do Code.gs) — não mudam
 const MOD_PERMS={planejamento:['planejamento','precos'], resultados:['planejamento'], campo:['campo'], admin:['admin'], tarefas:['tarefas'], maquinas:['maquinas']};   // quais permissões abrem cada módulo de navegação
 // permissões que liberam cada tela quando não é simplesmente a do módulo (telas compartilhadas ou herdadas)
-const TELA_PERMS={pecasnotas:['maquinas','admin'], estoque:['admin','planejamento'], contagem:['admin','planejamento'], proximos:['planejamento','campo'], precos:['precos','planejamento'], insumos:['precos','planejamento'], catalogo:['precos','campo','planejamento'], maquinas:['planejamento','maquinas'], relatorios:['campo','planejamento'],
+const TELA_PERMS={pecasnotas:['maquinas','admin'], estoque:['admin','planejamento'], contagem:['admin','planejamento'], proximos:['planejamento','campo'], precos:['precos','planejamento'], insumos:['precos','planejamento'], catalogo:['precos','campo','planejamento'], maquinas:['planejamento','maquinas'], relatorios:['campo','planejamento'], reltimeline:['campo','planejamento'],
   resultados:['planejamento'], painelsafra:['planejamento'], patrimonio:['planejamento'], graos:['planejamento'], comparativo:['planejamento'], orcamento:['planejamento'], atividades:['planejamento']};   // v297: Máquinas (conjuntos) também no módulo Máquinas · Receber nota é só do Escritório · v433: Estoque continua aberto a quem tem planejamento (link da Demanda), mas mora no Escritório
 const TELA_PAI={talhao:'talhoes', ocorrencia:'monitoramento', produtividade:'stand', experimento:'mapa', contratos:'entradas', pendencias:'entradas', contagem:'estoque'}, TELAS_LIVRES=['inicio','sync','login','conta'];
 function permDoMod(m){ return m==='resultados'?'planejamento':(m==='both'?'planejamento':m); }   // permissão "dona" de um módulo de navegação
@@ -12396,7 +12396,7 @@ V.relatorios = function(){
   const chuvaTot=(CHUVA&&CHUVA.registros||[]).reduce((a,r)=>a+_mmC(r.mm),0);
   return `
   <div class="toolbar"><span class="badge badge-muted">${tals.length} talhões · ${ev.length} eventos · ${nf0.format(chuvaTot)} mm de chuva registrada</span>
-    <div class="spacer"></div><button class="btn btn-outline btn-sm" data-act="relCsv">⬇ Exportar CSV</button></div>
+    <div class="spacer"></div><a class="btn btn-primary btn-sm" data-go="#/reltimeline">📅 Linha do tempo dos talhões</a><button class="btn btn-outline btn-sm" data-act="relCsv">⬇ Exportar CSV</button></div>
   ${aplicacoesPeriodoHtml()}
   ${origemCustoHtml()}
   ${usoProdutosHtml()}
@@ -12404,6 +12404,115 @@ V.relatorios = function(){
     <div class="table-wrap"><table class="cards-sm"><thead><tr><th>Talhão</th><th class="num">Monit.</th><th class="num">Stand</th><th class="num">Recom.</th><th class="num">Aplic.</th><th class="num">Operações</th><th class="num">Última atividade</th></tr></thead>
     <tbody>${rows||'<tr><td colspan="7" class="mut" style="padding:14px">Sem talhões.</td></tr>'}</tbody></table></div></div>`;
 };
+// ===== v503: LINHA DO TEMPO DOS TALHÕES — relatório ilustrativo: uma faixa por talhão/safra (plantio → colheita estimada),
+// as operações como marcadores (feita ✓ · em andamento · prevista · atrasada), a linha de HOJE, e um resumo com
+// plantio, colheita, estádio, progresso das operações, próxima operação e atividade de campo. Imprime em PDF. =====
+const RTL_UI={seq:'', cult:'', atraso:false};
+const RTL_ICO={soja:'🫘',milho:'🌽',sorgo:'🌾',feijao:'🫘',algodao:'☁️',trigo:'🌾',braquiaria:'🌿',arroz:'🍚',girassol:'🌻',milheto:'🌾',aveia:'🌾',laranja:'🍊'};
+function _rtlDias(a,b){ return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/86400000); }
+function rtlDados(){ const hoje=_hojeISO(), rows=[];
+  let evCampo=[]; try{ evCampo=camposEventos(); }catch(e){}
+  fazTalhoes().forEach(t=>{ const ops=campoOpsDoTalhao(t);
+    ['principal','safrinha'].forEach(seq=>{ if(seq==='safrinha'&&!temSafrinha(t)) return;
+      const emp=seq==='safrinha'?empSafDe(t):empDe(t), opsSeq=ops.filter(o=>o.seq===seq); if(!emp&&!opsSeq.length) return;
+      const plPrev=plantioPrevDe(t.id,seq), plReal=plantioRealDe(t.id,seq), pl=plReal||plPrev, col=colheitaPrevDe(t.id,seq), ciclo=cicloDe(t.id,seq);
+      let est=null; try{ est=estadioEm(estadiosDe(t,seq),hoje); }catch(e){}
+      const evs=opsSeq.map(o=>{ const r=realOf(o.key), done=!!(r&&r.status==='concluido'), canc=!!(r&&r.status==='cancelado'), and=!!(r&&(r.status==='andamento'||r.status==='parcial'));
+        const dp=opDataPlan(t.id,o.tagoi,o.op.dap)||'', dt=(done&&r&&_isISO(r.data))?String(r.data).slice(0,10):dp, late=!done&&!canc&&!and&&!!dt&&dt<hoje;
+        return {nome:o.op.nome||('Operação '+(o.oi+1)), data:dt, dp, done, canc, and, late, prods:o.items.map(x=>x.produto), key:o.key}; }).filter(e=>!e.canc);
+      const feitas=evs.filter(e=>e.done).length, atras=evs.filter(e=>e.late).length, andam=evs.filter(e=>e.and).length;
+      const prox=evs.filter(e=>!e.done&&!e.and&&e.data&&e.data>=hoje).sort((a,b)=>a.data.localeCompare(b.data))[0]||null;
+      // atividade de campo do talhão (monitoramento, ocorrência, stand, aplicação…) — na janela da safra (plantio até colheita) quando há datas
+      const ev=evCampo.filter(e=>e.talhao===t.id && e.tipo!=='operacao').filter(e=>{ const d=String(e.data||'').slice(0,10); if(!_isISO(d)) return true; if(pl&&d<pl) return false; if(col&&d>col) return false; return true; });
+      const cnt={}; ev.forEach(e=>cnt[e.tipo]=(cnt[e.tipo]||0)+1); const ult=ev.map(e=>String(e.data||'').slice(0,10)).filter(_isISO).sort().pop()||'';
+      rows.push({t, nome:tNome(t), seq, emp, cult:culturaKey(emp), area:areaDe(t)||0, plPrev, plReal, pl, col, ciclo, est, evs, feitas, atras, andam, prox, total:evs.length, cnt, ult}); }); });
+  return rows; }
+function rtlFiltra(rows){ return rows.filter(r=>(!RTL_UI.seq||r.seq===RTL_UI.seq)&&(!RTL_UI.cult||r.cult===RTL_UI.cult)&&(!RTL_UI.atraso||r.atras>0)); }
+// faixa de datas do gráfico: do plantio/1ª operação mais cedo à colheita/última operação mais tarde (+ margem)
+function rtlFaixa(rows){ const hoje=_hojeISO(); let a='', b='';
+  const put=d=>{ if(!_isISO(d)) return; if(!a||d<a) a=d; if(!b||d>b) b=d; };
+  rows.forEach(r=>{ put(r.pl); put(r.col); r.evs.forEach(e=>put(e.data)); }); put(hoje);
+  if(!a) { a=_diaAdd(hoje,-30); b=_diaAdd(hoje,150); }
+  a=_diaAdd(a,-7); b=_diaAdd(b,7); if(_rtlDias(a,b)<60) b=_diaAdd(a,60);
+  return {a,b,D:_rtlDias(a,b)}; }
+function rtlMesesHtml(F){ let out='', d=F.a.slice(0,7)+'-01'; if(d<F.a) d=F.a;
+  while(d<=F.b){ const y=+d.slice(0,4), m=+d.slice(5,7), fim=_diaAdd(`${y}-${String(m).padStart(2,'0')}-01`, new Date(y,m,0).getDate()-1), ate=fim<F.b?fim:F.b;
+    const w=(_rtlDias(d,ate)+1)/(F.D+1)*100; out+=`<div class="rtl-mes" style="width:${w.toFixed(3)}%"><span>${_MESN[m-1]}${m===1||d===F.a?`<small>/${String(y).slice(2)}</small>`:''}</span></div>`;
+    d=_diaAdd(ate,1); }
+  return out; }
+const _rtlPct=(F,d)=>Math.max(0,Math.min(100,_rtlDias(F.a,d)/(F.D+1)*100));
+function rtlTrackHtml(r,F,hoje){ const cor=CULT_COR[r.cult]||'#5c8a3a';
+  let bar=''; if(r.pl){ const fim=r.col||_diaAdd(r.pl,r.ciclo||110), x1=_rtlPct(F,r.pl), x2=_rtlPct(F,fim);
+    bar=`<div class="rtl-bar${r.plReal?'':' prev'}${r.col?'':' semfim'}" style="left:${x1.toFixed(2)}%;width:${Math.max(0.8,x2-x1).toFixed(2)}%;--c:${cor}" title="${r.plReal?'Plantio realizado':'Plantio previsto'} ${fmtDataBR(r.pl)} → ${r.col?'colheita estimada '+fmtDataBR(r.col):'sem ciclo informado'}"></div>
+      <div class="rtl-mk plantio" style="left:${x1.toFixed(2)}%" title="${r.plReal?'Plantio realizado':'Plantio previsto'} ${fmtDataBR(r.pl)}">🌱</div>
+      ${r.col?`<div class="rtl-mk colheita" style="left:${x2.toFixed(2)}%" title="Colheita estimada ${fmtDataBR(r.col)} (${r.ciclo} dias)">🌾</div>`:''}`; }
+  // operações: as que caem juntas (menos de ~2% da faixa = mesmo dia ou dias vizinhos) viram UMA bolinha com o número
+  const grupos=[]; r.evs.filter(e=>e.data).slice().sort((a,b)=>String(a.data).localeCompare(String(b.data))).forEach(e=>{ const x=_rtlPct(F,e.data), g=grupos[grupos.length-1];
+    if(g && x-g.x0<2) g.evs.push(e); else grupos.push({x0:x, evs:[e]}); });
+  const stTxt=e=>e.done?'✓ feita em '+fmtDataBR(e.data):e.and?'em andamento':e.late?`atrasada ${_rtlDias(e.data,hoje)} d (prevista ${fmtDataBR(e.data)})`:`prevista ${fmtDataBR(e.data)}`;
+  const ops=grupos.map(g=>{ const x=g.evs.reduce((s,e)=>s+_rtlPct(F,e.data),0)/g.evs.length;
+    const cls=g.evs.some(e=>e.late)?'late':g.evs.some(e=>e.and)?'and':g.evs.some(e=>!e.done)?'prev':'ok';
+    const tit=g.evs.map(e=>`${e.nome} · ${stTxt(e)}${e.prods.length?' · '+e.prods.slice(0,3).join(', ')+(e.prods.length>3?' +'+(e.prods.length-3):''):''}`).join('\n');
+    return `<div class="rtl-op ${cls}${g.evs.length>1?' n':''}" style="left:${x.toFixed(2)}%" data-go="#/campo/${esc(r.t.id)}" title="${esc(tit)}">${g.evs.length>1?g.evs.length:''}</div>`; }).join('');
+  const hx=_rtlPct(F,hoje);
+  return `<div class="rtl-track">${bar}${ops}<div class="rtl-hoje" style="left:${hx.toFixed(2)}%"></div></div>`; }
+function rtlInfoHtml(r,hoje){ const cel=(l,v,sub,cls)=>`<div class="rtl-cel${cls?' '+cls:''}"><small>${l}</small><b>${v}</b>${sub?`<i>${sub}</i>`:''}</div>`;
+  const pct=r.total?Math.round(r.feitas/r.total*100):0;
+  const plant=r.pl?fmtDataBR(r.pl):'—', plSub=r.pl?(r.plReal?'realizado':'previsto'+(r.plPrev&&r.plPrev<hoje?' · ainda não feito':'')):'sem data';
+  const colh=r.col?fmtDataBR(r.col):'—', colSub=r.col?`${r.ciclo} dias de ciclo${r.col<hoje?' · prazo vencido':' · faltam '+_rtlDias(hoje,r.col)+' d'}`:(r.ciclo?'':'ciclo não informado');
+  const est=r.est?`${esc(r.est.cod)}`:(r.plReal?'—':'aguarda plantio'), estSub=r.est?esc(r.est.desc||''):(r.plReal?'fora da tabela de estádios':'');
+  const prog=`<div class="rtl-prog"><div style="width:${pct}%"></div></div>`;
+  const prox=r.prox?`${esc(r.prox.nome)}`:(r.total&&r.feitas===r.total?'todas feitas ✓':'—'), proxSub=r.prox?`${fmtDataBR(r.prox.data)} · em ${_rtlDias(hoje,r.prox.data)} d`:'';
+  const tipos=Object.keys(r.cnt).map(k=>`${(CAMPO_TIPOS[k]||{}).ico||''} ${r.cnt[k]}`).join(' · ');
+  return `<div class="rtl-info">
+    ${cel('Plantio',plant,plSub,r.plReal?'ok':'')}
+    ${cel('Colheita estimada',colh,colSub)}
+    ${cel('Estádio hoje',est,estSub)}
+    ${cel('Operações',`${r.feitas} de ${r.total}${r.andam?` <span class="cp-tag today">${r.andam} em andamento</span>`:''}${r.atras?` <span class="cp-tag late">${r.atras} atrasada${r.atras>1?'s':''}</span>`:''}`,prog+`<span>${pct}% feitas</span>`,r.atras?'late':'')}
+    ${cel('Próxima operação',prox,proxSub)}
+    ${cel('Atividade de campo',tipos||'—',r.ult?'última em '+fmtDataBR(r.ult):'nenhum registro na safra')}
+  </div>`; }
+function rtlCardHtml(r,F,hoje){ const cor=CULT_COR[r.cult]||'#5c8a3a', ico=RTL_ICO[r.cult]||'🌱';
+  return `<div class="rtl-card" data-tid="${esc(r.t.id)}">
+    <div class="rtl-head"><span class="rtl-dot" style="background:${cor}"></span><b>${esc(r.nome)}</b><span class="rtl-seq">${r.seq==='safrinha'?'2ª safra':'1ª safra'}</span>
+      <span class="rtl-cult">${ico} ${esc(r.emp||'(sem cultura)')}</span><span class="mut">${num(r.area)} ha</span>
+      <span class="spacer"></span><a class="link" data-go="#/timeline/${esc(r.t.id)}">timeline</a> · <a class="link" data-go="#/campo/${esc(r.t.id)}">campo</a></div>
+    ${rtlTrackHtml(r,F,hoje)}${rtlInfoHtml(r,hoje)}</div>`; }
+function rtlCorpoHtml(rows){ const hoje=_hojeISO(), F=rtlFaixa(rows);
+  const mes=`<div class="rtl-meses">${rtlMesesHtml(F)}</div>`;
+  const byT={}; rows.forEach(r=>(byT[r.t.id]=byT[r.t.id]||[]).push(r));
+  const cards=Object.keys(byT).map(id=>byT[id].map(r=>rtlCardHtml(r,F,hoje)).join('')).join('');
+  return `<div class="rtl-wrap">${mes}${cards}${mes}</div>
+  <div class="rtl-leg"><span><i class="rtl-op ok"></i> feita</span><span><i class="rtl-op and"></i> em andamento</span><span><i class="rtl-op prev"></i> prevista</span><span><i class="rtl-op late"></i> atrasada</span>
+    <span><i class="rtl-bar-leg"></i> plantio → colheita (realizado)</span><span><i class="rtl-bar-leg prev"></i> previsto</span><span><i class="rtl-hoje-leg"></i> hoje</span></div>`; }
+function rtlResumoHtml(rows){ const hoje=_hojeISO();
+  const area=rows.reduce((s,r)=>s+r.area,0), tot=rows.reduce((s,r)=>s+r.total,0), feit=rows.reduce((s,r)=>s+r.feitas,0), atr=rows.reduce((s,r)=>s+r.atras,0);
+  const plant=rows.filter(r=>r.plReal).length, sem7=rows.reduce((s,r)=>s+r.evs.filter(e=>!e.done&&!e.and&&e.data&&e.data>=hoje&&_rtlDias(hoje,e.data)<=7).length,0);
+  const colh=rows.map(r=>r.col).filter(Boolean).sort(), proxCol=colh.find(c=>c>=hoje)||'';
+  let chuva=0; try{ (CHUVA&&CHUVA.registros||[]).forEach(r=>{ chuva+=_mmC(r.mm); }); }catch(e){}
+  const k=(l,v,s,c)=>`<div class="kpi rtl-kpi${c?' '+c:''}"><div class="k-label">${l}</div><div class="k-value">${v}</div>${s?`<div class="mut" style="font-size:12px">${s}</div>`:''}</div>`;
+  return `<div class="kpi-grid rtl-kpis">
+    ${k('Talhões · safras',`${new Set(rows.map(r=>r.t.id)).size} · ${rows.length}`,`${num(area)} ha`)}
+    ${k('Plantio realizado',`${plant} de ${rows.length}`,plant<rows.length?`${rows.length-plant} ainda por plantar`:'todos plantados')}
+    ${k('Operações feitas',`${feit} de ${tot}`,tot?`${Math.round(feit/tot*100)}% · ${sem7} nos próximos 7 dias`:'')}
+    ${k('Atrasadas',atr||'0',atr?'operações previstas que passaram da data':'nada em atraso',atr?'late':'')}
+    ${k('Próxima colheita',proxCol?fmtDataBR(proxCol):'—',proxCol?`em ${_rtlDias(hoje,proxCol)} dias`:'sem ciclo informado')}
+    ${k('Chuva registrada',`${nf0.format(chuva)} mm`,'acumulado no pluviômetro')}
+  </div>`; }
+V.reltimeline=function(){ const todos=rtlDados(), rows=rtlFiltra(todos);
+  const cults=[...new Set(todos.map(r=>r.cult).filter(Boolean))].sort();
+  const chip=(on,act,v,lbl)=>`<button class="chip-f${on?' on':''}" data-act="${act}" data-v="${v}">${lbl}</button>`;
+  const tool=`<div class="toolbar rtl-tool">${chip(!RTL_UI.seq,'rtlSeq','','Todas')}${chip(RTL_UI.seq==='principal','rtlSeq','principal','1ª safra')}${chip(RTL_UI.seq==='safrinha','rtlSeq','safrinha','2ª safra')}
+    ${cults.length>1?'<span class="mut">·</span>'+cults.map(c=>chip(RTL_UI.cult===c,'rtlCult',c,`${RTL_ICO[c]||'🌱'} ${c}`)).join(''):''}
+    ${chip(RTL_UI.atraso,'rtlAtraso','','⚠ só com atraso')}
+    <div class="spacer"></div><button class="btn btn-outline btn-sm" data-act="rtlPrint">🖨 Imprimir / PDF</button><a class="btn btn-outline btn-sm" data-go="#/relatorios">📄 Relatórios</a></div>`;
+  if(!rows.length) return tool+`<div class="empty">Nenhum talhão com esse filtro.</div>`;
+  return tool+rtlResumoHtml(rows)+`<div class="panel"><div class="panel-head"><h2>Linha do tempo</h2><span class="sub">${rows.length} faixa(s) · safra ${esc((DATA&&DATA.safra)||'')} · hoje ${fmtDataBR(_hojeISO())}</span></div>${rtlCorpoHtml(rows)}</div>
+  <p class="mut" style="font-size:11px;text-align:center;margin:10px 0 4px">Barra = do plantio à colheita estimada (plantio + ciclo). Bolinhas = operações na data prevista (plantio + DAE) ou na data em que foram feitas. Toque numa bolinha para abrir o Campo do talhão.</p>`; };
+function rtlImprimir(){ const rows=rtlFiltra(rtlDados()); if(!rows.length){ toast('Nada para imprimir'); return; }
+  const filt=[RTL_UI.seq?(RTL_UI.seq==='safrinha'?'2ª safra':'1ª safra'):'todas as safras', RTL_UI.cult||'', RTL_UI.atraso?'só com atraso':''].filter(Boolean).join(' · ');
+  printDoc(`<div class="dm rtl-print"><div class="dm-head"><div><div class="dm-kicker">Relatório · safra ${esc((DATA&&DATA.safra)||'')}</div><h1>Linha do tempo dos talhões</h1><div class="dm-sub">emitido em ${fmtDataBR(_hojeISO())} · ${filt}</div></div></div>
+    ${rtlResumoHtml(rows)}${rtlCorpoHtml(rows)}</div>`); }
 function exportCampoCsv(){
   const ev=camposEventos();
   const esc2=s=>`"${String(s==null?'':s).replace(/"/g,'""')}"`;
@@ -13177,7 +13286,7 @@ V.sync = function(){
 };
 
 /* ================= ROUTER ================= */
-const TITLES={pecasnotas:'Peças das notas',atividades:'Resultado por atividade',orcamento:'Orçado × realizado por mês',proximos:'Insumos dos próximos dias',comparativo:'Comparativo da safra',painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
+const TITLES={pecasnotas:'Peças das notas',atividades:'Resultado por atividade',orcamento:'Orçado × realizado por mês',proximos:'Insumos dos próximos dias',comparativo:'Comparativo da safra',painelsafra:'Painel da safra',patrimonio:'Patrimônio e indicadores',graos:'Grãos e vendas',contagem:'Contagem física',checklist:'Checklist pré-uso',insumos:'Cadastrar insumos',frota:'Máquinas — painel',abastecimento:'Abastecimento',manutencao:'Manutenção de máquinas',maqcad:'Cadastro de máquinas',experimento:'Experimento',financeiro:'Financeiro',cadastros:'Cadastros',inicio:'Início',dashboard:'Painel',talhoes:'Talhões',talhao:'Talhão',campopainel:'Painel de Campo',timeline:'Timeline',relatorios:'Relatórios',reltimeline:'Linha do tempo dos talhões',misturas:'Misturas',catalogo:'Catálogo MAPA (Agrofit)',campo:'Operação de Campo',monitoramento:'Monitoramento',mapa:'Mapa',chuva:'Chuva (pluviômetro)',stand:'Contagem de Stand',afericao:'Aferição',ocorrencia:'Anotações e ocorrências',produtividade:'Estimativa de Produtividade',recomendacao:'Recomendação de Aplicação',compras:'Demanda de Insumos',estoque:'Controle de Estoque',entradas:'Notas — caixa de entrada',contratos:'Contratos a entregar (NF-e)',receber:'Receber nota (NF-e)',pendencias:'Pendências de recebimento',cotacao:'Cotação por Fornecedor',precos:'Preços — composição por safra',maquinas:'Máquinas',dre:'DRE Orçada',resultados:'Resultados (Real × Orçado)',empreendimentos:'Empreendimentos',fluxocaixa:'Fluxo de Caixa',tarefas:'Quadro de Tarefas',agenda:'Agenda',calendario:'Calendário',cronograma:'Cronograma (Gantt)',equipe:'Equipe',sync:'Sincronizar',login:'Entrar',conta:'Minha conta',usuarios:'Usuários'};
 // ---- redesenho PARCIAL: na MESMA tela (edição, sincronização) troca só o que mudou ----
 // Antes: cada número editado jogava fora a tela inteira (Estoque ~6.900 elementos ≈ 2 s num celular médio)
 // e o próximo campo perdia o foco. Telas com mapa/câmera continuam com o redesenho completo.
@@ -14138,6 +14247,10 @@ document.addEventListener('click',e=>{
     else if(a.act==='cotQtdReset'){ Object.keys(cotaQtd).forEach(k=>delete cotaQtd[k]); cotaPct=100; route({keepScroll:true}); toast('Volumes de volta ao calculado'); }   // v458
     else if(a.act==='cotSelTodos'||a.act==='cotSelNenhum'){ const rows=cotaFiltraForClasse(cotaBase()).filter(r=>!a.forn||(r.empresa||'(sem fornecedor)')===a.forn); rows.forEach(r=>{ if(a.act==='cotSelTodos') cotaExcl.delete(r.produto); else cotaExcl.add(r.produto); }); route({keepScroll:true}); }   // v457
     else if(a.act==='relCsv'){ exportCampoCsv(); }
+    else if(a.act==='rtlSeq'){ RTL_UI.seq=a.v||''; route(); }   // v503: linha do tempo dos talhões
+    else if(a.act==='rtlCult'){ RTL_UI.cult=(RTL_UI.cult===a.v)?'':(a.v||''); route(); }
+    else if(a.act==='rtlAtraso'){ RTL_UI.atraso=!RTL_UI.atraso; route(); }
+    else if(a.act==='rtlPrint'){ rtlImprimir(); }
     else if(a.act==='mistAvaliar'){ mistAvalAbrir(a.id); }
     else if(a.act==='mistNota'){ if(mistAvalForm){ mistAvalForm.nota=a.val; mistAvalRender(); } }
     else if(a.act==='mistAvalSalvar'){ mistAvalSalvar(); }
